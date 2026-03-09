@@ -1,0 +1,132 @@
+{
+  "identity": {
+    "app_name": "ElectroManager",
+    "persona": "The Industrial Precisionist",
+    "tone": "Robust, Efficient, Technical, Trustworthy",
+    "keywords": ["Precision", "Safety", "Clarity", "Field-Ready"],
+    "design_archetype": "The Performance Pro (Industrial Variant)"
+  },
+  "typography": {
+    "primary_font": "Barlow Condensed",
+    "secondary_font": "Manrope",
+    "mono_font": "JetBrains Mono",
+    "google_fonts_url": "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap",
+    "usage": {
+      "headings": "font-barlow font-bold tracking-tight uppercase",
+      "body": "font-manrope text-slate-600 dark:text-slate-300",
+      "captions": "font-manrope text-xs font-medium text-slate-500 uppercase tracking-wider",
+      "data": "font-mono text-sm tracking-tight"
+    }
+  },
+  "colors": {
+    "palette": {
+      "primary": {
+        "DEFAULT": "#0066FF",
+        "foreground": "#FFFFFF"
+      },
+      "secondary": {
+        "DEFAULT": "#FF5722",
+        "foreground": "#FFFFFF"
+      },
+      "accent": {
+        "DEFAULT": "#F59E0B",
+        "foreground": "#0F172A"
+      },
+      "background": {
+        "light": "#F8FAFC",
+        "dark": "#020617"
+      },
+      "card": {
+        "light": "#FFFFFF",
+        "dark": "#0F172A"
+      },
+      "success": "#10B981",
+      "warning": "#F59E0B",
+      "error": "#EF4444"
+    },
+    "tailwind_extension": {
+      "colors": {
+        "brand": {
+          "blue": "#0066FF",
+          "orange": "#FF5722",
+          "yellow": "#FFD700"
+        },
+        "slate": {
+          "850": "#162032" 
+        }
+      },
+      "backgroundImage": {
+        "hazard-stripe": "repeating-linear-gradient(45deg, #000, #000 10px, #F59E0B 10px, #F59E0B 20px)"
+      }
+    }
+  },
+  "visual_enhancers": {
+    "borders": "border border-slate-200 dark:border-slate-800",
+    "shadows": "shadow-sm hover:shadow-md transition-shadow duration-200",
+    "radius": "rounded-sm",
+    "glassmorphism": "bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-white/20",
+    "textures": "Use subtle noise overlays on dark mode backgrounds to prevent banding."
+  },
+  "layout_strategies": {
+    "dashboard": {
+      "type": "Bento Grid",
+      "classes": "grid grid-cols-1 md:grid-cols-4 gap-4 p-4 md:p-6",
+      "rules": "Dense packing. No empty slots. Use col-span-2 for charts, col-span-1 for metrics."
+    },
+    "mobile_list": {
+      "type": "Stacked Cards",
+      "classes": "flex flex-col gap-3 p-4",
+      "rules": "Full width cards. Swipe actions for quick status updates."
+    },
+    "detail_view": {
+      "type": "Split Panel",
+      "classes": "grid grid-cols-1 lg:grid-cols-3 gap-6",
+      "rules": "Main content (2 cols) vs Context/Meta (1 col). Sticky sidebar on desktop."
+    }
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-brand-blue hover:bg-brand-blue/90 text-white font-barlow font-semibold uppercase tracking-wide rounded-sm shadow-sm",
+      "secondary": "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-manrope font-medium rounded-sm",
+      "danger": "bg-red-600 text-white hover:bg-red-700 rounded-sm"
+    },
+    "cards": {
+      "base": "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm overflow-hidden",
+      "interactive": "hover:border-brand-blue/50 transition-colors cursor-pointer"
+    },
+    "status_badge": {
+      "base": "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium uppercase tracking-wide",
+      "success": "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400",
+      "warning": "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400",
+      "error": "bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-400"
+    }
+  },
+  "image_urls": {
+    "login_hero": "https://images.unsplash.com/photo-1467733238130-bb6846885316?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NjZ8MHwxfHNlYXJjaHwxfHxtb2Rlcm4lMjBlbGVjdHJpY2FsJTIwd2lyaW5nJTIwc3dpdGNoYm9hcmQlMjBjb25zdHJ1Y3Rpb24lMjBzaXRlfGVufDB8fHx8MTc3MzA5MzM0NXww&ixlib=rb-4.1.0&q=85",
+    "worker_avatar_1": "https://images.unsplash.com/photo-1646227655718-dd721b681d91?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2MzR8MHwxfHNlYXJjaHwxfHxlbGVjdHJpY2lhbiUyMHBvcnRyYWl0JTIwc2FmZXR5JTIwaGVsbWV0JTIwY29uc3RydWN0aW9uJTIwd29ya2VyfGVufDB8fHx8MTc3MzA5MzM0NHww&ixlib=rb-4.1.0&q=85",
+    "worker_avatar_2": "https://images.unsplash.com/photo-1603516270950-26e4f5004ffd?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2MzR8MHwxfHNlYXJjaHwyfHxlbGVjdHJpY2lhbiUyMHBvcnRyYWl0JTIwc2FmZXR5JTIwaGVsbWV0JTIwY29uc3RydWN0aW9uJTIwd29ya2VyfGVufDB8fHx8MTc3MzA5MzM0NHww&ixlib=rb-4.1.0&q=85",
+    "placeholder_site": "https://images.unsplash.com/photo-1725391798478-5fe9cfc8398e?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NjZ8MHwxfHNlYXJjaHwyfHxtb2Rlcm4lMjBlbGVjdHJpY2FsJTIwd2lyaW5nJTIwc3dpdGNoYm9hcmQlMjBjb25zdHJ1Y3Rpb24lMjBzaXRlfGVufDB8fHx8MTc3MzA5MzM0NXww&ixlib=rb-4.1.0&q=85"
+  },
+  "instructions_to_main_agent": [
+    "Install 'lucide-react' for icons immediately.",
+    "Install 'recharts' for the Supervisor Dashboard charts.",
+    "Install 'framer-motion' for page transitions.",
+    "Modify 'tailwind.config.js' to include the fonts and colors defined above.",
+    "For the Supervisor Dashboard, strictly follow the 'Bento Grid' layout. Do not create a single column layout.",
+    "For the Worker Mobile View, assume a mobile-first approach. Use bottom navigation or a large hamburger menu.",
+    "Ensure high contrast for all text. The target audience works in varying lighting conditions.",
+    "Use the 'hazard-stripe' pattern for 'Missing Material' alerts.",
+    "Implement 'Sonner' for toasts immediately.",
+    "Multilingual support: Use a simple context/provider for 'lang' state (IT, AL, EN). Defaults to IT."
+  ],
+  "universal_guidelines": [
+    "NO GRADIENTS ON TEXT. Keep it legible.",
+    "NO CENTERED LAYOUTS for dashboards. Use the grid.",
+    "Use 'Barlow Condensed' for all headings (h1-h6). Use 'Manrope' for everything else.",
+    "Cards must have a 1px border. Shadows alone are not enough.",
+    "Inputs must have a visible border color. Do not rely on hover states.",
+    "Interactive elements must have a distinct hover state (color shift or lift).",
+    "All charts must be accessible (use patterns or high contrast colors, not just similar shades of blue).",
+    "Do not use generic 'Lorem Ipsum'. Use realistic electrical terms (e.g., 'Cables 3x2.5mm', 'Switchboard Main', 'Site: Via Roma 12')."
+  ]
+}
