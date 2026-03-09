@@ -102,7 +102,7 @@ const ChatPage = () => {
 
   const createGroup = async () => {
     if (!groupName || groupMembers.length === 0) {
-      toast.error('Inserisci nome e membri');
+      toast.error(t('fill_required_fields'));
       return;
     }
     
@@ -168,18 +168,18 @@ const ChatPage = () => {
                         <Input
                           value={groupName}
                           onChange={(e) => setGroupName(e.target.value)}
-                          placeholder="Nome del gruppo"
+                          placeholder={t('group_name_ph')}
                           data-testid="group-name-input"
                         />
                       </div>
                       <div>
-                        <Label>{t('cantieri')} (opzionale)</Label>
+                        <Label>{t('cantieri')} ({t('optional_label')})</Label>
                         <Select value={groupCantiere} onValueChange={setGroupCantiere}>
                           <SelectTrigger>
-                            <SelectValue placeholder="Associa a cantiere" />
+                            <SelectValue placeholder={t('associate_cantiere')} />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="">Nessuno</SelectItem>
+                            <SelectItem value="">{t('none_option')}</SelectItem>
                             {cantieri.map((c) => (
                               <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
                             ))}
@@ -222,7 +222,7 @@ const ChatPage = () => {
                 {/* Groups */}
                 {groups.length > 0 && (
                   <div className="p-2">
-                    <p className="text-xs font-medium text-slate-500 uppercase px-2 mb-2">Gruppi</p>
+                    <p className="text-xs font-medium text-slate-500 uppercase px-2 mb-2">{t('groups')}</p>
                     {groups.map((group) => (
                       <button
                         key={group.id}
@@ -251,7 +251,7 @@ const ChatPage = () => {
                 
                 {/* Direct Messages */}
                 <div className="p-2">
-                  <p className="text-xs font-medium text-slate-500 uppercase px-2 mb-2">Messaggi Diretti</p>
+                  <p className="text-xs font-medium text-slate-500 uppercase px-2 mb-2">{t('direct_messages')}</p>
                   {users.map((u) => (
                     <button
                       key={u.id}
@@ -369,7 +369,7 @@ const ChatPage = () => {
             <CardContent className="flex-1 flex items-center justify-center">
               <div className="text-center">
                 <MessageSquare className="w-16 h-16 mx-auto text-slate-300 mb-4" />
-                <p className="text-slate-500">Seleziona una conversazione</p>
+                <p className="text-slate-500">{t('select_conversation')}</p>
               </div>
             </CardContent>
           )}

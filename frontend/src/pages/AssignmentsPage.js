@@ -96,7 +96,7 @@ const AssignmentsPage = () => {
   };
 
   const deleteAssegnazione = async (id) => {
-    if (!window.confirm('Sei sicuro di voler eliminare questa assegnazione?')) return;
+    if (!window.confirm(t('delete_assignment_confirm'))) return;
     try {
       await axios.delete(`${API}/assegnazioni/${id}`);
       toast.success(t('deleted_successfully'));
@@ -146,7 +146,7 @@ const AssignmentsPage = () => {
             <ChevronLeft className="w-4 h-4" />
           </Button>
           <Button variant="outline" onClick={() => setSelectedDate(new Date())}>
-            Oggi
+            {t('today')}
           </Button>
           <Button variant="outline" onClick={() => navigateWeek(1)}>
             <ChevronRight className="w-4 h-4" />
@@ -168,7 +168,7 @@ const AssignmentsPage = () => {
                   <Label>{t('cantieri')} *</Label>
                   <Select value={formCantiere} onValueChange={setFormCantiere}>
                     <SelectTrigger data-testid="assignment-cantiere-select">
-                      <SelectValue placeholder="Seleziona cantiere" />
+                      <SelectValue placeholder={t('select_cantiere')} />
                     </SelectTrigger>
                     <SelectContent>
                       {cantieri.map((c) => (
@@ -181,7 +181,7 @@ const AssignmentsPage = () => {
                   <Label>{t('worker')} *</Label>
                   <Select value={formOperaio} onValueChange={setFormOperaio}>
                     <SelectTrigger data-testid="assignment-operaio-select">
-                      <SelectValue placeholder="Seleziona operaio" />
+                      <SelectValue placeholder={t('select_worker')} />
                     </SelectTrigger>
                     <SelectContent>
                       {operai.map((o) => (
@@ -214,7 +214,7 @@ const AssignmentsPage = () => {
                   <Input
                     value={formNotes}
                     onChange={(e) => setFormNotes(e.target.value)}
-                    placeholder="Note opzionali..."
+                    placeholder={t('optional_notes')}
                   />
                 </div>
                 <div className="flex justify-end gap-3 pt-4">
@@ -281,7 +281,7 @@ const AssignmentsPage = () => {
                   ))
                 ) : (
                   <p className="text-xs text-center text-slate-400 py-4">
-                    Nessuna assegnazione
+                    {t('no_assignments')}
                   </p>
                 )}
               </CardContent>
@@ -294,7 +294,7 @@ const AssignmentsPage = () => {
       <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
         <CardHeader>
           <CardTitle className="font-barlow text-lg uppercase tracking-tight">
-            Riepilogo Settimanale per Cantiere
+            {t('weekly_summary')}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -312,7 +312,7 @@ const AssignmentsPage = () => {
                       <Building2 className="w-5 h-5 text-brand-blue" />
                       <span className="font-barlow font-bold uppercase">{cantiere.name}</span>
                     </div>
-                    <Badge>{cantiereAssignments.length} assegnazioni</Badge>
+                    <Badge>{cantiereAssignments.length} {t('assignments').toLowerCase()}</Badge>
                   </div>
                   <div className="flex items-center gap-1 text-sm text-slate-500 mb-2">
                     <MapPin className="w-4 h-4" />

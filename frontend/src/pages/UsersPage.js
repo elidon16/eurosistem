@@ -62,10 +62,10 @@ const UsersPage = () => {
   };
 
   const deleteUser = async (userId) => {
-    if (!window.confirm('Sei sicuro di voler disattivare questo utente?')) return;
+    if (!window.confirm(t('deactivate_user_confirm'))) return;
     try {
       await axios.delete(`${API}/users/${userId}`);
-      toast.success('Utente disattivato');
+      toast.success(t('user_deactivated_msg'));
       fetchUsers();
     } catch (err) {
       toast.error(t('error'));
@@ -103,7 +103,7 @@ const UsersPage = () => {
           <h1 className="font-barlow text-2xl font-bold text-slate-800 dark:text-white uppercase tracking-tight">
             {t('users')}
           </h1>
-          <p className="font-manrope text-slate-500">{users.length} utenti totali</p>
+          <p className="font-manrope text-slate-500">{users.length} {t('total_users')}</p>
         </div>
         
         <Dialog open={showNewDialog} onOpenChange={setShowNewDialog}>
@@ -206,10 +206,10 @@ const UsersPage = () => {
         </div>
         <Select value={roleFilter} onValueChange={setRoleFilter}>
           <SelectTrigger className="w-full md:w-48">
-            <SelectValue placeholder="Ruolo" />
+            <SelectValue placeholder={t('role')} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Tutti i ruoli</SelectItem>
+            <SelectItem value="all">{t('all_roles')}</SelectItem>
             <SelectItem value="supervisor">{t('supervisor')}</SelectItem>
             <SelectItem value="capo_cantiere">{t('capo_cantiere')}</SelectItem>
             <SelectItem value="operaio">{t('operaio')}</SelectItem>
@@ -241,7 +241,7 @@ const UsersPage = () => {
                     <p className="text-sm text-slate-500">@{user.username}</p>
                   </div>
                 </div>
-                {!user.active && <Badge variant="secondary">Disattivo</Badge>}
+                {!user.active && <Badge variant="secondary">{t('inactive')}</Badge>}
               </div>
               
               <div className="space-y-2 text-sm">
@@ -278,7 +278,7 @@ const UsersPage = () => {
         <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
           <CardContent className="p-12 text-center">
             <Users className="w-16 h-16 mx-auto text-slate-300 dark:text-slate-600 mb-4" />
-            <p className="text-slate-500">Nessun utente trovato</p>
+            <p className="text-slate-500">{t('no_users_found')}</p>
           </CardContent>
         </Card>
       )}

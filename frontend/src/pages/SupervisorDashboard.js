@@ -57,9 +57,9 @@ const SupervisorDashboard = () => {
   }));
 
   const statusData = [
-    { name: 'Attivi', value: cantieri.filter(c => c.status === 'attivo').length },
-    { name: 'In Pausa', value: cantieri.filter(c => c.status === 'pausa').length || 0 },
-    { name: 'Completati', value: cantieri.filter(c => c.progress === 100).length }
+    { name: t('active_status'), value: cantieri.filter(c => c.status === 'attivo').length },
+    { name: t('paused_status'), value: cantieri.filter(c => c.status === 'pausa').length || 0 },
+    { name: t('completed_status'), value: cantieri.filter(c => c.progress === 100).length }
   ].filter(d => d.value > 0);
 
   if (loading) {
@@ -79,7 +79,7 @@ const SupervisorDashboard = () => {
             {t('dashboard')}
           </h1>
           <p className="font-manrope text-slate-500 dark:text-slate-400 mt-1">
-            Benvenuto, {user?.full_name}
+            {t('welcome')}, {user?.full_name}
           </p>
         </div>
         <Button 
@@ -178,7 +178,7 @@ const SupervisorDashboard = () => {
           <CardHeader className="pb-2">
             <CardTitle className="font-barlow text-lg font-bold text-slate-800 dark:text-white uppercase tracking-tight flex items-center gap-2">
               <TrendingUp className="w-5 h-5 text-brand-blue" />
-              Avanzamento Cantieri
+              {t('site_progress')}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -200,7 +200,7 @@ const SupervisorDashboard = () => {
               </ResponsiveContainer>
             ) : (
               <div className="h-[200px] flex items-center justify-center text-slate-500">
-                Nessun cantiere attivo
+                {t('no_sites')}
               </div>
             )}
           </CardContent>
@@ -210,7 +210,7 @@ const SupervisorDashboard = () => {
         <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
           <CardHeader className="pb-2">
             <CardTitle className="font-barlow text-lg font-bold text-slate-800 dark:text-white uppercase tracking-tight">
-              Stato Cantieri
+              {t('status')} {t('cantieri')}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -235,7 +235,7 @@ const SupervisorDashboard = () => {
               </ResponsiveContainer>
             ) : (
               <div className="h-[200px] flex items-center justify-center text-slate-500">
-                Nessun dato
+                {t('no_data')}
               </div>
             )}
           </CardContent>
@@ -245,7 +245,7 @@ const SupervisorDashboard = () => {
         <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
           <CardHeader className="pb-2">
             <CardTitle className="font-barlow text-lg font-bold text-slate-800 dark:text-white uppercase tracking-tight">
-              Azioni Rapide
+              {t('quick_actions')}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
@@ -286,10 +286,10 @@ const SupervisorDashboard = () => {
             <div className="flex items-center justify-between">
               <CardTitle className="font-barlow text-lg font-bold text-slate-800 dark:text-white uppercase tracking-tight flex items-center gap-2">
                 <AlertTriangle className="w-5 h-5 text-amber-500" />
-                Materiali Mancanti
+                {t('missing_materials')}
               </CardTitle>
               <Button variant="ghost" size="sm" onClick={() => navigate('/materials')}>
-                Vedi tutti <ChevronRight className="w-4 h-4 ml-1" />
+                {t('view_all')} <ChevronRight className="w-4 h-4 ml-1" />
               </Button>
             </div>
           </CardHeader>
@@ -307,7 +307,7 @@ const SupervisorDashboard = () => {
                       </div>
                       <div className="text-right">
                         <Badge className={m.urgency === 'urgente' ? 'bg-red-500/10 text-red-500 border-red-500/30' : 'bg-amber-500/10 text-amber-500 border-amber-500/30'}>
-                          {m.urgency === 'urgente' ? 'URGENTE' : 'NORMALE'}
+                          {m.urgency === 'urgente' ? t('urgent').toUpperCase() : t('normal').toUpperCase()}
                         </Badge>
                         <p className="text-sm text-slate-500 mt-1">{m.quantity} {m.unit}</p>
                       </div>
@@ -318,7 +318,7 @@ const SupervisorDashboard = () => {
             ) : (
               <div className="p-8 text-center text-slate-500">
                 <Package className="w-12 h-12 mx-auto mb-2 opacity-30" />
-                Nessun materiale mancante
+                {t('no_missing_materials')}
               </div>
             )}
           </CardContent>
@@ -330,10 +330,10 @@ const SupervisorDashboard = () => {
             <div className="flex items-center justify-between">
               <CardTitle className="font-barlow text-lg font-bold text-slate-800 dark:text-white uppercase tracking-tight flex items-center gap-2">
                 <MessageSquare className="w-5 h-5 text-purple-500" />
-                Feedback Recenti
+                {t('recent_feedback')}
               </CardTitle>
               <Button variant="ghost" size="sm" onClick={() => navigate('/feedback')}>
-                Vedi tutti <ChevronRight className="w-4 h-4 ml-1" />
+                {t('view_all')} <ChevronRight className="w-4 h-4 ml-1" />
               </Button>
             </div>
           </CardHeader>
@@ -361,7 +361,7 @@ const SupervisorDashboard = () => {
             ) : (
               <div className="p-8 text-center text-slate-500">
                 <MessageSquare className="w-12 h-12 mx-auto mb-2 opacity-30" />
-                Nessun feedback
+                {t('no_feedback')}
               </div>
             )}
           </CardContent>

@@ -66,7 +66,7 @@ const OperaioDashboard = () => {
 
   const submitFeedback = async () => {
     if (!feedbackCategory || !feedbackMessage) {
-      toast.error('Compila tutti i campi obbligatori');
+      toast.error(t('fill_required_fields'));
       return;
     }
     
@@ -76,19 +76,19 @@ const OperaioDashboard = () => {
         message: feedbackMessage,
         cantiere_id: feedbackCantiere || null
       });
-      toast.success('Feedback inviato in modo anonimo');
+      toast.success(t('feedback_sent_anonymous'));
       setShowFeedbackDialog(false);
       setFeedbackCategory('');
       setFeedbackMessage('');
       setFeedbackCantiere('');
     } catch (err) {
-      toast.error('Errore nell\'invio del feedback');
+      toast.error(t('feedback_send_error'));
     }
   };
 
   const submitPresenza = async () => {
     if (!presenzaCantiere || !presenzaDate) {
-      toast.error('Seleziona cantiere e data');
+      toast.error(t('select_cantiere_date'));
       return;
     }
     
@@ -100,11 +100,11 @@ const OperaioDashboard = () => {
         was_present: presenzaPresent,
         notes: presenzaNotes
       });
-      toast.success('Presenza registrata');
+      toast.success(t('presenza_registered'));
       setShowPresenzaDialog(false);
       fetchData();
     } catch (err) {
-      toast.error('Errore nella registrazione');
+      toast.error(t('registration_error'));
     }
   };
 
@@ -145,7 +145,7 @@ const OperaioDashboard = () => {
               <Bell className="w-5 h-5 text-brand-blue animate-pulse" />
               <div className="flex-1">
                 <p className="font-manrope font-medium text-brand-blue">
-                  Hai {notifiche.length} nuove notifiche
+                  {t('you_have')} {notifiche.length} {t('new_notifications')}
                 </p>
               </div>
             </div>
@@ -171,7 +171,7 @@ const OperaioDashboard = () => {
         <CardHeader className="pb-2">
           <CardTitle className="font-barlow text-lg font-bold text-slate-800 dark:text-white uppercase tracking-tight flex items-center gap-2">
             <Calendar className="w-5 h-5 text-brand-blue" />
-            Oggi - {new Date().toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })}
+            {t('today_date')} - {new Date().toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -198,7 +198,7 @@ const OperaioDashboard = () => {
           ) : (
             <div className="p-6 text-center">
               <AlertCircle className="w-12 h-12 mx-auto text-slate-300 mb-2" />
-              <p className="text-slate-500">Nessuna assegnazione per oggi</p>
+              <p className="text-slate-500">{t('no_assignment_today')}</p>
             </div>
           )}
         </CardContent>
@@ -254,7 +254,7 @@ const OperaioDashboard = () => {
               ))}
             </div>
           ) : (
-            <p className="text-center text-slate-500 py-4">Nessuna presenza registrata</p>
+            <p className="text-center text-slate-500 py-4">{t('no_presenze_registered')}</p>
           )}
         </CardContent>
       </Card>
@@ -281,7 +281,7 @@ const OperaioDashboard = () => {
                   <Label>{t('cantieri')}</Label>
                   <Select value={presenzaCantiere} onValueChange={setPresenzaCantiere}>
                     <SelectTrigger data-testid="presenza-cantiere-select">
-                      <SelectValue placeholder="Seleziona cantiere" />
+                      <SelectValue placeholder={t('select_cantiere')} />
                     </SelectTrigger>
                     <SelectContent>
                       {cantieri.map((c) => (
@@ -338,7 +338,7 @@ const OperaioDashboard = () => {
                   <Textarea 
                     value={presenzaNotes}
                     onChange={(e) => setPresenzaNotes(e.target.value)}
-                    placeholder="Note opzionali..."
+                    placeholder={t('optional_notes')}
                   />
                 </div>
                 <Button 
@@ -372,7 +372,7 @@ const OperaioDashboard = () => {
                   <Label>{t('category')}</Label>
                   <Select value={feedbackCategory} onValueChange={setFeedbackCategory}>
                     <SelectTrigger data-testid="feedback-category-select">
-                      <SelectValue placeholder="Seleziona categoria" />
+                      <SelectValue placeholder={t('select_category')} />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="work_issues">{t('work_issues')}</SelectItem>
@@ -384,13 +384,13 @@ const OperaioDashboard = () => {
                   </Select>
                 </div>
                 <div>
-                  <Label>{t('cantieri')} (opzionale)</Label>
+                  <Label>{t('cantieri')} ({t('optional_label')})</Label>
                   <Select value={feedbackCantiere} onValueChange={setFeedbackCantiere}>
                     <SelectTrigger>
-                      <SelectValue placeholder="Seleziona cantiere" />
+                      <SelectValue placeholder={t('select_cantiere')} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">Nessuno</SelectItem>
+                      <SelectItem value="">{t('none_option')}</SelectItem>
                       {cantieri.map((c) => (
                         <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
                       ))}
@@ -402,14 +402,14 @@ const OperaioDashboard = () => {
                   <Textarea 
                     value={feedbackMessage}
                     onChange={(e) => setFeedbackMessage(e.target.value)}
-                    placeholder="Scrivi il tuo feedback..."
+                    placeholder={t('write_feedback_ph')}
                     rows={4}
                     data-testid="feedback-message-input"
                   />
                 </div>
                 <p className="text-xs text-slate-500 flex items-center gap-1">
                   <AlertCircle className="w-3 h-3" />
-                  Il feedback è completamente anonimo
+                  {t('feedback_anonymous_note')}
                 </p>
                 <Button 
                   onClick={submitFeedback} 

@@ -106,7 +106,7 @@ const CantieriPage = () => {
           <h1 className="font-barlow text-2xl font-bold text-slate-800 dark:text-white uppercase tracking-tight">
             {t('cantieri')}
           </h1>
-          <p className="font-manrope text-slate-500">{cantieri.length} cantieri totali</p>
+          <p className="font-manrope text-slate-500">{cantieri.length} {t('total_cantieri')}</p>
         </div>
         
         <Dialog open={showNewDialog} onOpenChange={setShowNewDialog}>
@@ -127,7 +127,7 @@ const CantieriPage = () => {
                   <Input
                     value={formData.name}
                     onChange={(e) => setFormData({...formData, name: e.target.value})}
-                    placeholder="Es: Cantiere Via Roma"
+                    placeholder={t('example_site')}
                     required
                     data-testid="cantiere-name-input"
                   />
@@ -137,7 +137,7 @@ const CantieriPage = () => {
                   <Input
                     value={formData.address}
                     onChange={(e) => setFormData({...formData, address: e.target.value})}
-                    placeholder="Es: Via Roma 12, Milano"
+                    placeholder={t('example_address')}
                     required
                     data-testid="cantiere-address-input"
                   />
@@ -147,7 +147,7 @@ const CantieriPage = () => {
                   <Input
                     value={formData.client_name}
                     onChange={(e) => setFormData({...formData, client_name: e.target.value})}
-                    placeholder="Nome cliente"
+                    placeholder={t('client_name_ph')}
                     required
                     data-testid="cantiere-client-input"
                   />
@@ -164,7 +164,7 @@ const CantieriPage = () => {
                   <Label>{t('capo_cantiere')}</Label>
                   <Select value={formData.capo_cantiere_id} onValueChange={(v) => setFormData({...formData, capo_cantiere_id: v})}>
                     <SelectTrigger data-testid="cantiere-capo-select">
-                      <SelectValue placeholder="Seleziona capo cantiere" />
+                      <SelectValue placeholder={t('select_capo')} />
                     </SelectTrigger>
                     <SelectContent>
                       {capiCantiere.map((u) => (
@@ -204,7 +204,7 @@ const CantieriPage = () => {
                 <Textarea
                   value={formData.description}
                   onChange={(e) => setFormData({...formData, description: e.target.value})}
-                  placeholder="Descrizione del progetto..."
+                  placeholder={t('site_description')}
                   rows={3}
                 />
               </div>
@@ -235,10 +235,10 @@ const CantieriPage = () => {
         </div>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
           <SelectTrigger className="w-full md:w-48">
-            <SelectValue placeholder="Stato" />
+            <SelectValue placeholder={t('status')} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Tutti</SelectItem>
+            <SelectItem value="all">{t('all_statuses')}</SelectItem>
             <SelectItem value="attivo">{t('active')}</SelectItem>
             <SelectItem value="chiuso">{t('closed')}</SelectItem>
           </SelectContent>
@@ -314,7 +314,7 @@ const CantieriPage = () => {
           <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
             <CardContent className="p-12 text-center">
               <Building2 className="w-16 h-16 mx-auto text-slate-300 dark:text-slate-600 mb-4" />
-              <p className="text-slate-500">Nessun cantiere trovato</p>
+              <p className="text-slate-500">{t('no_sites_found')}</p>
               <Button 
                 onClick={() => setShowNewDialog(true)} 
                 className="mt-4 bg-brand-blue hover:bg-brand-blue/90"

@@ -61,6 +61,11 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 - ✅ Export report CSV/Excel/PDF
 - ✅ Nascondi costi per ruoli non autorizzati
 
+### v2.1 (Data: 2026-03-09)
+- ✅ Correzione traduzioni albanesi complete (oltre 60 nuove chiavi)
+- ✅ Campo IVA modificabile nella creazione fatture (default 22%, modificabile)
+- ✅ Sostituzione stringhe hardcoded in tutti i componenti frontend
+
 ## Tech Stack
 - **Frontend**: React 18, Tailwind CSS, Shadcn/UI, Recharts
 - **Backend**: FastAPI (Python)

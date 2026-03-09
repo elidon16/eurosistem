@@ -36,6 +36,7 @@ const InvoicesPage = () => {
     client_vat: '',
     due_date: '',
     notes: '',
+    iva_rate: 22,
     items: [{ description: '', quantity: 1, unit_price: 0, unit: 'pz' }]
   });
 
@@ -91,8 +92,9 @@ const InvoicesPage = () => {
     const subtotal = formData.items.reduce((sum, item) => 
       sum + (item.quantity * item.unit_price), 0
     );
-    const tax = subtotal * 0.22;
-    return { subtotal, tax, total: subtotal + tax };
+    const ivaRate = formData.iva_rate || 22;
+    const tax = subtotal * (ivaRate / 100);
+    return { subtotal, tax, total: subtotal + tax, ivaRate };
   };
 
   const handleSubmit = async (e) => {
@@ -108,6 +110,7 @@ const InvoicesPage = () => {
         client_vat: '',
         due_date: '',
         notes: '',
+        iva_rate: 22,
         items: [{ description: '', quantity: 1, unit_price: 0, unit: 'pz' }]
       });
       fetchData();
@@ -161,7 +164,7 @@ const InvoicesPage = () => {
           <h1 className="font-barlow text-2xl font-bold text-slate-800 dark:text-white uppercase tracking-tight">
             {t('invoices')}
           </h1>
-          <p className="font-manrope text-slate-500">{fatture.length} fatture totali</p>
+          <p className="font-manrope text-slate-500">{fatture.length} {t('total_invoices')}</p>
         </div>
         
         {canEditFinances && (
@@ -182,7 +185,7 @@ const InvoicesPage = () => {
                     <Label>{t('cantieri')} *</Label>
                     <Select value={formData.cantiere_id} onValueChange={handleCantiereChange}>
                       <SelectTrigger data-testid="invoice-cantiere-select">
-                        <SelectValue placeholder="Seleziona cantiere" />
+                        <SelectValue placeholder={t('select_cantiere')} />
                       </SelectTrigger>
                       <SelectContent>
                         {cantieri.map((c) => (
@@ -227,9 +230,9 @@ const InvoicesPage = () => {
                 {/* Items */}
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <Label className="text-lg">Voci Fattura</Label>
+                    <Label className="text-lg">{t('invoice_items')}</Label>
                     <Button type="button" variant="outline" size="sm" onClick={addItem}>
-                      <Plus className="w-4 h-4 mr-1" /> Aggiungi Voce
+                      <Plus className="w-4 h-4 mr-1" /> {t('add_invoice_item')}
                     </Button>
                   </div>
                   
@@ -240,7 +243,7 @@ const InvoicesPage = () => {
                         <Input
                           value={item.description}
                           onChange={(e) => updateItem(index, 'description', e.target.value)}
-                          placeholder="Descrizione lavoro/materiale"
+                          placeholder={t('description')}
                         />
                       </div>
                       <div className="col-span-2">
@@ -252,7 +255,7 @@ const InvoicesPage = () => {
                         />
                       </div>
                       <div className="col-span-2">
-                        <Label className="text-xs">Prezzo Unit.</Label>
+                        <Label className="text-xs">{t('unit_price_short')}</Label>
                         <Input
                           type="number"
                           step="0.01"
@@ -261,7 +264,7 @@ const InvoicesPage = () => {
                         />
                       </div>
                       <div className="col-span-2">
-                        <Label className="text-xs">Totale</Label>
+                        <Label className="text-xs">{t('total_line')}</Label>
                         <div className="font-mono text-sm py-2">
                           {formatCurrency(item.quantity * item.unit_price)}
                         </div>
@@ -278,16 +281,31 @@ const InvoicesPage = () => {
                 </div>
 
                 {/* Totals */}
-                <div className="border-t pt-4 space-y-2">
+                <div className="border-t pt-4 space-y-3">
                   <div className="flex justify-between text-sm">
                     <span>{t('subtotal')}</span>
                     <span className="font-mono">{formatCurrency(totals.subtotal)}</span>
                   </div>
-                  <div className="flex justify-between text-sm">
-                    <span>IVA (22%)</span>
+                  <div className="flex items-center justify-between text-sm">
+                    <div className="flex items-center gap-2">
+                      <span>{t('iva_percentage')}</span>
+                      <div className="flex items-center gap-1">
+                        <Input
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="0.5"
+                          value={formData.iva_rate}
+                          onChange={(e) => setFormData({...formData, iva_rate: parseFloat(e.target.value) || 0})}
+                          className="w-20 h-8 text-center"
+                          data-testid="iva-rate-input"
+                        />
+                        <span className="text-slate-500">%</span>
+                      </div>
+                    </div>
                     <span className="font-mono">{formatCurrency(totals.tax)}</span>
                   </div>
-                  <div className="flex justify-between text-lg font-bold">
+                  <div className="flex justify-between text-lg font-bold border-t pt-2">
                     <span>{t('total')}</span>
                     <span className="font-mono text-brand-blue">{formatCurrency(totals.total)}</span>
                   </div>
@@ -298,7 +316,7 @@ const InvoicesPage = () => {
                   <Textarea
                     value={formData.notes}
                     onChange={(e) => setFormData({...formData, notes: e.target.value})}
-                    placeholder="Note aggiuntive..."
+                    placeholder={t('additional_notes')}
                   />
                 </div>
 
@@ -320,7 +338,7 @@ const InvoicesPage = () => {
       <div className="flex gap-4">
         <Select value={statusFilter} onValueChange={setStatusFilter}>
           <SelectTrigger className="w-48">
-            <SelectValue placeholder="Stato" />
+            <SelectValue placeholder={t('status')} />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">{t('all')}</SelectItem>
@@ -375,14 +393,14 @@ const InvoicesPage = () => {
                       <div className="flex gap-2">
                         <Button size="sm" variant="outline" onClick={() => updateStatus(fattura.id, 'sent')}>
                           <Send className="w-4 h-4 mr-1" />
-                          Invia
+                          {t('send_invoice')}
                         </Button>
                       </div>
                     )}
                     {canEditFinances && fattura.status === 'sent' && (
                       <Button size="sm" className="bg-emerald-500" onClick={() => updateStatus(fattura.id, 'paid')}>
                         <CheckCircle className="w-4 h-4 mr-1" />
-                        Pagata
+                        {t('mark_paid')}
                       </Button>
                     )}
                   </div>
@@ -394,7 +412,7 @@ const InvoicesPage = () => {
           <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
             <CardContent className="p-12 text-center">
               <FileText className="w-16 h-16 mx-auto text-slate-300 dark:text-slate-600 mb-4" />
-              <p className="text-slate-500">Nessuna fattura trovata</p>
+              <p className="text-slate-500">{t('no_invoices')}</p>
             </CardContent>
           </Card>
         )}

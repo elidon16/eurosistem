@@ -83,7 +83,7 @@ const CantiereDetailPage = () => {
       setOperai(usersRes.data);
     } catch (err) {
       console.error('Error:', err);
-      toast.error('Errore nel caricamento');
+      toast.error(t('load_error'));
     } finally {
       setLoading(false);
     }
@@ -100,14 +100,14 @@ const CantiereDetailPage = () => {
         });
         setAvanzamentoPhotos(prev => [...prev, res.data.photo]);
       } catch (err) {
-        toast.error('Errore upload foto');
+        toast.error(t('upload_photo_error'));
       }
     }
   };
 
   const submitAvanzamento = async () => {
     if (!avanzamentoDesc || !avanzamentoProgress) {
-      toast.error('Compila descrizione e percentuale');
+      toast.error(t('fill_desc_percentage'));
       return;
     }
     try {
@@ -118,7 +118,7 @@ const CantiereDetailPage = () => {
         notes: avanzamentoNotes,
         photos: avanzamentoPhotos
       });
-      toast.success('Avanzamento registrato');
+      toast.success(t('avanzamento_registered'));
       setShowAvanzamentoDialog(false);
       setAvanzamentoDesc('');
       setAvanzamentoProgress('');
@@ -132,7 +132,7 @@ const CantiereDetailPage = () => {
 
   const submitMateriale = async () => {
     if (!materialeNome || !materialeQty) {
-      toast.error('Compila nome e quantità');
+      toast.error(t('fill_name_qty'));
       return;
     }
     try {
@@ -145,7 +145,7 @@ const CantiereDetailPage = () => {
         notes: materialeNotes,
         is_missing: true
       });
-      toast.success('Richiesta materiale inviata');
+      toast.success(t('material_request_sent'));
       setShowMaterialeDialog(false);
       setMaterialeNome('');
       setMaterialeQty('');
@@ -158,7 +158,7 @@ const CantiereDetailPage = () => {
 
   const submitPresenza = async () => {
     if (!presenzaOperaio || !presenzaDate) {
-      toast.error('Seleziona operaio e data');
+      toast.error(t('select_worker_date'));
       return;
     }
     try {
@@ -168,7 +168,7 @@ const CantiereDetailPage = () => {
         date: format(presenzaDate, 'yyyy-MM-dd'),
         hours_worked: parseFloat(presenzaHours)
       });
-      toast.success('Presenza registrata');
+      toast.success(t('presenza_registered'));
       setShowPresenzaDialog(false);
       setPresenzaOperaio('');
       setPresenzaHours('8');
@@ -181,7 +181,7 @@ const CantiereDetailPage = () => {
   const updateMaterialeStatus = async (materialeId, status) => {
     try {
       await axios.put(`${API}/materiali/${materialeId}/status?status=${status}`);
-      toast.success('Stato aggiornato');
+      toast.success(t('status_updated'));
       fetchData();
     } catch (err) {
       toast.error('Errore');
@@ -197,7 +197,7 @@ const CantiereDetailPage = () => {
   }
 
   if (!cantiere) {
-    return <div className="text-center py-12">Cantiere non trovato</div>;
+    return <div className="text-center py-12">{t('site_not_found')}</div>;
   }
 
   return (
@@ -243,19 +243,19 @@ const CantiereDetailPage = () => {
                   {cantiere.capo_cantiere_name && (
                     <span className="flex items-center gap-2 text-brand-blue">
                       <Users className="w-4 h-4" />
-                      Capo: {cantiere.capo_cantiere_name}
+                      {t('capo_prefix')}: {cantiere.capo_cantiere_name}
                     </span>
                   )}
                   {cantiere.start_date && (
                     <span className="flex items-center gap-2">
                       <CalendarIcon className="w-4 h-4" />
-                      Inizio: {new Date(cantiere.start_date).toLocaleDateString()}
+                      {t('start_prefix')}: {new Date(cantiere.start_date).toLocaleDateString()}
                     </span>
                   )}
                   {cantiere.budget && (
                     <span className="flex items-center gap-2">
                       <Euro className="w-4 h-4" />
-                      Budget: €{cantiere.budget.toLocaleString()}
+                      {t('budget_prefix')}: €{cantiere.budget.toLocaleString()}
                     </span>
                   )}
                 </div>
@@ -293,7 +293,7 @@ const CantiereDetailPage = () => {
                   <Textarea
                     value={avanzamentoDesc}
                     onChange={(e) => setAvanzamentoDesc(e.target.value)}
-                    placeholder="Descrivi l'avanzamento..."
+                    placeholder={t('progress_desc_ph')}
                     data-testid="avanzamento-desc-input"
                   />
                 </div>
@@ -323,7 +323,7 @@ const CantiereDetailPage = () => {
                   <Textarea
                     value={avanzamentoNotes}
                     onChange={(e) => setAvanzamentoNotes(e.target.value)}
-                    placeholder="Note aggiuntive..."
+                    placeholder={t('additional_notes_ph')}
                   />
                 </div>
                 <Button onClick={submitAvanzamento} className="w-full bg-brand-blue" data-testid="submit-avanzamento-btn">
@@ -350,7 +350,7 @@ const CantiereDetailPage = () => {
                   <Input
                     value={materialeNome}
                     onChange={(e) => setMaterialeNome(e.target.value)}
-                    placeholder="Es: Cavo 3x2.5mm"
+                    placeholder={t('material_name_ph')}
                     data-testid="materiale-nome-input"
                   />
                 </div>
@@ -397,7 +397,7 @@ const CantiereDetailPage = () => {
                   <Textarea
                     value={materialeNotes}
                     onChange={(e) => setMaterialeNotes(e.target.value)}
-                    placeholder="Note..."
+                    placeholder={t('notes_ph')}
                   />
                 </div>
                 <Button onClick={submitMateriale} className="w-full bg-amber-500 hover:bg-amber-600" data-testid="submit-materiale-btn">
@@ -416,14 +416,14 @@ const CantiereDetailPage = () => {
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle className="font-barlow uppercase">Registra Presenza</DialogTitle>
+                <DialogTitle className="font-barlow uppercase">{t('register_presenza')}</DialogTitle>
               </DialogHeader>
               <div className="space-y-4 pt-4">
                 <div>
                   <Label>{t('worker')} *</Label>
                   <Select value={presenzaOperaio} onValueChange={setPresenzaOperaio}>
                     <SelectTrigger data-testid="presenza-operaio-select">
-                      <SelectValue placeholder="Seleziona operaio" />
+                      <SelectValue placeholder={t('select_worker')} />
                     </SelectTrigger>
                     <SelectContent>
                       {operai.map((o) => (
@@ -438,7 +438,7 @@ const CantiereDetailPage = () => {
                     <PopoverTrigger asChild>
                       <Button variant="outline" className="w-full justify-start text-left font-normal">
                         <CalendarIcon className="mr-2 h-4 w-4" />
-                        {presenzaDate ? format(presenzaDate, 'PPP', { locale: it }) : 'Seleziona data'}
+                        {presenzaDate ? format(presenzaDate, 'PPP', { locale: it }) : t('select_date')}
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent className="w-auto p-0">
@@ -475,9 +475,9 @@ const CantiereDetailPage = () => {
       {/* Tabs */}
       <Tabs defaultValue="avanzamenti" className="w-full">
         <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="avanzamenti" className="font-barlow uppercase">Avanzamenti</TabsTrigger>
-          <TabsTrigger value="materiali" className="font-barlow uppercase">Materiali</TabsTrigger>
-          <TabsTrigger value="presenze" className="font-barlow uppercase">Presenze</TabsTrigger>
+          <TabsTrigger value="avanzamenti" className="font-barlow uppercase">{t('avanzamenti_tab')}</TabsTrigger>
+          <TabsTrigger value="materiali" className="font-barlow uppercase">{t('materiali_tab')}</TabsTrigger>
+          <TabsTrigger value="presenze" className="font-barlow uppercase">{t('presenze_tab')}</TabsTrigger>
         </TabsList>
         
         <TabsContent value="avanzamenti" className="mt-4">
@@ -512,7 +512,7 @@ const CantiereDetailPage = () => {
               <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
                 <CardContent className="p-8 text-center">
                   <TrendingUp className="w-12 h-12 mx-auto text-slate-300 mb-2" />
-                  <p className="text-slate-500">Nessun avanzamento registrato</p>
+                  <p className="text-slate-500">{t('no_avanzamenti')}</p>
                 </CardContent>
               </Card>
             )}
@@ -532,17 +532,17 @@ const CantiereDetailPage = () => {
                           {m.urgency === 'urgente' && (
                             <Badge variant="destructive" className="text-xs">
                               <AlertTriangle className="w-3 h-3 mr-1" />
-                              URGENTE
+                              {t('urgent').toUpperCase()}
                             </Badge>
                           )}
                         </div>
                         <p className="text-sm text-slate-500">
-                          {m.quantity} {m.unit} - Richiesto da {m.requested_by_name}
+                          {m.quantity} {m.unit} - {t('requested_by')} {m.requested_by_name}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
                         <Badge variant={m.status === 'delivered' ? 'default' : 'secondary'}>
-                          {m.status === 'pending' ? 'In Attesa' : m.status === 'delivered' ? 'Consegnato' : m.status}
+                          {m.status === 'pending' ? t('in_waiting') : m.status === 'delivered' ? t('consegnato') : m.status}
                         </Badge>
                         {isSupervisor && m.status === 'pending' && (
                           <Button size="sm" variant="outline" onClick={() => updateMaterialeStatus(m.id, 'delivered')}>
@@ -558,7 +558,7 @@ const CantiereDetailPage = () => {
               <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
                 <CardContent className="p-8 text-center">
                   <Package className="w-12 h-12 mx-auto text-slate-300 mb-2" />
-                  <p className="text-slate-500">Nessuna richiesta materiale</p>
+                  <p className="text-slate-500">{t('no_materiali')}</p>
                 </CardContent>
               </Card>
             )}
@@ -579,7 +579,7 @@ const CantiereDetailPage = () => {
                       <div className="text-right">
                         <Badge className="bg-brand-blue mb-1">{p.hours_worked}h</Badge>
                         <p className="text-xs text-slate-400">
-                          {p.confirmed ? 'Confermato' : 'Da confermare'}
+                          {p.confirmed ? t('confirmed') : t('to_confirm')}
                         </p>
                       </div>
                     </div>
@@ -590,7 +590,7 @@ const CantiereDetailPage = () => {
               <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
                 <CardContent className="p-8 text-center">
                   <Clock className="w-12 h-12 mx-auto text-slate-300 mb-2" />
-                  <p className="text-slate-500">Nessuna presenza registrata</p>
+                  <p className="text-slate-500">{t('no_presenze')}</p>
                 </CardContent>
               </Card>
             )}
