@@ -66,6 +66,16 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 - ✅ Campo IVA modificabile nella creazione fatture (default 22%, modificabile)
 - ✅ Sostituzione stringhe hardcoded in tutti i componenti frontend
 
+### v2.2 (Data: 2026-03-09)
+- ✅ IVA predefinita cambiata a 20%
+- ✅ Aggiunta casella "Costi di Amministrazione" nelle fatture (disattivata per default, percentuale modificabile)
+- ✅ Nuova tab "Documenti" nella pagina dettaglio cantiere
+  - Upload documenti con categorie (Preventivi, Contratti, Foto Cantiere, Disegni Tecnici, Altri)
+  - Supporto file: PDF, immagini, DWG, DXF, Word, Excel
+  - Permessi upload: Dirigente, Finanze, Supervisore, Capo Cantiere
+  - Download e eliminazione documenti
+- ✅ API backend per gestione documenti (/api/documenti)
+
 ## Tech Stack
 - **Frontend**: React 18, Tailwind CSS, Shadcn/UI, Recharts
 - **Backend**: FastAPI (Python)

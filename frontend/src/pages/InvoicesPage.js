@@ -36,7 +36,9 @@ const InvoicesPage = () => {
     client_vat: '',
     due_date: '',
     notes: '',
-    iva_rate: 22,
+    iva_rate: 20,
+    admin_costs_enabled: false,
+    admin_costs_rate: 5,
     items: [{ description: '', quantity: 1, unit_price: 0, unit: 'pz' }]
   });
 
@@ -92,9 +94,12 @@ const InvoicesPage = () => {
     const subtotal = formData.items.reduce((sum, item) => 
       sum + (item.quantity * item.unit_price), 0
     );
-    const ivaRate = formData.iva_rate || 22;
+    const ivaRate = formData.iva_rate || 20;
     const tax = subtotal * (ivaRate / 100);
-    return { subtotal, tax, total: subtotal + tax, ivaRate };
+    const adminCosts = formData.admin_costs_enabled 
+      ? subtotal * ((formData.admin_costs_rate || 0) / 100)
+      : 0;
+    return { subtotal, tax, adminCosts, total: subtotal + tax + adminCosts, ivaRate };
   };
 
   const handleSubmit = async (e) => {
@@ -110,7 +115,9 @@ const InvoicesPage = () => {
         client_vat: '',
         due_date: '',
         notes: '',
-        iva_rate: 22,
+        iva_rate: 20,
+        admin_costs_enabled: false,
+        admin_costs_rate: 5,
         items: [{ description: '', quantity: 1, unit_price: 0, unit: 'pz' }]
       });
       fetchData();
@@ -305,6 +312,43 @@ const InvoicesPage = () => {
                     </div>
                     <span className="font-mono">{formatCurrency(totals.tax)}</span>
                   </div>
+                  
+                  {/* Admin Costs */}
+                  <div className="flex items-center justify-between text-sm py-2 border-t border-dashed">
+                    <div className="flex items-center gap-3">
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={formData.admin_costs_enabled}
+                          onChange={(e) => setFormData({...formData, admin_costs_enabled: e.target.checked})}
+                          className="w-4 h-4 rounded border-slate-300"
+                          data-testid="admin-costs-checkbox"
+                        />
+                        <span className={formData.admin_costs_enabled ? 'text-slate-800 dark:text-white' : 'text-slate-400'}>
+                          {t('admin_costs')}
+                        </span>
+                      </label>
+                      {formData.admin_costs_enabled && (
+                        <div className="flex items-center gap-1">
+                          <Input
+                            type="number"
+                            min="0"
+                            max="100"
+                            step="0.5"
+                            value={formData.admin_costs_rate}
+                            onChange={(e) => setFormData({...formData, admin_costs_rate: parseFloat(e.target.value) || 0})}
+                            className="w-20 h-8 text-center"
+                            data-testid="admin-costs-rate-input"
+                          />
+                          <span className="text-slate-500">%</span>
+                        </div>
+                      )}
+                    </div>
+                    <span className={`font-mono ${formData.admin_costs_enabled ? '' : 'text-slate-400'}`}>
+                      {formatCurrency(totals.adminCosts)}
+                    </span>
+                  </div>
+                  
                   <div className="flex justify-between text-lg font-bold border-t pt-2">
                     <span>{t('total')}</span>
                     <span className="font-mono text-brand-blue">{formatCurrency(totals.total)}</span>

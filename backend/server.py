@@ -312,6 +312,19 @@ class AlertResponse(BaseModel):
     resolved: bool = False
     created_at: str
 
+# ============ DOCUMENTO MODELS ============
+
+class DocumentoResponse(BaseModel):
+    id: str
+    cantiere_id: str
+    cantiere_name: Optional[str] = None
+    filename: str
+    file_url: str
+    category: str
+    uploaded_by: str
+    uploaded_by_name: Optional[str] = None
+    uploaded_at: str
+
 # ============ AUTH HELPERS ============
 
 def hash_password(password: str) -> str:
@@ -1606,6 +1619,109 @@ async def seed_data():
             {"username": "finanze", "password": "finanze123", "role": "Finanze (solo finanze)"}
         ]
     }
+
+# ============ DOCUMENTI ENDPOINTS ============
+
+@api_router.get("/documenti", response_model=List[DocumentoResponse])
+async def get_documenti(cantiere_id: Optional[str] = None, current_user: dict = Depends(get_current_user)):
+    """Get documents, optionally filtered by cantiere"""
+    query = {}
+    if cantiere_id:
+        query["cantiere_id"] = cantiere_id
+    
+    cursor = db.documenti.find(query, {"_id": 0}).sort("uploaded_at", -1)
+    documenti = await cursor.to_list(500)
+    
+    # Enrich with user and cantiere names
+    for doc in documenti:
+        user = await db.users.find_one({"id": doc.get("uploaded_by")}, {"_id": 0, "full_name": 1})
+        if user:
+            doc["uploaded_by_name"] = user["full_name"]
+        
+        cantiere = await db.cantieri.find_one({"id": doc.get("cantiere_id")}, {"_id": 0, "name": 1})
+        if cantiere:
+            doc["cantiere_name"] = cantiere["name"]
+    
+    return documenti
+
+@api_router.post("/documenti/upload")
+async def upload_documento(
+    file: UploadFile = File(...),
+    cantiere_id: str = Form(...),
+    category: str = Form(...),
+    current_user: dict = Depends(get_current_user)
+):
+    """Upload a document for a cantiere"""
+    # Check permissions
+    allowed_roles = ["dirigente", "supervisor", "finanze", "capo_cantiere"]
+    if current_user["role"] not in allowed_roles:
+        raise HTTPException(status_code=403, detail="Non autorizzato")
+    
+    # Validate file type
+    allowed_extensions = ['.pdf', '.jpg', '.jpeg', '.png', '.gif', '.webp', '.dwg', '.dxf', '.doc', '.docx', '.xls', '.xlsx']
+    file_ext = os.path.splitext(file.filename)[1].lower()
+    if file_ext not in allowed_extensions:
+        raise HTTPException(status_code=400, detail=f"Tipo file non supportato. Ammessi: {', '.join(allowed_extensions)}")
+    
+    # Read file content
+    content = await file.read()
+    
+    # Create document record
+    doc_id = str(uuid.uuid4())
+    
+    # Store file as base64 in MongoDB (for simplicity)
+    # In production, use cloud storage like S3
+    encoded_content = base64.b64encode(content).decode('utf-8')
+    
+    documento = {
+        "id": doc_id,
+        "cantiere_id": cantiere_id,
+        "filename": file.filename,
+        "file_content": encoded_content,
+        "file_url": f"/api/documenti/{doc_id}/download",
+        "content_type": file.content_type,
+        "category": category,
+        "uploaded_by": current_user["id"],
+        "uploaded_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.documenti.insert_one(documento)
+    
+    return {
+        "id": doc_id,
+        "filename": file.filename,
+        "message": "Documento caricato con successo"
+    }
+
+@api_router.get("/documenti/{doc_id}/download")
+async def download_documento(doc_id: str):
+    """Download a document by ID"""
+    doc = await db.documenti.find_one({"id": doc_id}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Documento non trovato")
+    
+    # Decode content
+    content = base64.b64decode(doc["file_content"])
+    
+    return StreamingResponse(
+        io.BytesIO(content),
+        media_type=doc.get("content_type", "application/octet-stream"),
+        headers={"Content-Disposition": f"attachment; filename={doc['filename']}"}
+    )
+
+@api_router.delete("/documenti/{doc_id}")
+async def delete_documento(doc_id: str, current_user: dict = Depends(get_current_user)):
+    """Delete a document"""
+    # Check permissions
+    allowed_roles = ["dirigente", "supervisor", "finanze", "capo_cantiere"]
+    if current_user["role"] not in allowed_roles:
+        raise HTTPException(status_code=403, detail="Non autorizzato")
+    
+    result = await db.documenti.delete_one({"id": doc_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Documento non trovato")
+    
+    return {"message": "Documento eliminato"}
 
 # ============ MAIN ============
 

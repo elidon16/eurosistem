@@ -18,7 +18,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popove
 import { 
   Building2, ArrowLeft, MapPin, Users, Phone, Calendar as CalendarIcon,
   Euro, TrendingUp, Package, Clock, Plus, Camera, AlertTriangle,
-  Check, X
+  Check, X, FileText, Upload, Trash2, Download, FolderOpen, Image, File
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
@@ -30,19 +30,21 @@ const CantiereDetailPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { t } = useLanguage();
-  const { isSupervisor, isCapoCantiere } = useAuth();
+  const { isSupervisor, isCapoCantiere, isDirigente, isFinanze } = useAuth();
   
   const [cantiere, setCantiere] = useState(null);
   const [avanzamenti, setAvanzamenti] = useState([]);
   const [materiali, setMateriali] = useState([]);
   const [presenze, setPresenze] = useState([]);
   const [operai, setOperai] = useState([]);
+  const [documenti, setDocumenti] = useState([]);
   const [loading, setLoading] = useState(true);
   
   // Dialog states
   const [showAvanzamentoDialog, setShowAvanzamentoDialog] = useState(false);
   const [showMaterialeDialog, setShowMaterialeDialog] = useState(false);
   const [showPresenzaDialog, setShowPresenzaDialog] = useState(false);
+  const [showDocumentoDialog, setShowDocumentoDialog] = useState(false);
   
   // Avanzamento form
   const [avanzamentoDesc, setAvanzamentoDesc] = useState('');
@@ -61,6 +63,14 @@ const CantiereDetailPage = () => {
   const [presenzaOperaio, setPresenzaOperaio] = useState('');
   const [presenzaDate, setPresenzaDate] = useState(new Date());
   const [presenzaHours, setPresenzaHours] = useState('8');
+  
+  // Documento form
+  const [documentoCategory, setDocumentoCategory] = useState('');
+  const [documentoFile, setDocumentoFile] = useState(null);
+  const [documentoUploading, setDocumentoUploading] = useState(false);
+  
+  // Check if user can upload documents
+  const canUploadDocuments = isDirigente || isFinanze || isSupervisor || isCapoCantiere;
 
   useEffect(() => {
     fetchData();
@@ -68,12 +78,13 @@ const CantiereDetailPage = () => {
 
   const fetchData = async () => {
     try {
-      const [cantiereRes, avanzamentiRes, materialiRes, presenzeRes, usersRes] = await Promise.all([
+      const [cantiereRes, avanzamentiRes, materialiRes, presenzeRes, usersRes, documentiRes] = await Promise.all([
         axios.get(`${API}/cantieri/${id}`),
         axios.get(`${API}/avanzamenti?cantiere_id=${id}`),
         axios.get(`${API}/materiali?cantiere_id=${id}`),
         axios.get(`${API}/presenze?cantiere_id=${id}`),
-        axios.get(`${API}/users?role=operaio`)
+        axios.get(`${API}/users?role=operaio`),
+        axios.get(`${API}/documenti?cantiere_id=${id}`)
       ]);
       
       setCantiere(cantiereRes.data);
@@ -81,6 +92,7 @@ const CantiereDetailPage = () => {
       setMateriali(materialiRes.data);
       setPresenze(presenzeRes.data);
       setOperai(usersRes.data);
+      setDocumenti(documentiRes.data || []);
     } catch (err) {
       console.error('Error:', err);
       toast.error(t('load_error'));
@@ -186,6 +198,68 @@ const CantiereDetailPage = () => {
     } catch (err) {
       toast.error('Errore');
     }
+  };
+
+  // Document functions
+  const handleDocumentoUpload = async () => {
+    if (!documentoFile || !documentoCategory) {
+      toast.error(t('fill_required_fields'));
+      return;
+    }
+    
+    setDocumentoUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', documentoFile);
+      formData.append('cantiere_id', id);
+      formData.append('category', documentoCategory);
+      
+      await axios.post(`${API}/documenti/upload`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      
+      toast.success(t('document_uploaded'));
+      setShowDocumentoDialog(false);
+      setDocumentoFile(null);
+      setDocumentoCategory('');
+      fetchData();
+    } catch (err) {
+      console.error('Upload error:', err);
+      toast.error(t('upload_photo_error'));
+    } finally {
+      setDocumentoUploading(false);
+    }
+  };
+
+  const handleDeleteDocumento = async (documentId) => {
+    if (!window.confirm(t('delete_document_confirm'))) return;
+    
+    try {
+      await axios.delete(`${API}/documenti/${documentId}`);
+      toast.success(t('status_updated'));
+      fetchData();
+    } catch (err) {
+      toast.error('Errore');
+    }
+  };
+
+  const getFileIcon = (filename) => {
+    const ext = filename.split('.').pop().toLowerCase();
+    if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) return <Image className="w-5 h-5" />;
+    if (['pdf'].includes(ext)) return <FileText className="w-5 h-5 text-red-500" />;
+    if (['dwg', 'dxf'].includes(ext)) return <File className="w-5 h-5 text-blue-500" />;
+    return <File className="w-5 h-5" />;
+  };
+
+  const getCategoryLabel = (category) => {
+    const labels = {
+      'preventivi': t('preventivi'),
+      'contratti': t('contratti'),
+      'foto_cantiere': t('foto_cantiere'),
+      'disegni_tecnici': t('disegni_tecnici'),
+      'altri': t('altri_documenti')
+    };
+    return labels[category] || category;
   };
 
   if (loading) {
@@ -474,10 +548,11 @@ const CantiereDetailPage = () => {
 
       {/* Tabs */}
       <Tabs defaultValue="avanzamenti" className="w-full">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="avanzamenti" className="font-barlow uppercase">{t('avanzamenti_tab')}</TabsTrigger>
           <TabsTrigger value="materiali" className="font-barlow uppercase">{t('materiali_tab')}</TabsTrigger>
           <TabsTrigger value="presenze" className="font-barlow uppercase">{t('presenze_tab')}</TabsTrigger>
+          <TabsTrigger value="documenti" className="font-barlow uppercase">{t('documents')}</TabsTrigger>
         </TabsList>
         
         <TabsContent value="avanzamenti" className="mt-4">
@@ -591,6 +666,140 @@ const CantiereDetailPage = () => {
                 <CardContent className="p-8 text-center">
                   <Clock className="w-12 h-12 mx-auto text-slate-300 mb-2" />
                   <p className="text-slate-500">{t('no_presenze')}</p>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </TabsContent>
+
+        {/* Documenti Tab */}
+        <TabsContent value="documenti" className="mt-4">
+          <div className="space-y-4">
+            {/* Upload Button */}
+            {canUploadDocuments && (
+              <Dialog open={showDocumentoDialog} onOpenChange={setShowDocumentoDialog}>
+                <DialogTrigger asChild>
+                  <Button className="bg-brand-blue hover:bg-brand-blue/90" data-testid="upload-document-btn">
+                    <Upload className="w-4 h-4 mr-2" />
+                    {t('upload_document')}
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-md">
+                  <DialogHeader>
+                    <DialogTitle className="font-barlow uppercase">{t('upload_document')}</DialogTitle>
+                  </DialogHeader>
+                  <div className="space-y-4 py-4">
+                    <div>
+                      <Label>{t('document_category')}</Label>
+                      <Select value={documentoCategory} onValueChange={setDocumentoCategory}>
+                        <SelectTrigger data-testid="document-category-select">
+                          <SelectValue placeholder={t('select_category')} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="preventivi">{t('preventivi')}</SelectItem>
+                          <SelectItem value="contratti">{t('contratti')}</SelectItem>
+                          <SelectItem value="foto_cantiere">{t('foto_cantiere')}</SelectItem>
+                          <SelectItem value="disegni_tecnici">{t('disegni_tecnici')}</SelectItem>
+                          <SelectItem value="altri">{t('altri_documenti')}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label>{t('file_name')}</Label>
+                      <Input
+                        type="file"
+                        accept=".pdf,.jpg,.jpeg,.png,.gif,.webp,.dwg,.dxf,.doc,.docx,.xls,.xlsx"
+                        onChange={(e) => setDocumentoFile(e.target.files[0])}
+                        className="cursor-pointer"
+                        data-testid="document-file-input"
+                      />
+                      <p className="text-xs text-slate-500 mt-1">
+                        PDF, Immagini, DWG, DXF, Word, Excel
+                      </p>
+                    </div>
+                    <Button 
+                      onClick={handleDocumentoUpload} 
+                      disabled={documentoUploading}
+                      className="w-full bg-brand-blue hover:bg-brand-blue/90"
+                      data-testid="submit-document-btn"
+                    >
+                      {documentoUploading ? (
+                        <div className="animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full" />
+                      ) : (
+                        <>
+                          <Upload className="w-4 h-4 mr-2" />
+                          {t('upload_document')}
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </DialogContent>
+              </Dialog>
+            )}
+
+            {/* Documents List by Category */}
+            {['preventivi', 'contratti', 'foto_cantiere', 'disegni_tecnici', 'altri'].map(category => {
+              const categoryDocs = documenti.filter(d => d.category === category);
+              if (categoryDocs.length === 0) return null;
+              
+              return (
+                <Card key={category} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="font-barlow text-sm uppercase tracking-tight flex items-center gap-2">
+                      <FolderOpen className="w-4 h-4 text-brand-blue" />
+                      {getCategoryLabel(category)}
+                      <Badge variant="secondary" className="ml-auto">{categoryDocs.length}</Badge>
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {categoryDocs.map(doc => (
+                        <div key={doc.id} className="flex items-center justify-between py-3">
+                          <div className="flex items-center gap-3">
+                            {getFileIcon(doc.filename)}
+                            <div>
+                              <p className="font-manrope font-medium text-sm text-slate-800 dark:text-white">
+                                {doc.filename}
+                              </p>
+                              <p className="text-xs text-slate-500">
+                                {doc.uploaded_by_name} - {new Date(doc.uploaded_at).toLocaleDateString()}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Button 
+                              size="sm" 
+                              variant="ghost"
+                              onClick={() => window.open(doc.file_url, '_blank')}
+                              data-testid={`download-doc-${doc.id}`}
+                            >
+                              <Download className="w-4 h-4" />
+                            </Button>
+                            {canUploadDocuments && (
+                              <Button 
+                                size="sm" 
+                                variant="ghost"
+                                className="text-red-500 hover:text-red-600"
+                                onClick={() => handleDeleteDocumento(doc.id)}
+                                data-testid={`delete-doc-${doc.id}`}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+
+            {documenti.length === 0 && (
+              <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+                <CardContent className="p-8 text-center">
+                  <FileText className="w-12 h-12 mx-auto text-slate-300 mb-2" />
+                  <p className="text-slate-500">{t('no_documents')}</p>
                 </CardContent>
               </Card>
             )}
