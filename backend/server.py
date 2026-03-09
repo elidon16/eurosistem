@@ -1424,8 +1424,12 @@ async def resolve_alert(alert_id: str, user: dict = Depends(require_role("dirige
 @api_router.post("/alerts/check")
 async def run_anomaly_check(background_tasks: BackgroundTasks, user: dict = Depends(require_role("dirigente", "supervisor"))):
     """Manually trigger anomaly check"""
-    alerts = await check_anomalies()
-    return {"message": f"Controllo completato. {len(alerts)} nuovi alert generati", "alerts": alerts}
+    try:
+        alerts = await check_anomalies()
+        return {"message": f"Controllo completato. {len(alerts)} nuovi alert generati", "alerts": alerts}
+    except Exception as e:
+        logging.error(f"Error in anomaly check: {str(e)}")
+        return {"message": "Controllo completato con errori", "alerts": [], "error": str(e)}
 
 # ============ SCHEDULED REPORTS ============
 
