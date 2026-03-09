@@ -1,0 +1,374 @@
+import React, { useState, useEffect } from 'react';
+import axios from 'axios';
+import { useAuth } from '../contexts/AuthContext';
+import { useLanguage } from '../contexts/LanguageContext';
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
+import { Button } from '../components/ui/button';
+import { Progress } from '../components/ui/progress';
+import { Badge } from '../components/ui/badge';
+import { 
+  Building2, Users, Package, MessageSquare, TrendingUp, 
+  AlertTriangle, Clock, Euro, ChevronRight, Plus
+} from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+const SupervisorDashboard = () => {
+  const { t } = useLanguage();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [stats, setStats] = useState(null);
+  const [cantieri, setCantieri] = useState([]);
+  const [materialiPending, setMaterialiPending] = useState([]);
+  const [recentFeedback, setRecentFeedback] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const fetchData = async () => {
+    try {
+      const [statsRes, cantieriRes, materialiRes, feedbackRes] = await Promise.all([
+        axios.get(`${API}/stats/dashboard`),
+        axios.get(`${API}/cantieri?status=attivo`),
+        axios.get(`${API}/materiali?is_missing=true`),
+        axios.get(`${API}/feedback`)
+      ]);
+      
+      setStats(statsRes.data);
+      setCantieri(cantieriRes.data);
+      setMaterialiPending(materialiRes.data.filter(m => m.status === 'pending').slice(0, 5));
+      setRecentFeedback(feedbackRes.data.slice(0, 5));
+    } catch (err) {
+      console.error('Error fetching dashboard data:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const COLORS = ['#0066FF', '#FF5722', '#10B981', '#F59E0B'];
+
+  const progressData = cantieri.map(c => ({
+    name: c.name.substring(0, 15),
+    progress: c.progress
+  }));
+
+  const statusData = [
+    { name: 'Attivi', value: cantieri.filter(c => c.status === 'attivo').length },
+    { name: 'In Pausa', value: cantieri.filter(c => c.status === 'pausa').length || 0 },
+    { name: 'Completati', value: cantieri.filter(c => c.progress === 100).length }
+  ].filter(d => d.value > 0);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="animate-spin w-8 h-8 border-4 border-brand-blue border-t-transparent rounded-full"></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6" data-testid="supervisor-dashboard">
+      {/* Welcome Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="font-barlow text-2xl font-bold text-slate-800 dark:text-white uppercase tracking-tight">
+            {t('dashboard')}
+          </h1>
+          <p className="font-manrope text-slate-500 dark:text-slate-400 mt-1">
+            Benvenuto, {user?.full_name}
+          </p>
+        </div>
+        <Button 
+          onClick={() => navigate('/cantieri/new')}
+          data-testid="new-cantiere-btn"
+          className="bg-brand-blue hover:bg-brand-blue/90 font-barlow uppercase tracking-wide"
+        >
+          <Plus className="w-4 h-4 mr-2" />
+          {t('new_cantiere')}
+        </Button>
+      </div>
+
+      {/* Stats Grid - Bento Style */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm hover:border-brand-blue/50 transition-colors cursor-pointer"
+              onClick={() => navigate('/cantieri')}>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="font-manrope text-xs font-medium text-slate-500 uppercase tracking-wider">
+                  {t('active_sites')}
+                </p>
+                <p className="font-barlow text-4xl font-bold text-slate-800 dark:text-white mt-2">
+                  {stats?.cantieri_attivi || 0}
+                </p>
+              </div>
+              <div className="w-14 h-14 bg-brand-blue/10 rounded-sm flex items-center justify-center">
+                <Building2 className="w-7 h-7 text-brand-blue" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm hover:border-brand-blue/50 transition-colors cursor-pointer"
+              onClick={() => navigate('/users')}>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="font-manrope text-xs font-medium text-slate-500 uppercase tracking-wider">
+                  {t('active_workers')}
+                </p>
+                <p className="font-barlow text-4xl font-bold text-slate-800 dark:text-white mt-2">
+                  {stats?.operai_attivi || 0}
+                </p>
+              </div>
+              <div className="w-14 h-14 bg-emerald-500/10 rounded-sm flex items-center justify-center">
+                <Users className="w-7 h-7 text-emerald-500" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm hover:border-brand-blue/50 transition-colors cursor-pointer"
+              onClick={() => navigate('/materials')}>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="font-manrope text-xs font-medium text-slate-500 uppercase tracking-wider">
+                  {t('pending_materials')}
+                </p>
+                <p className="font-barlow text-4xl font-bold text-slate-800 dark:text-white mt-2">
+                  {stats?.materiali_pending || 0}
+                </p>
+              </div>
+              <div className="w-14 h-14 bg-amber-500/10 rounded-sm flex items-center justify-center">
+                <Package className="w-7 h-7 text-amber-500" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm hover:border-brand-blue/50 transition-colors cursor-pointer"
+              onClick={() => navigate('/feedback')}>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="font-manrope text-xs font-medium text-slate-500 uppercase tracking-wider">
+                  {t('feedbacks')}
+                </p>
+                <p className="font-barlow text-4xl font-bold text-slate-800 dark:text-white mt-2">
+                  {stats?.feedback_count || 0}
+                </p>
+              </div>
+              <div className="w-14 h-14 bg-purple-500/10 rounded-sm flex items-center justify-center">
+                <MessageSquare className="w-7 h-7 text-purple-500" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Charts Row */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        {/* Progress Chart - 2 cols */}
+        <Card className="md:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+          <CardHeader className="pb-2">
+            <CardTitle className="font-barlow text-lg font-bold text-slate-800 dark:text-white uppercase tracking-tight flex items-center gap-2">
+              <TrendingUp className="w-5 h-5 text-brand-blue" />
+              Avanzamento Cantieri
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {progressData.length > 0 ? (
+              <ResponsiveContainer width="100%" height={200}>
+                <BarChart data={progressData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+                  <XAxis dataKey="name" tick={{ fill: '#64748b', fontSize: 11 }} />
+                  <YAxis tick={{ fill: '#64748b' }} domain={[0, 100]} />
+                  <Tooltip 
+                    contentStyle={{ 
+                      backgroundColor: '#0f172a', 
+                      border: '1px solid #334155',
+                      borderRadius: '2px'
+                    }}
+                  />
+                  <Bar dataKey="progress" fill="#0066FF" radius={[2, 2, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-[200px] flex items-center justify-center text-slate-500">
+                Nessun cantiere attivo
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Status Pie - 1 col */}
+        <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+          <CardHeader className="pb-2">
+            <CardTitle className="font-barlow text-lg font-bold text-slate-800 dark:text-white uppercase tracking-tight">
+              Stato Cantieri
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {statusData.length > 0 ? (
+              <ResponsiveContainer width="100%" height={200}>
+                <PieChart>
+                  <Pie
+                    data={statusData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={40}
+                    outerRadius={70}
+                    paddingAngle={5}
+                    dataKey="value"
+                  >
+                    {statusData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-[200px] flex items-center justify-center text-slate-500">
+                Nessun dato
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Quick Actions - 1 col */}
+        <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+          <CardHeader className="pb-2">
+            <CardTitle className="font-barlow text-lg font-bold text-slate-800 dark:text-white uppercase tracking-tight">
+              Azioni Rapide
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <Button 
+              variant="outline" 
+              className="w-full justify-start border-slate-200 dark:border-slate-700"
+              onClick={() => navigate('/users/new')}
+              data-testid="quick-new-user"
+            >
+              <Users className="w-4 h-4 mr-2 text-brand-blue" />
+              {t('new_user')}
+            </Button>
+            <Button 
+              variant="outline" 
+              className="w-full justify-start border-slate-200 dark:border-slate-700"
+              onClick={() => navigate('/products')}
+            >
+              <Package className="w-4 h-4 mr-2 text-amber-500" />
+              {t('products')}
+            </Button>
+            <Button 
+              variant="outline" 
+              className="w-full justify-start border-slate-200 dark:border-slate-700"
+              onClick={() => navigate('/report')}
+            >
+              <Euro className="w-4 h-4 mr-2 text-emerald-500" />
+              {t('report')}
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Bottom Row - Lists */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Pending Materials - Hazard Style */}
+        <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+          <CardHeader className="pb-2 border-b border-slate-200 dark:border-slate-700">
+            <div className="flex items-center justify-between">
+              <CardTitle className="font-barlow text-lg font-bold text-slate-800 dark:text-white uppercase tracking-tight flex items-center gap-2">
+                <AlertTriangle className="w-5 h-5 text-amber-500" />
+                Materiali Mancanti
+              </CardTitle>
+              <Button variant="ghost" size="sm" onClick={() => navigate('/materials')}>
+                Vedi tutti <ChevronRight className="w-4 h-4 ml-1" />
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent className="p-0">
+            {materialiPending.length > 0 ? (
+              <div className="divide-y divide-slate-200 dark:divide-slate-700">
+                {materialiPending.map((m) => (
+                  <div key={m.id} className="p-4 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="font-manrope font-medium text-slate-800 dark:text-white">
+                          {m.product_name}
+                        </p>
+                        <p className="text-sm text-slate-500">{m.cantiere_name}</p>
+                      </div>
+                      <div className="text-right">
+                        <Badge className={m.urgency === 'urgente' ? 'bg-red-500/10 text-red-500 border-red-500/30' : 'bg-amber-500/10 text-amber-500 border-amber-500/30'}>
+                          {m.urgency === 'urgente' ? 'URGENTE' : 'NORMALE'}
+                        </Badge>
+                        <p className="text-sm text-slate-500 mt-1">{m.quantity} {m.unit}</p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="p-8 text-center text-slate-500">
+                <Package className="w-12 h-12 mx-auto mb-2 opacity-30" />
+                Nessun materiale mancante
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Recent Feedback */}
+        <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+          <CardHeader className="pb-2 border-b border-slate-200 dark:border-slate-700">
+            <div className="flex items-center justify-between">
+              <CardTitle className="font-barlow text-lg font-bold text-slate-800 dark:text-white uppercase tracking-tight flex items-center gap-2">
+                <MessageSquare className="w-5 h-5 text-purple-500" />
+                Feedback Recenti
+              </CardTitle>
+              <Button variant="ghost" size="sm" onClick={() => navigate('/feedback')}>
+                Vedi tutti <ChevronRight className="w-4 h-4 ml-1" />
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent className="p-0">
+            {recentFeedback.length > 0 ? (
+              <div className="divide-y divide-slate-200 dark:divide-slate-700">
+                {recentFeedback.map((f) => (
+                  <div key={f.id} className="p-4 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex-1 min-w-0">
+                        <Badge variant="outline" className="mb-2">
+                          {f.category}
+                        </Badge>
+                        <p className="font-manrope text-sm text-slate-600 dark:text-slate-300 line-clamp-2">
+                          {f.message}
+                        </p>
+                      </div>
+                      <span className="text-xs text-slate-400 whitespace-nowrap">
+                        {new Date(f.created_at).toLocaleDateString()}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="p-8 text-center text-slate-500">
+                <MessageSquare className="w-12 h-12 mx-auto mb-2 opacity-30" />
+                Nessun feedback
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+};
+
+export default SupervisorDashboard;

@@ -1,0 +1,333 @@
+import React, { useState, useEffect } from 'react';
+import axios from 'axios';
+import { useNavigate } from 'react-router-dom';
+import { useLanguage } from '../contexts/LanguageContext';
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Textarea } from '../components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import { Badge } from '../components/ui/badge';
+import { Progress } from '../components/ui/progress';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
+import { 
+  Building2, Plus, Search, MapPin, Users, 
+  Calendar, Euro, ChevronRight, Edit, Trash2
+} from 'lucide-react';
+import { toast } from 'sonner';
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+const CantieriPage = () => {
+  const { t } = useLanguage();
+  const navigate = useNavigate();
+  const [cantieri, setCantieri] = useState([]);
+  const [capiCantiere, setCapiCantiere] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [showNewDialog, setShowNewDialog] = useState(false);
+  
+  // Form state
+  const [formData, setFormData] = useState({
+    name: '',
+    address: '',
+    client_name: '',
+    client_phone: '',
+    capo_cantiere_id: '',
+    start_date: '',
+    estimated_end_date: '',
+    budget: '',
+    description: ''
+  });
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const fetchData = async () => {
+    try {
+      const [cantieriRes, usersRes] = await Promise.all([
+        axios.get(`${API}/cantieri`),
+        axios.get(`${API}/users?role=capo_cantiere`)
+      ]);
+      setCantieri(cantieriRes.data);
+      setCapiCantiere(usersRes.data);
+    } catch (err) {
+      console.error('Error:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const payload = {
+        ...formData,
+        budget: formData.budget ? parseFloat(formData.budget) : null
+      };
+      await axios.post(`${API}/cantieri`, payload);
+      toast.success(t('cantiere_created'));
+      setShowNewDialog(false);
+      setFormData({
+        name: '', address: '', client_name: '', client_phone: '',
+        capo_cantiere_id: '', start_date: '', estimated_end_date: '',
+        budget: '', description: ''
+      });
+      fetchData();
+    } catch (err) {
+      toast.error(t('error'));
+    }
+  };
+
+  const filteredCantieri = cantieri.filter(c => {
+    const matchesSearch = c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                          c.address.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                          c.client_name.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesStatus = statusFilter === 'all' || c.status === statusFilter;
+    return matchesSearch && matchesStatus;
+  });
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="animate-spin w-8 h-8 border-4 border-brand-blue border-t-transparent rounded-full"></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6" data-testid="cantieri-page">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 className="font-barlow text-2xl font-bold text-slate-800 dark:text-white uppercase tracking-tight">
+            {t('cantieri')}
+          </h1>
+          <p className="font-manrope text-slate-500">{cantieri.length} cantieri totali</p>
+        </div>
+        
+        <Dialog open={showNewDialog} onOpenChange={setShowNewDialog}>
+          <DialogTrigger asChild>
+            <Button className="bg-brand-blue hover:bg-brand-blue/90 font-barlow uppercase tracking-wide" data-testid="new-cantiere-dialog-btn">
+              <Plus className="w-4 h-4 mr-2" />
+              {t('new_cantiere')}
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="font-barlow uppercase">{t('new_cantiere')}</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleSubmit} className="space-y-4 pt-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <Label>{t('cantiere_name')} *</Label>
+                  <Input
+                    value={formData.name}
+                    onChange={(e) => setFormData({...formData, name: e.target.value})}
+                    placeholder="Es: Cantiere Via Roma"
+                    required
+                    data-testid="cantiere-name-input"
+                  />
+                </div>
+                <div>
+                  <Label>{t('address')} *</Label>
+                  <Input
+                    value={formData.address}
+                    onChange={(e) => setFormData({...formData, address: e.target.value})}
+                    placeholder="Es: Via Roma 12, Milano"
+                    required
+                    data-testid="cantiere-address-input"
+                  />
+                </div>
+                <div>
+                  <Label>{t('client_name')} *</Label>
+                  <Input
+                    value={formData.client_name}
+                    onChange={(e) => setFormData({...formData, client_name: e.target.value})}
+                    placeholder="Nome cliente"
+                    required
+                    data-testid="cantiere-client-input"
+                  />
+                </div>
+                <div>
+                  <Label>{t('client_phone')}</Label>
+                  <Input
+                    value={formData.client_phone}
+                    onChange={(e) => setFormData({...formData, client_phone: e.target.value})}
+                    placeholder="+39 ..."
+                  />
+                </div>
+                <div>
+                  <Label>{t('capo_cantiere')}</Label>
+                  <Select value={formData.capo_cantiere_id} onValueChange={(v) => setFormData({...formData, capo_cantiere_id: v})}>
+                    <SelectTrigger data-testid="cantiere-capo-select">
+                      <SelectValue placeholder="Seleziona capo cantiere" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {capiCantiere.map((u) => (
+                        <SelectItem key={u.id} value={u.id}>{u.full_name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>{t('budget')} (€)</Label>
+                  <Input
+                    type="number"
+                    value={formData.budget}
+                    onChange={(e) => setFormData({...formData, budget: e.target.value})}
+                    placeholder="0.00"
+                  />
+                </div>
+                <div>
+                  <Label>{t('start_date')}</Label>
+                  <Input
+                    type="date"
+                    value={formData.start_date}
+                    onChange={(e) => setFormData({...formData, start_date: e.target.value})}
+                  />
+                </div>
+                <div>
+                  <Label>{t('end_date')}</Label>
+                  <Input
+                    type="date"
+                    value={formData.estimated_end_date}
+                    onChange={(e) => setFormData({...formData, estimated_end_date: e.target.value})}
+                  />
+                </div>
+              </div>
+              <div>
+                <Label>{t('description')}</Label>
+                <Textarea
+                  value={formData.description}
+                  onChange={(e) => setFormData({...formData, description: e.target.value})}
+                  placeholder="Descrizione del progetto..."
+                  rows={3}
+                />
+              </div>
+              <div className="flex justify-end gap-3 pt-4">
+                <Button type="button" variant="outline" onClick={() => setShowNewDialog(false)}>
+                  {t('cancel')}
+                </Button>
+                <Button type="submit" className="bg-brand-blue hover:bg-brand-blue/90" data-testid="submit-cantiere-btn">
+                  {t('create')}
+                </Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-col md:flex-row gap-4">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+          <Input
+            placeholder={t('search')}
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="pl-10"
+            data-testid="search-cantieri-input"
+          />
+        </div>
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className="w-full md:w-48">
+            <SelectValue placeholder="Stato" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tutti</SelectItem>
+            <SelectItem value="attivo">{t('active')}</SelectItem>
+            <SelectItem value="chiuso">{t('closed')}</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* Cantieri List */}
+      <div className="grid gap-4">
+        {filteredCantieri.length > 0 ? (
+          filteredCantieri.map((cantiere) => (
+            <Card 
+              key={cantiere.id}
+              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm hover:border-brand-blue/50 transition-all cursor-pointer group"
+              onClick={() => navigate(`/cantieri/${cantiere.id}`)}
+            >
+              <CardContent className="p-6">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                  <div className="flex-1">
+                    <div className="flex items-start gap-4">
+                      <div className="w-12 h-12 bg-brand-blue/10 rounded-sm flex items-center justify-center flex-shrink-0">
+                        <Building2 className="w-6 h-6 text-brand-blue" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-3 mb-1">
+                          <h3 className="font-barlow text-lg font-bold text-slate-800 dark:text-white uppercase truncate">
+                            {cantiere.name}
+                          </h3>
+                          <Badge variant={cantiere.status === 'attivo' ? 'default' : 'secondary'}>
+                            {cantiere.status === 'attivo' ? t('active') : t('closed')}
+                          </Badge>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-4 text-sm text-slate-500">
+                          <span className="flex items-center gap-1">
+                            <MapPin className="w-4 h-4" />
+                            {cantiere.address}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Users className="w-4 h-4" />
+                            {cantiere.client_name}
+                          </span>
+                          {cantiere.capo_cantiere_name && (
+                            <span className="flex items-center gap-1">
+                              <Users className="w-4 h-4 text-brand-blue" />
+                              {cantiere.capo_cantiere_name}
+                            </span>
+                          )}
+                          {cantiere.budget && (
+                            <span className="flex items-center gap-1">
+                              <Euro className="w-4 h-4" />
+                              {cantiere.budget.toLocaleString()}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="lg:w-56 flex items-center gap-4">
+                    <div className="flex-1">
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-xs text-slate-500 uppercase">{t('progress')}</span>
+                        <span className="font-mono text-sm font-bold text-brand-blue">{cantiere.progress}%</span>
+                      </div>
+                      <Progress value={cantiere.progress} className="h-2" />
+                    </div>
+                    <ChevronRight className="w-5 h-5 text-slate-400 group-hover:text-brand-blue transition-colors" />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))
+        ) : (
+          <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+            <CardContent className="p-12 text-center">
+              <Building2 className="w-16 h-16 mx-auto text-slate-300 dark:text-slate-600 mb-4" />
+              <p className="text-slate-500">Nessun cantiere trovato</p>
+              <Button 
+                onClick={() => setShowNewDialog(true)} 
+                className="mt-4 bg-brand-blue hover:bg-brand-blue/90"
+              >
+                <Plus className="w-4 h-4 mr-2" />
+                {t('new_cantiere')}
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default CantieriPage;

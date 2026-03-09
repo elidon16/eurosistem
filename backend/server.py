@@ -1,15 +1,21 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, UploadFile, File, Form, BackgroundTasks
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.responses import StreamingResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
+import io
 import logging
+import base64
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from pydantic import BaseModel, Field
+from typing import List, Optional
 import uuid
-from datetime import datetime, timezone
-
+from datetime import datetime, timezone, timedelta
+import jwt
+import bcrypt
+import json
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -19,54 +25,1586 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
-app = FastAPI()
+# JWT Config
+JWT_SECRET = os.environ.get('JWT_SECRET', 'electromanager-secret-key-2024')
+JWT_ALGORITHM = "HS256"
+JWT_EXPIRATION_HOURS = 24
 
-# Create a router with the /api prefix
+app = FastAPI(title="ElectroManager API")
 api_router = APIRouter(prefix="/api")
+security = HTTPBearer()
 
+# ============ ROLES HIERARCHY ============
+# dirigente > supervisor > finanze > capo_cantiere > operaio
+ROLE_HIERARCHY = {
+    "dirigente": 5,      # Vede TUTTO incluso costi/prezzi e supervisori
+    "supervisor": 4,     # Vede tutto TRANNE costi/prezzi
+    "finanze": 3,        # Vede tutto, modifica SOLO finanze
+    "capo_cantiere": 2,  # Gestisce i suoi cantieri
+    "operaio": 1         # Solo le sue assegnazioni/ore
+}
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+# ============ MODELS ============
+
+class UserCreate(BaseModel):
+    username: str
+    password: str
+    full_name: str
+    role: str  # dirigente, supervisor, finanze, capo_cantiere, operaio
+    email: Optional[str] = None
+    phone: Optional[str] = None
+
+class UserResponse(BaseModel):
+    id: str
+    username: str
+    full_name: str
+    role: str
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    active: bool = True
+    created_at: str
+
+class UserLogin(BaseModel):
+    username: str
+    password: str
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserResponse
+
+class CantiereCreate(BaseModel):
+    name: str
+    address: str
     client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    client_phone: Optional[str] = None
+    capo_cantiere_id: Optional[str] = None
+    start_date: Optional[str] = None
+    estimated_end_date: Optional[str] = None
+    budget: Optional[float] = None
+    description: Optional[str] = None
 
-class StatusCheckCreate(BaseModel):
+class CantiereResponse(BaseModel):
+    id: str
+    name: str
+    address: str
     client_name: str
+    client_phone: Optional[str] = None
+    capo_cantiere_id: Optional[str] = None
+    capo_cantiere_name: Optional[str] = None
+    start_date: Optional[str] = None
+    estimated_end_date: Optional[str] = None
+    budget: Optional[float] = None
+    description: Optional[str] = None
+    status: str = "attivo"
+    progress: int = 0
+    created_at: str
 
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
+class AvanzamentoCreate(BaseModel):
+    cantiere_id: str
+    description: str
+    progress_percentage: int
+    photos: Optional[List[str]] = None
+    notes: Optional[str] = None
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
+class AvanzamentoResponse(BaseModel):
+    id: str
+    cantiere_id: str
+    cantiere_name: Optional[str] = None
+    description: str
+    progress_percentage: int
+    photos: Optional[List[str]] = None
+    notes: Optional[str] = None
+    created_by: str
+    created_by_name: Optional[str] = None
+    created_at: str
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+class MaterialeRequest(BaseModel):
+    cantiere_id: str
+    product_name: str
+    quantity: float
+    unit: str = "pz"
+    notes: Optional[str] = None
+    is_missing: bool = True
+    urgency: str = "normale"
 
-# Include the router in the main app
+class MaterialeResponse(BaseModel):
+    id: str
+    cantiere_id: str
+    cantiere_name: Optional[str] = None
+    product_name: str
+    quantity: float
+    unit: str
+    notes: Optional[str] = None
+    is_missing: bool
+    urgency: str
+    status: str = "pending"
+    requested_by: str
+    requested_by_name: Optional[str] = None
+    created_at: str
+
+class PresenzaCreate(BaseModel):
+    cantiere_id: str
+    operaio_id: str
+    date: str
+    hours_worked: float
+    notes: Optional[str] = None
+
+class PresenzaResponse(BaseModel):
+    id: str
+    cantiere_id: str
+    cantiere_name: Optional[str] = None
+    operaio_id: str
+    operaio_name: Optional[str] = None
+    date: str
+    hours_worked: float
+    notes: Optional[str] = None
+    confirmed: bool = False
+    created_at: str
+
+class AssegnazioneCreate(BaseModel):
+    cantiere_id: str
+    operaio_id: str
+    date: str
+    notes: Optional[str] = None
+
+class AssegnazioneResponse(BaseModel):
+    id: str
+    cantiere_id: str
+    cantiere_name: Optional[str] = None
+    cantiere_address: Optional[str] = None
+    operaio_id: str
+    operaio_name: Optional[str] = None
+    date: str
+    notes: Optional[str] = None
+    created_at: str
+
+class FeedbackCreate(BaseModel):
+    category: str
+    message: str
+    cantiere_id: Optional[str] = None
+
+class FeedbackResponse(BaseModel):
+    id: str
+    category: str
+    message: str
+    cantiere_id: Optional[str] = None
+    cantiere_name: Optional[str] = None
+    created_at: str
+
+class ProdottoCreate(BaseModel):
+    name: str
+    code: Optional[str] = None
+    unit: str = "pz"
+    cost_price: float
+    sell_price: Optional[float] = None
+    category: Optional[str] = None
+
+class ProdottoResponse(BaseModel):
+    id: str
+    name: str
+    code: Optional[str] = None
+    unit: str
+    cost_price: float
+    sell_price: Optional[float] = None
+    category: Optional[str] = None
+    created_at: str
+
+class NotificaResponse(BaseModel):
+    id: str
+    user_id: str
+    title: str
+    message: str
+    type: str
+    read: bool = False
+    created_at: str
+
+class OperaioPresenzaInput(BaseModel):
+    cantiere_id: str
+    date: str
+    hours_worked: float
+    was_present: bool = True
+    notes: Optional[str] = None
+
+class CostoOperaioConfig(BaseModel):
+    hourly_rate: float
+    tax_percentage: float = 30.0
+
+# ============ FATTURA MODELS ============
+
+class FatturaLineItem(BaseModel):
+    description: str
+    quantity: float
+    unit_price: float
+    unit: str = "pz"
+
+class FatturaCreate(BaseModel):
+    cantiere_id: str
+    client_name: str
+    client_address: Optional[str] = None
+    client_vat: Optional[str] = None
+    items: List[FatturaLineItem]
+    notes: Optional[str] = None
+    due_date: Optional[str] = None
+
+class FatturaResponse(BaseModel):
+    id: str
+    number: str
+    cantiere_id: str
+    cantiere_name: Optional[str] = None
+    client_name: str
+    client_address: Optional[str] = None
+    client_vat: Optional[str] = None
+    items: List[dict]
+    subtotal: float
+    tax_rate: float = 22.0
+    tax_amount: float
+    total: float
+    notes: Optional[str] = None
+    status: str = "draft"
+    due_date: Optional[str] = None
+    created_at: str
+
+# ============ CHAT MODELS ============
+
+class ChatGroupCreate(BaseModel):
+    name: str
+    members: List[str]
+    cantiere_id: Optional[str] = None
+
+class ChatGroupResponse(BaseModel):
+    id: str
+    name: str
+    members: List[str]
+    member_names: Optional[List[str]] = None
+    cantiere_id: Optional[str] = None
+    cantiere_name: Optional[str] = None
+    created_by: str
+    created_at: str
+
+class ChatMessageCreate(BaseModel):
+    group_id: Optional[str] = None
+    recipient_id: Optional[str] = None
+    content: str
+
+class ChatMessageResponse(BaseModel):
+    id: str
+    group_id: Optional[str] = None
+    group_name: Optional[str] = None
+    sender_id: str
+    sender_name: str
+    recipient_id: Optional[str] = None
+    recipient_name: Optional[str] = None
+    content: str
+    read_by: List[str] = []
+    created_at: str
+
+# ============ ALERT MODELS ============
+
+class AlertResponse(BaseModel):
+    id: str
+    type: str
+    severity: str
+    title: str
+    message: str
+    cantiere_id: Optional[str] = None
+    cantiere_name: Optional[str] = None
+    resolved: bool = False
+    created_at: str
+
+# ============ AUTH HELPERS ============
+
+def hash_password(password: str) -> str:
+    return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
+
+def verify_password(password: str, hashed: str) -> bool:
+    return bcrypt.checkpw(password.encode(), hashed.encode())
+
+def create_token(user_id: str, role: str) -> str:
+    payload = {
+        "user_id": user_id,
+        "role": role,
+        "exp": datetime.now(timezone.utc) + timedelta(hours=JWT_EXPIRATION_HOURS)
+    }
+    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+
+async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    try:
+        payload = jwt.decode(credentials.credentials, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        user = await db.users.find_one({"id": payload["user_id"]}, {"_id": 0})
+        if not user:
+            raise HTTPException(status_code=401, detail="Utente non trovato")
+        return user
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="Token scaduto")
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="Token non valido")
+
+def require_role(*roles):
+    async def role_checker(user: dict = Depends(get_current_user)):
+        if user["role"] not in roles:
+            raise HTTPException(status_code=403, detail="Permesso negato")
+        return user
+    return role_checker
+
+def can_view_finances(role: str) -> bool:
+    """Dirigente e Finanze possono vedere i costi/prezzi"""
+    return role in ["dirigente", "finanze"]
+
+def can_edit_finances(role: str) -> bool:
+    """Solo Dirigente e Finanze possono modificare finanze"""
+    return role in ["dirigente", "finanze"]
+
+def can_manage_users(role: str) -> bool:
+    """Dirigente e Supervisor possono gestire utenti"""
+    return role in ["dirigente", "supervisor"]
+
+# ============ AUTH ROUTES ============
+
+@api_router.post("/auth/login", response_model=TokenResponse)
+async def login(data: UserLogin):
+    user = await db.users.find_one({"username": data.username}, {"_id": 0})
+    if not user or not verify_password(data.password, user["password_hash"]):
+        raise HTTPException(status_code=401, detail="Credenziali non valide")
+    if not user.get("active", True):
+        raise HTTPException(status_code=401, detail="Account disattivato")
+    
+    token = create_token(user["id"], user["role"])
+    user_response = UserResponse(
+        id=user["id"],
+        username=user["username"],
+        full_name=user["full_name"],
+        role=user["role"],
+        email=user.get("email"),
+        phone=user.get("phone"),
+        active=user.get("active", True),
+        created_at=user["created_at"]
+    )
+    return TokenResponse(access_token=token, user=user_response)
+
+@api_router.get("/auth/me", response_model=UserResponse)
+async def get_me(user: dict = Depends(get_current_user)):
+    return UserResponse(**{k: v for k, v in user.items() if k != "password_hash"})
+
+# ============ USER MANAGEMENT ============
+
+@api_router.post("/users", response_model=UserResponse)
+async def create_user(data: UserCreate, user: dict = Depends(get_current_user)):
+    if not can_manage_users(user["role"]):
+        raise HTTPException(status_code=403, detail="Non autorizzato a creare utenti")
+    
+    # Dirigente può creare qualsiasi ruolo, Supervisor non può creare dirigenti
+    if user["role"] == "supervisor" and data.role == "dirigente":
+        raise HTTPException(status_code=403, detail="Non puoi creare un dirigente")
+    
+    existing = await db.users.find_one({"username": data.username})
+    if existing:
+        raise HTTPException(status_code=400, detail="Username già esistente")
+    
+    new_user = {
+        "id": str(uuid.uuid4()),
+        "username": data.username,
+        "password_hash": hash_password(data.password),
+        "full_name": data.full_name,
+        "role": data.role,
+        "email": data.email,
+        "phone": data.phone,
+        "active": True,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.users.insert_one(new_user)
+    return UserResponse(**{k: v for k, v in new_user.items() if k != "password_hash"})
+
+@api_router.get("/users", response_model=List[UserResponse])
+async def list_users(role: Optional[str] = None, user: dict = Depends(get_current_user)):
+    query = {}
+    if role:
+        query["role"] = role
+    
+    # Supervisor non può vedere dirigenti
+    if user["role"] == "supervisor":
+        query["role"] = {"$ne": "dirigente"}
+    
+    users = await db.users.find(query, {"_id": 0, "password_hash": 0}).to_list(1000)
+    return [UserResponse(**u) for u in users]
+
+@api_router.get("/users/{user_id}", response_model=UserResponse)
+async def get_user(user_id: str, user: dict = Depends(get_current_user)):
+    found = await db.users.find_one({"id": user_id}, {"_id": 0, "password_hash": 0})
+    if not found:
+        raise HTTPException(status_code=404, detail="Utente non trovato")
+    return UserResponse(**found)
+
+@api_router.put("/users/{user_id}", response_model=UserResponse)
+async def update_user(user_id: str, data: UserCreate, user: dict = Depends(get_current_user)):
+    if not can_manage_users(user["role"]):
+        raise HTTPException(status_code=403, detail="Non autorizzato")
+    
+    update_data = {
+        "full_name": data.full_name,
+        "role": data.role,
+        "email": data.email,
+        "phone": data.phone
+    }
+    if data.password:
+        update_data["password_hash"] = hash_password(data.password)
+    
+    result = await db.users.update_one({"id": user_id}, {"$set": update_data})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Utente non trovato")
+    
+    updated = await db.users.find_one({"id": user_id}, {"_id": 0, "password_hash": 0})
+    return UserResponse(**updated)
+
+@api_router.delete("/users/{user_id}")
+async def delete_user(user_id: str, user: dict = Depends(get_current_user)):
+    if not can_manage_users(user["role"]):
+        raise HTTPException(status_code=403, detail="Non autorizzato")
+    result = await db.users.update_one({"id": user_id}, {"$set": {"active": False}})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Utente non trovato")
+    return {"message": "Utente disattivato"}
+
+# ============ CANTIERI ============
+
+@api_router.post("/cantieri", response_model=CantiereResponse)
+async def create_cantiere(data: CantiereCreate, user: dict = Depends(require_role("dirigente", "supervisor"))):
+    capo_name = None
+    if data.capo_cantiere_id:
+        capo = await db.users.find_one({"id": data.capo_cantiere_id}, {"_id": 0})
+        if capo:
+            capo_name = capo["full_name"]
+    
+    new_cantiere = {
+        "id": str(uuid.uuid4()),
+        "name": data.name,
+        "address": data.address,
+        "client_name": data.client_name,
+        "client_phone": data.client_phone,
+        "capo_cantiere_id": data.capo_cantiere_id,
+        "capo_cantiere_name": capo_name,
+        "start_date": data.start_date,
+        "estimated_end_date": data.estimated_end_date,
+        "budget": data.budget,
+        "description": data.description,
+        "status": "attivo",
+        "progress": 0,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.cantieri.insert_one(new_cantiere)
+    return CantiereResponse(**new_cantiere)
+
+@api_router.get("/cantieri", response_model=List[CantiereResponse])
+async def list_cantieri(status: Optional[str] = None, user: dict = Depends(get_current_user)):
+    query = {}
+    if status:
+        query["status"] = status
+    
+    # Capo cantiere vede solo i suoi cantieri
+    if user["role"] == "capo_cantiere":
+        query["capo_cantiere_id"] = user["id"]
+    
+    cantieri = await db.cantieri.find(query, {"_id": 0}).to_list(1000)
+    
+    # Nascondi budget se non autorizzato
+    if not can_view_finances(user["role"]) and user["role"] != "dirigente":
+        for c in cantieri:
+            c["budget"] = None
+    
+    return [CantiereResponse(**c) for c in cantieri]
+
+@api_router.get("/cantieri/{cantiere_id}", response_model=CantiereResponse)
+async def get_cantiere(cantiere_id: str, user: dict = Depends(get_current_user)):
+    cantiere = await db.cantieri.find_one({"id": cantiere_id}, {"_id": 0})
+    if not cantiere:
+        raise HTTPException(status_code=404, detail="Cantiere non trovato")
+    
+    if not can_view_finances(user["role"]) and user["role"] not in ["dirigente"]:
+        cantiere["budget"] = None
+    
+    return CantiereResponse(**cantiere)
+
+@api_router.put("/cantieri/{cantiere_id}", response_model=CantiereResponse)
+async def update_cantiere(cantiere_id: str, data: CantiereCreate, user: dict = Depends(require_role("dirigente", "supervisor", "capo_cantiere"))):
+    update_data = data.model_dump(exclude_unset=True)
+    
+    if data.capo_cantiere_id:
+        capo = await db.users.find_one({"id": data.capo_cantiere_id}, {"_id": 0})
+        if capo:
+            update_data["capo_cantiere_name"] = capo["full_name"]
+    
+    result = await db.cantieri.update_one({"id": cantiere_id}, {"$set": update_data})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Cantiere non trovato")
+    
+    updated = await db.cantieri.find_one({"id": cantiere_id}, {"_id": 0})
+    return CantiereResponse(**updated)
+
+@api_router.delete("/cantieri/{cantiere_id}")
+async def delete_cantiere(cantiere_id: str, user: dict = Depends(require_role("dirigente", "supervisor"))):
+    result = await db.cantieri.update_one({"id": cantiere_id}, {"$set": {"status": "chiuso"}})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Cantiere non trovato")
+    return {"message": "Cantiere chiuso"}
+
+# ============ AVANZAMENTI ============
+
+@api_router.post("/avanzamenti", response_model=AvanzamentoResponse)
+async def create_avanzamento(data: AvanzamentoCreate, user: dict = Depends(require_role("dirigente", "supervisor", "capo_cantiere"))):
+    cantiere = await db.cantieri.find_one({"id": data.cantiere_id}, {"_id": 0})
+    if not cantiere:
+        raise HTTPException(status_code=404, detail="Cantiere non trovato")
+    
+    new_avanzamento = {
+        "id": str(uuid.uuid4()),
+        "cantiere_id": data.cantiere_id,
+        "cantiere_name": cantiere["name"],
+        "description": data.description,
+        "progress_percentage": data.progress_percentage,
+        "photos": data.photos or [],
+        "notes": data.notes,
+        "created_by": user["id"],
+        "created_by_name": user["full_name"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.avanzamenti.insert_one(new_avanzamento)
+    
+    # Update cantiere progress
+    await db.cantieri.update_one({"id": data.cantiere_id}, {"$set": {"progress": data.progress_percentage}})
+    
+    return AvanzamentoResponse(**new_avanzamento)
+
+@api_router.get("/avanzamenti", response_model=List[AvanzamentoResponse])
+async def list_avanzamenti(cantiere_id: Optional[str] = None, user: dict = Depends(get_current_user)):
+    query = {}
+    if cantiere_id:
+        query["cantiere_id"] = cantiere_id
+    
+    avanzamenti = await db.avanzamenti.find(query, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    return [AvanzamentoResponse(**a) for a in avanzamenti]
+
+@api_router.post("/avanzamenti/upload-photo")
+async def upload_photo(file: UploadFile = File(...), user: dict = Depends(require_role("dirigente", "supervisor", "capo_cantiere"))):
+    contents = await file.read()
+    encoded = base64.b64encode(contents).decode()
+    return {"photo": f"data:{file.content_type};base64,{encoded}"}
+
+# ============ MATERIALI ============
+
+@api_router.post("/materiali", response_model=MaterialeResponse)
+async def create_materiale_request(data: MaterialeRequest, user: dict = Depends(require_role("dirigente", "supervisor", "capo_cantiere"))):
+    cantiere = await db.cantieri.find_one({"id": data.cantiere_id}, {"_id": 0})
+    if not cantiere:
+        raise HTTPException(status_code=404, detail="Cantiere non trovato")
+    
+    new_materiale = {
+        "id": str(uuid.uuid4()),
+        "cantiere_id": data.cantiere_id,
+        "cantiere_name": cantiere["name"],
+        "product_name": data.product_name,
+        "quantity": data.quantity,
+        "unit": data.unit,
+        "notes": data.notes,
+        "is_missing": data.is_missing,
+        "urgency": data.urgency,
+        "status": "pending",
+        "requested_by": user["id"],
+        "requested_by_name": user["full_name"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.materiali.insert_one(new_materiale)
+    
+    # Create notification for supervisors and dirigenti
+    await create_notification_for_roles(
+        ["dirigente", "supervisor"],
+        "Richiesta Materiale",
+        f"Nuovo materiale richiesto per {cantiere['name']}: {data.product_name}",
+        "materiale"
+    )
+    
+    return MaterialeResponse(**new_materiale)
+
+@api_router.get("/materiali", response_model=List[MaterialeResponse])
+async def list_materiali(cantiere_id: Optional[str] = None, is_missing: Optional[bool] = None, user: dict = Depends(get_current_user)):
+    query = {}
+    if cantiere_id:
+        query["cantiere_id"] = cantiere_id
+    if is_missing is not None:
+        query["is_missing"] = is_missing
+    
+    materiali = await db.materiali.find(query, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    return [MaterialeResponse(**m) for m in materiali]
+
+@api_router.put("/materiali/{materiale_id}/status")
+async def update_materiale_status(materiale_id: str, status: str, user: dict = Depends(require_role("dirigente", "supervisor"))):
+    result = await db.materiali.update_one({"id": materiale_id}, {"$set": {"status": status}})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Materiale non trovato")
+    return {"message": "Stato aggiornato"}
+
+# ============ PRESENZE ============
+
+@api_router.post("/presenze", response_model=PresenzaResponse)
+async def create_presenza(data: PresenzaCreate, user: dict = Depends(require_role("dirigente", "supervisor", "capo_cantiere"))):
+    cantiere = await db.cantieri.find_one({"id": data.cantiere_id}, {"_id": 0})
+    operaio = await db.users.find_one({"id": data.operaio_id}, {"_id": 0})
+    
+    if not cantiere:
+        raise HTTPException(status_code=404, detail="Cantiere non trovato")
+    if not operaio:
+        raise HTTPException(status_code=404, detail="Operaio non trovato")
+    
+    new_presenza = {
+        "id": str(uuid.uuid4()),
+        "cantiere_id": data.cantiere_id,
+        "cantiere_name": cantiere["name"],
+        "operaio_id": data.operaio_id,
+        "operaio_name": operaio["full_name"],
+        "date": data.date,
+        "hours_worked": data.hours_worked,
+        "notes": data.notes,
+        "confirmed": True,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.presenze.insert_one(new_presenza)
+    return PresenzaResponse(**new_presenza)
+
+@api_router.get("/presenze", response_model=List[PresenzaResponse])
+async def list_presenze(cantiere_id: Optional[str] = None, operaio_id: Optional[str] = None, date: Optional[str] = None, user: dict = Depends(get_current_user)):
+    query = {}
+    if cantiere_id:
+        query["cantiere_id"] = cantiere_id
+    if operaio_id:
+        query["operaio_id"] = operaio_id
+    if date:
+        query["date"] = date
+    
+    presenze = await db.presenze.find(query, {"_id": 0}).sort("date", -1).to_list(1000)
+    return [PresenzaResponse(**p) for p in presenze]
+
+# ============ ASSEGNAZIONI ============
+
+@api_router.post("/assegnazioni", response_model=AssegnazioneResponse)
+async def create_assegnazione(data: AssegnazioneCreate, user: dict = Depends(require_role("dirigente", "supervisor", "capo_cantiere"))):
+    cantiere = await db.cantieri.find_one({"id": data.cantiere_id}, {"_id": 0})
+    operaio = await db.users.find_one({"id": data.operaio_id}, {"_id": 0})
+    
+    if not cantiere:
+        raise HTTPException(status_code=404, detail="Cantiere non trovato")
+    if not operaio:
+        raise HTTPException(status_code=404, detail="Operaio non trovato")
+    
+    # Check if already assigned for this date
+    existing = await db.assegnazioni.find_one({
+        "operaio_id": data.operaio_id,
+        "date": data.date
+    })
+    if existing:
+        raise HTTPException(status_code=400, detail="Operaio già assegnato per questa data")
+    
+    new_assegnazione = {
+        "id": str(uuid.uuid4()),
+        "cantiere_id": data.cantiere_id,
+        "cantiere_name": cantiere["name"],
+        "cantiere_address": cantiere["address"],
+        "operaio_id": data.operaio_id,
+        "operaio_name": operaio["full_name"],
+        "date": data.date,
+        "notes": data.notes,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.assegnazioni.insert_one(new_assegnazione)
+    
+    # Create notification for operaio
+    await db.notifiche.insert_one({
+        "id": str(uuid.uuid4()),
+        "user_id": data.operaio_id,
+        "title": "Nuova Assegnazione",
+        "message": f"Sei stato assegnato al cantiere {cantiere['name']} per il {data.date}",
+        "type": "assegnazione",
+        "read": False,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    })
+    
+    return AssegnazioneResponse(**new_assegnazione)
+
+@api_router.get("/assegnazioni", response_model=List[AssegnazioneResponse])
+async def list_assegnazioni(operaio_id: Optional[str] = None, date: Optional[str] = None, cantiere_id: Optional[str] = None, user: dict = Depends(get_current_user)):
+    query = {}
+    if operaio_id:
+        query["operaio_id"] = operaio_id
+    elif user["role"] == "operaio":
+        query["operaio_id"] = user["id"]
+    if date:
+        query["date"] = date
+    if cantiere_id:
+        query["cantiere_id"] = cantiere_id
+    
+    assegnazioni = await db.assegnazioni.find(query, {"_id": 0}).sort("date", -1).to_list(1000)
+    return [AssegnazioneResponse(**a) for a in assegnazioni]
+
+@api_router.delete("/assegnazioni/{assegnazione_id}")
+async def delete_assegnazione(assegnazione_id: str, user: dict = Depends(require_role("dirigente", "supervisor", "capo_cantiere"))):
+    result = await db.assegnazioni.delete_one({"id": assegnazione_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Assegnazione non trovata")
+    return {"message": "Assegnazione eliminata"}
+
+# ============ OPERAIO SELF-SERVICE ============
+
+@api_router.post("/operaio/presenza", response_model=PresenzaResponse)
+async def operaio_registra_presenza(data: OperaioPresenzaInput, user: dict = Depends(require_role("operaio"))):
+    cantiere = await db.cantieri.find_one({"id": data.cantiere_id}, {"_id": 0})
+    if not cantiere:
+        raise HTTPException(status_code=404, detail="Cantiere non trovato")
+    
+    new_presenza = {
+        "id": str(uuid.uuid4()),
+        "cantiere_id": data.cantiere_id,
+        "cantiere_name": cantiere["name"],
+        "operaio_id": user["id"],
+        "operaio_name": user["full_name"],
+        "date": data.date,
+        "hours_worked": data.hours_worked if data.was_present else 0,
+        "notes": data.notes,
+        "confirmed": False,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.presenze.insert_one(new_presenza)
+    return PresenzaResponse(**new_presenza)
+
+@api_router.get("/operaio/mie-presenze", response_model=List[PresenzaResponse])
+async def get_mie_presenze(user: dict = Depends(require_role("operaio"))):
+    presenze = await db.presenze.find({"operaio_id": user["id"]}, {"_id": 0}).sort("date", -1).to_list(1000)
+    return [PresenzaResponse(**p) for p in presenze]
+
+# ============ FEEDBACK ANONIMI ============
+
+@api_router.post("/feedback", response_model=FeedbackResponse)
+async def create_feedback(data: FeedbackCreate, user: dict = Depends(require_role("operaio"))):
+    cantiere_name = None
+    if data.cantiere_id:
+        cantiere = await db.cantieri.find_one({"id": data.cantiere_id}, {"_id": 0})
+        if cantiere:
+            cantiere_name = cantiere["name"]
+    
+    new_feedback = {
+        "id": str(uuid.uuid4()),
+        "category": data.category,
+        "message": data.message,
+        "cantiere_id": data.cantiere_id,
+        "cantiere_name": cantiere_name,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.feedback.insert_one(new_feedback)
+    return FeedbackResponse(**new_feedback)
+
+@api_router.get("/feedback", response_model=List[FeedbackResponse])
+async def list_feedback(user: dict = Depends(require_role("dirigente", "supervisor"))):
+    feedback_list = await db.feedback.find({}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    return [FeedbackResponse(**f) for f in feedback_list]
+
+# ============ PRODOTTI / CATALOGO ============
+
+@api_router.post("/prodotti", response_model=ProdottoResponse)
+async def create_prodotto(data: ProdottoCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    new_prodotto = {
+        "id": str(uuid.uuid4()),
+        "name": data.name,
+        "code": data.code,
+        "unit": data.unit,
+        "cost_price": data.cost_price,
+        "sell_price": data.sell_price,
+        "category": data.category,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.prodotti.insert_one(new_prodotto)
+    return ProdottoResponse(**new_prodotto)
+
+@api_router.get("/prodotti", response_model=List[ProdottoResponse])
+async def list_prodotti(user: dict = Depends(get_current_user)):
+    prodotti = await db.prodotti.find({}, {"_id": 0}).to_list(1000)
+    
+    # Nascondi prezzi se non autorizzato
+    if not can_view_finances(user["role"]) and user["role"] != "dirigente":
+        for p in prodotti:
+            p["cost_price"] = 0
+            p["sell_price"] = None
+    
+    return [ProdottoResponse(**p) for p in prodotti]
+
+@api_router.put("/prodotti/{prodotto_id}", response_model=ProdottoResponse)
+async def update_prodotto(prodotto_id: str, data: ProdottoCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    update_data = data.model_dump()
+    result = await db.prodotti.update_one({"id": prodotto_id}, {"$set": update_data})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Prodotto non trovato")
+    updated = await db.prodotti.find_one({"id": prodotto_id}, {"_id": 0})
+    return ProdottoResponse(**updated)
+
+@api_router.delete("/prodotti/{prodotto_id}")
+async def delete_prodotto(prodotto_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    result = await db.prodotti.delete_one({"id": prodotto_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Prodotto non trovato")
+    return {"message": "Prodotto eliminato"}
+
+# ============ COSTI OPERAI CONFIG ============
+
+@api_router.post("/config/costi-operai")
+async def set_costi_operai(data: CostoOperaioConfig, user: dict = Depends(require_role("dirigente", "finanze"))):
+    await db.config.update_one(
+        {"key": "costi_operai"},
+        {"$set": {"hourly_rate": data.hourly_rate, "tax_percentage": data.tax_percentage}},
+        upsert=True
+    )
+    return {"message": "Configurazione salvata"}
+
+@api_router.get("/config/costi-operai")
+async def get_costi_operai(user: dict = Depends(require_role("dirigente", "finanze", "supervisor"))):
+    config = await db.config.find_one({"key": "costi_operai"}, {"_id": 0})
+    if not config:
+        return {"hourly_rate": 15.0, "tax_percentage": 30.0}
+    return config
+
+# ============ FATTURE ============
+
+@api_router.post("/fatture", response_model=FatturaResponse)
+async def create_fattura(data: FatturaCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    cantiere = await db.cantieri.find_one({"id": data.cantiere_id}, {"_id": 0})
+    if not cantiere:
+        raise HTTPException(status_code=404, detail="Cantiere non trovato")
+    
+    # Generate invoice number
+    count = await db.fatture.count_documents({})
+    year = datetime.now().year
+    number = f"FT-{year}-{str(count + 1).zfill(4)}"
+    
+    # Calculate totals
+    items = [item.model_dump() for item in data.items]
+    subtotal = sum(item["quantity"] * item["unit_price"] for item in items)
+    tax_rate = 22.0
+    tax_amount = subtotal * (tax_rate / 100)
+    total = subtotal + tax_amount
+    
+    new_fattura = {
+        "id": str(uuid.uuid4()),
+        "number": number,
+        "cantiere_id": data.cantiere_id,
+        "cantiere_name": cantiere["name"],
+        "client_name": data.client_name,
+        "client_address": data.client_address,
+        "client_vat": data.client_vat,
+        "items": items,
+        "subtotal": subtotal,
+        "tax_rate": tax_rate,
+        "tax_amount": tax_amount,
+        "total": total,
+        "notes": data.notes,
+        "status": "draft",
+        "due_date": data.due_date,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.fatture.insert_one(new_fattura)
+    return FatturaResponse(**new_fattura)
+
+@api_router.get("/fatture", response_model=List[FatturaResponse])
+async def list_fatture(cantiere_id: Optional[str] = None, status: Optional[str] = None, user: dict = Depends(require_role("dirigente", "finanze"))):
+    query = {}
+    if cantiere_id:
+        query["cantiere_id"] = cantiere_id
+    if status:
+        query["status"] = status
+    
+    fatture = await db.fatture.find(query, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    return [FatturaResponse(**f) for f in fatture]
+
+@api_router.get("/fatture/{fattura_id}", response_model=FatturaResponse)
+async def get_fattura(fattura_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    fattura = await db.fatture.find_one({"id": fattura_id}, {"_id": 0})
+    if not fattura:
+        raise HTTPException(status_code=404, detail="Fattura non trovata")
+    return FatturaResponse(**fattura)
+
+@api_router.put("/fatture/{fattura_id}/status")
+async def update_fattura_status(fattura_id: str, status: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    result = await db.fatture.update_one({"id": fattura_id}, {"$set": {"status": status}})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Fattura non trovata")
+    return {"message": "Stato aggiornato"}
+
+# ============ CHAT SYSTEM ============
+
+@api_router.post("/chat/groups", response_model=ChatGroupResponse)
+async def create_chat_group(data: ChatGroupCreate, user: dict = Depends(get_current_user)):
+    cantiere_name = None
+    if data.cantiere_id:
+        cantiere = await db.cantieri.find_one({"id": data.cantiere_id}, {"_id": 0})
+        if cantiere:
+            cantiere_name = cantiere["name"]
+    
+    # Get member names
+    member_names = []
+    for member_id in data.members:
+        member = await db.users.find_one({"id": member_id}, {"_id": 0})
+        if member:
+            member_names.append(member["full_name"])
+    
+    new_group = {
+        "id": str(uuid.uuid4()),
+        "name": data.name,
+        "members": data.members,
+        "member_names": member_names,
+        "cantiere_id": data.cantiere_id,
+        "cantiere_name": cantiere_name,
+        "created_by": user["id"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.chat_groups.insert_one(new_group)
+    return ChatGroupResponse(**new_group)
+
+@api_router.get("/chat/groups", response_model=List[ChatGroupResponse])
+async def list_chat_groups(user: dict = Depends(get_current_user)):
+    # User can see groups they're a member of
+    groups = await db.chat_groups.find(
+        {"members": user["id"]},
+        {"_id": 0}
+    ).to_list(1000)
+    return [ChatGroupResponse(**g) for g in groups]
+
+@api_router.post("/chat/messages", response_model=ChatMessageResponse)
+async def send_chat_message(data: ChatMessageCreate, user: dict = Depends(get_current_user)):
+    group_name = None
+    recipient_name = None
+    
+    if data.group_id:
+        group = await db.chat_groups.find_one({"id": data.group_id}, {"_id": 0})
+        if not group:
+            raise HTTPException(status_code=404, detail="Gruppo non trovato")
+        if user["id"] not in group["members"]:
+            raise HTTPException(status_code=403, detail="Non sei membro del gruppo")
+        group_name = group["name"]
+    elif data.recipient_id:
+        recipient = await db.users.find_one({"id": data.recipient_id}, {"_id": 0})
+        if not recipient:
+            raise HTTPException(status_code=404, detail="Destinatario non trovato")
+        recipient_name = recipient["full_name"]
+    else:
+        raise HTTPException(status_code=400, detail="Specifica gruppo o destinatario")
+    
+    new_message = {
+        "id": str(uuid.uuid4()),
+        "group_id": data.group_id,
+        "group_name": group_name,
+        "sender_id": user["id"],
+        "sender_name": user["full_name"],
+        "recipient_id": data.recipient_id,
+        "recipient_name": recipient_name,
+        "content": data.content,
+        "read_by": [user["id"]],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.chat_messages.insert_one(new_message)
+    
+    # Create notification
+    if data.group_id:
+        group = await db.chat_groups.find_one({"id": data.group_id}, {"_id": 0})
+        for member_id in group["members"]:
+            if member_id != user["id"]:
+                await db.notifiche.insert_one({
+                    "id": str(uuid.uuid4()),
+                    "user_id": member_id,
+                    "title": f"Nuovo messaggio in {group_name}",
+                    "message": f"{user['full_name']}: {data.content[:50]}...",
+                    "type": "chat",
+                    "read": False,
+                    "created_at": datetime.now(timezone.utc).isoformat()
+                })
+    elif data.recipient_id:
+        await db.notifiche.insert_one({
+            "id": str(uuid.uuid4()),
+            "user_id": data.recipient_id,
+            "title": f"Messaggio da {user['full_name']}",
+            "message": data.content[:100],
+            "type": "chat",
+            "read": False,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        })
+    
+    return ChatMessageResponse(**new_message)
+
+@api_router.get("/chat/messages", response_model=List[ChatMessageResponse])
+async def get_chat_messages(group_id: Optional[str] = None, recipient_id: Optional[str] = None, user: dict = Depends(get_current_user)):
+    if group_id:
+        messages = await db.chat_messages.find(
+            {"group_id": group_id},
+            {"_id": 0}
+        ).sort("created_at", -1).to_list(100)
+    elif recipient_id:
+        messages = await db.chat_messages.find(
+            {"$or": [
+                {"sender_id": user["id"], "recipient_id": recipient_id},
+                {"sender_id": recipient_id, "recipient_id": user["id"]}
+            ]},
+            {"_id": 0}
+        ).sort("created_at", -1).to_list(100)
+    else:
+        # Get all messages for user (groups + direct)
+        user_groups = await db.chat_groups.find({"members": user["id"]}, {"id": 1}).to_list(100)
+        group_ids = [g["id"] for g in user_groups]
+        
+        messages = await db.chat_messages.find(
+            {"$or": [
+                {"group_id": {"$in": group_ids}},
+                {"recipient_id": user["id"]},
+                {"sender_id": user["id"]}
+            ]},
+            {"_id": 0}
+        ).sort("created_at", -1).to_list(100)
+    
+    return [ChatMessageResponse(**m) for m in messages]
+
+@api_router.put("/chat/messages/{message_id}/read")
+async def mark_message_read(message_id: str, user: dict = Depends(get_current_user)):
+    await db.chat_messages.update_one(
+        {"id": message_id},
+        {"$addToSet": {"read_by": user["id"]}}
+    )
+    return {"message": "Messaggio letto"}
+
+# ============ REPORT COSTI ============
+
+@api_router.get("/report/cantiere/{cantiere_id}")
+async def get_cantiere_report(cantiere_id: str, month: Optional[str] = None, user: dict = Depends(require_role("dirigente", "finanze", "supervisor"))):
+    cantiere = await db.cantieri.find_one({"id": cantiere_id}, {"_id": 0})
+    if not cantiere:
+        raise HTTPException(status_code=404, detail="Cantiere non trovato")
+    
+    # Get config
+    config = await db.config.find_one({"key": "costi_operai"}, {"_id": 0})
+    hourly_rate = config.get("hourly_rate", 15.0) if config else 15.0
+    tax_percentage = config.get("tax_percentage", 30.0) if config else 30.0
+    
+    # Get presenze for this cantiere
+    presenze_query = {"cantiere_id": cantiere_id}
+    if month:
+        presenze_query["date"] = {"$regex": f"^{month}"}
+    
+    presenze = await db.presenze.find(presenze_query, {"_id": 0}).to_list(1000)
+    
+    total_hours = sum(p["hours_worked"] for p in presenze)
+    labor_cost = total_hours * hourly_rate
+    labor_tax = labor_cost * (tax_percentage / 100)
+    
+    # Get materiali for this cantiere
+    materiali = await db.materiali.find({"cantiere_id": cantiere_id, "is_missing": False}, {"_id": 0}).to_list(1000)
+    
+    # Calculate material costs
+    material_cost = 0
+    for m in materiali:
+        prodotto = await db.prodotti.find_one({"name": m["product_name"]}, {"_id": 0})
+        if prodotto:
+            material_cost += prodotto["cost_price"] * m["quantity"]
+    
+    # Hide financial data for supervisor
+    if user["role"] == "supervisor":
+        return {
+            "cantiere": cantiere,
+            "month": month,
+            "total_hours": total_hours,
+            "presenze_count": len(presenze),
+            "materiali_count": len(materiali),
+            "labor_cost": None,
+            "labor_tax": None,
+            "material_cost": None,
+            "total_cost": None
+        }
+    
+    return {
+        "cantiere": cantiere,
+        "month": month,
+        "total_hours": total_hours,
+        "labor_cost": labor_cost,
+        "labor_tax": labor_tax,
+        "material_cost": material_cost,
+        "total_cost": labor_cost + labor_tax + material_cost,
+        "presenze_count": len(presenze),
+        "materiali_count": len(materiali)
+    }
+
+@api_router.get("/report/summary")
+async def get_summary_report(month: Optional[str] = None, user: dict = Depends(require_role("dirigente", "finanze", "supervisor"))):
+    cantieri = await db.cantieri.find({"status": "attivo"}, {"_id": 0}).to_list(1000)
+    
+    reports = []
+    for c in cantieri:
+        report = await get_cantiere_report(c["id"], month, user)
+        reports.append(report)
+    
+    if user["role"] == "supervisor":
+        return {
+            "month": month,
+            "cantieri_count": len(cantieri),
+            "total_hours": sum(r["total_hours"] for r in reports),
+            "cantieri": reports
+        }
+    
+    return {
+        "month": month,
+        "cantieri_count": len(cantieri),
+        "total_hours": sum(r["total_hours"] for r in reports),
+        "total_labor_cost": sum(r["labor_cost"] or 0 for r in reports),
+        "total_labor_tax": sum(r["labor_tax"] or 0 for r in reports),
+        "total_material_cost": sum(r["material_cost"] or 0 for r in reports),
+        "grand_total": sum(r["total_cost"] or 0 for r in reports),
+        "cantieri": reports
+    }
+
+# ============ EXPORT REPORT ============
+
+@api_router.get("/report/export/{format}")
+async def export_report(format: str, month: Optional[str] = None, cantiere_id: Optional[str] = None, user: dict = Depends(require_role("dirigente", "finanze"))):
+    if format not in ["csv", "excel", "pdf"]:
+        raise HTTPException(status_code=400, detail="Formato non supportato. Usa: csv, excel, pdf")
+    
+    # Get report data
+    if cantiere_id:
+        report = await get_cantiere_report(cantiere_id, month, user)
+        cantieri_data = [report]
+    else:
+        summary = await get_summary_report(month, user)
+        cantieri_data = summary.get("cantieri", [])
+    
+    if format == "csv":
+        output = io.StringIO()
+        output.write("Cantiere,Ore Totali,Costo Manodopera,Tasse,Costo Materiali,Totale\n")
+        for c in cantieri_data:
+            cantiere_name = c.get("cantiere", {}).get("name", "N/A")
+            output.write(f"{cantiere_name},{c.get('total_hours', 0)},{c.get('labor_cost', 0)},{c.get('labor_tax', 0)},{c.get('material_cost', 0)},{c.get('total_cost', 0)}\n")
+        
+        output.seek(0)
+        return StreamingResponse(
+            io.BytesIO(output.getvalue().encode()),
+            media_type="text/csv",
+            headers={"Content-Disposition": f"attachment; filename=report_{month or 'all'}.csv"}
+        )
+    
+    elif format == "excel":
+        try:
+            import pandas as pd
+            
+            data = []
+            for c in cantieri_data:
+                data.append({
+                    "Cantiere": c.get("cantiere", {}).get("name", "N/A"),
+                    "Ore Totali": c.get("total_hours", 0),
+                    "Costo Manodopera": c.get("labor_cost", 0),
+                    "Tasse": c.get("labor_tax", 0),
+                    "Costo Materiali": c.get("material_cost", 0),
+                    "Totale": c.get("total_cost", 0)
+                })
+            
+            df = pd.DataFrame(data)
+            output = io.BytesIO()
+            df.to_excel(output, index=False, engine='openpyxl')
+            output.seek(0)
+            
+            return StreamingResponse(
+                output,
+                media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                headers={"Content-Disposition": f"attachment; filename=report_{month or 'all'}.xlsx"}
+            )
+        except ImportError:
+            raise HTTPException(status_code=500, detail="Excel export non disponibile")
+    
+    elif format == "pdf":
+        # Simple PDF generation
+        try:
+            from reportlab.lib.pagesizes import A4
+            from reportlab.pdfgen import canvas
+            from reportlab.lib.units import cm
+            
+            output = io.BytesIO()
+            c = canvas.Canvas(output, pagesize=A4)
+            width, height = A4
+            
+            # Header
+            c.setFont("Helvetica-Bold", 18)
+            c.drawString(2*cm, height - 2*cm, "ElectroManager - Report Costi")
+            
+            c.setFont("Helvetica", 12)
+            c.drawString(2*cm, height - 3*cm, f"Periodo: {month or 'Tutti'}")
+            
+            # Table
+            y = height - 5*cm
+            c.setFont("Helvetica-Bold", 10)
+            headers = ["Cantiere", "Ore", "Manodopera", "Tasse", "Materiali", "Totale"]
+            x_positions = [2*cm, 6*cm, 8*cm, 10.5*cm, 13*cm, 15.5*cm]
+            
+            for i, header in enumerate(headers):
+                c.drawString(x_positions[i], y, header)
+            
+            y -= 0.7*cm
+            c.setFont("Helvetica", 9)
+            
+            for report in cantieri_data:
+                cantiere_name = report.get("cantiere", {}).get("name", "N/A")[:20]
+                c.drawString(x_positions[0], y, cantiere_name)
+                c.drawString(x_positions[1], y, str(round(report.get("total_hours", 0), 1)))
+                c.drawString(x_positions[2], y, f"€{report.get('labor_cost', 0):.2f}")
+                c.drawString(x_positions[3], y, f"€{report.get('labor_tax', 0):.2f}")
+                c.drawString(x_positions[4], y, f"€{report.get('material_cost', 0):.2f}")
+                c.drawString(x_positions[5], y, f"€{report.get('total_cost', 0):.2f}")
+                y -= 0.5*cm
+                
+                if y < 3*cm:
+                    c.showPage()
+                    y = height - 3*cm
+            
+            c.save()
+            output.seek(0)
+            
+            return StreamingResponse(
+                output,
+                media_type="application/pdf",
+                headers={"Content-Disposition": f"attachment; filename=report_{month or 'all'}.pdf"}
+            )
+        except ImportError:
+            raise HTTPException(status_code=500, detail="PDF export non disponibile")
+
+# ============ ALERTS & AUTO-INSPECTION ============
+
+async def check_anomalies():
+    """Check for anomalies and create alerts"""
+    alerts = []
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    # Check cantieri without progress updates in 7 days
+    seven_days_ago = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+    cantieri = await db.cantieri.find({"status": "attivo"}, {"_id": 0}).to_list(1000)
+    
+    for c in cantieri:
+        last_avanzamento = await db.avanzamenti.find_one(
+            {"cantiere_id": c["id"]},
+            {"_id": 0},
+            sort=[("created_at", -1)]
+        )
+        
+        if not last_avanzamento or last_avanzamento["created_at"] < seven_days_ago:
+            alert = {
+                "id": str(uuid.uuid4()),
+                "type": "missing_progress",
+                "severity": "warning",
+                "title": "Avanzamento mancante",
+                "message": f"Il cantiere {c['name']} non ha aggiornamenti da più di 7 giorni",
+                "cantiere_id": c["id"],
+                "cantiere_name": c["name"],
+                "resolved": False,
+                "created_at": datetime.now(timezone.utc).isoformat()
+            }
+            
+            # Check if alert already exists
+            existing = await db.alerts.find_one({
+                "cantiere_id": c["id"],
+                "type": "missing_progress",
+                "resolved": False
+            })
+            
+            if not existing:
+                await db.alerts.insert_one(alert)
+                alerts.append(alert)
+    
+    # Check urgent materials pending for more than 2 days
+    two_days_ago = (datetime.now(timezone.utc) - timedelta(days=2)).isoformat()
+    urgent_materials = await db.materiali.find({
+        "urgency": "urgente",
+        "status": "pending",
+        "created_at": {"$lt": two_days_ago}
+    }, {"_id": 0}).to_list(100)
+    
+    for m in urgent_materials:
+        alert = {
+            "id": str(uuid.uuid4()),
+            "type": "urgent_material_pending",
+            "severity": "high",
+            "title": "Materiale urgente in attesa",
+            "message": f"Materiale urgente '{m['product_name']}' per {m['cantiere_name']} in attesa da più di 2 giorni",
+            "cantiere_id": m["cantiere_id"],
+            "cantiere_name": m["cantiere_name"],
+            "resolved": False,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        
+        existing = await db.alerts.find_one({
+            "cantiere_id": m["cantiere_id"],
+            "type": "urgent_material_pending",
+            "message": {"$regex": m["product_name"]},
+            "resolved": False
+        })
+        
+        if not existing:
+            await db.alerts.insert_one(alert)
+            alerts.append(alert)
+    
+    # Check cantieri over budget
+    for c in cantieri:
+        if c.get("budget"):
+            report = await get_cantiere_report_internal(c["id"], None)
+            if report["total_cost"] > c["budget"]:
+                alert = {
+                    "id": str(uuid.uuid4()),
+                    "type": "over_budget",
+                    "severity": "high",
+                    "title": "Cantiere sopra budget",
+                    "message": f"Il cantiere {c['name']} ha superato il budget: €{report['total_cost']:.2f} / €{c['budget']:.2f}",
+                    "cantiere_id": c["id"],
+                    "cantiere_name": c["name"],
+                    "resolved": False,
+                    "created_at": datetime.now(timezone.utc).isoformat()
+                }
+                
+                existing = await db.alerts.find_one({
+                    "cantiere_id": c["id"],
+                    "type": "over_budget",
+                    "resolved": False
+                })
+                
+                if not existing:
+                    await db.alerts.insert_one(alert)
+                    alerts.append(alert)
+    
+    return alerts
+
+async def get_cantiere_report_internal(cantiere_id: str, month: Optional[str]):
+    """Internal function for report without auth check"""
+    config = await db.config.find_one({"key": "costi_operai"}, {"_id": 0})
+    hourly_rate = config.get("hourly_rate", 15.0) if config else 15.0
+    tax_percentage = config.get("tax_percentage", 30.0) if config else 30.0
+    
+    presenze_query = {"cantiere_id": cantiere_id}
+    if month:
+        presenze_query["date"] = {"$regex": f"^{month}"}
+    
+    presenze = await db.presenze.find(presenze_query, {"_id": 0}).to_list(1000)
+    total_hours = sum(p["hours_worked"] for p in presenze)
+    labor_cost = total_hours * hourly_rate
+    labor_tax = labor_cost * (tax_percentage / 100)
+    
+    materiali = await db.materiali.find({"cantiere_id": cantiere_id, "is_missing": False}, {"_id": 0}).to_list(1000)
+    material_cost = 0
+    for m in materiali:
+        prodotto = await db.prodotti.find_one({"name": m["product_name"]}, {"_id": 0})
+        if prodotto:
+            material_cost += prodotto["cost_price"] * m["quantity"]
+    
+    return {
+        "total_hours": total_hours,
+        "labor_cost": labor_cost,
+        "labor_tax": labor_tax,
+        "material_cost": material_cost,
+        "total_cost": labor_cost + labor_tax + material_cost
+    }
+
+@api_router.get("/alerts", response_model=List[AlertResponse])
+async def get_alerts(resolved: Optional[bool] = None, user: dict = Depends(require_role("dirigente", "supervisor"))):
+    query = {}
+    if resolved is not None:
+        query["resolved"] = resolved
+    
+    alerts = await db.alerts.find(query, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return [AlertResponse(**a) for a in alerts]
+
+@api_router.put("/alerts/{alert_id}/resolve")
+async def resolve_alert(alert_id: str, user: dict = Depends(require_role("dirigente", "supervisor"))):
+    result = await db.alerts.update_one({"id": alert_id}, {"$set": {"resolved": True}})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Alert non trovato")
+    return {"message": "Alert risolto"}
+
+@api_router.post("/alerts/check")
+async def run_anomaly_check(background_tasks: BackgroundTasks, user: dict = Depends(require_role("dirigente", "supervisor"))):
+    """Manually trigger anomaly check"""
+    alerts = await check_anomalies()
+    return {"message": f"Controllo completato. {len(alerts)} nuovi alert generati", "alerts": alerts}
+
+# ============ SCHEDULED REPORTS ============
+
+@api_router.post("/reports/schedule")
+async def schedule_report(
+    frequency: str,  # weekly, monthly
+    email: str,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Schedule automatic reports (stored in DB, would need cron job to actually send)"""
+    schedule = {
+        "id": str(uuid.uuid4()),
+        "user_id": user["id"],
+        "frequency": frequency,
+        "email": email,
+        "active": True,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.report_schedules.insert_one(schedule)
+    return {"message": f"Report {frequency} programmato per {email}"}
+
+@api_router.get("/reports/schedules")
+async def get_report_schedules(user: dict = Depends(require_role("dirigente", "finanze"))):
+    schedules = await db.report_schedules.find({"user_id": user["id"]}, {"_id": 0}).to_list(100)
+    return schedules
+
+# ============ NOTIFICHE ============
+
+async def create_notification_for_roles(roles: List[str], title: str, message: str, notif_type: str):
+    users = await db.users.find({"role": {"$in": roles}, "active": True}, {"_id": 0}).to_list(1000)
+    for u in users:
+        await db.notifiche.insert_one({
+            "id": str(uuid.uuid4()),
+            "user_id": u["id"],
+            "title": title,
+            "message": message,
+            "type": notif_type,
+            "read": False,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        })
+
+@api_router.get("/notifiche", response_model=List[NotificaResponse])
+async def get_notifiche(user: dict = Depends(get_current_user)):
+    notifiche = await db.notifiche.find({"user_id": user["id"]}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return [NotificaResponse(**n) for n in notifiche]
+
+@api_router.put("/notifiche/{notifica_id}/read")
+async def mark_notifica_read(notifica_id: str, user: dict = Depends(get_current_user)):
+    await db.notifiche.update_one({"id": notifica_id, "user_id": user["id"]}, {"$set": {"read": True}})
+    return {"message": "Notifica letta"}
+
+@api_router.put("/notifiche/read-all")
+async def mark_all_read(user: dict = Depends(get_current_user)):
+    await db.notifiche.update_many({"user_id": user["id"]}, {"$set": {"read": True}})
+    return {"message": "Tutte le notifiche lette"}
+
+# ============ STATS ============
+
+@api_router.get("/stats/dashboard")
+async def get_dashboard_stats(user: dict = Depends(get_current_user)):
+    if user["role"] in ["dirigente", "supervisor"]:
+        cantieri_attivi = await db.cantieri.count_documents({"status": "attivo"})
+        operai_attivi = await db.users.count_documents({"role": "operaio", "active": True})
+        materiali_pending = await db.materiali.count_documents({"is_missing": True, "status": "pending"})
+        feedback_count = await db.feedback.count_documents({})
+        unread_alerts = await db.alerts.count_documents({"resolved": False})
+        
+        stats = {
+            "cantieri_attivi": cantieri_attivi,
+            "operai_attivi": operai_attivi,
+            "materiali_pending": materiali_pending,
+            "feedback_count": feedback_count,
+            "unread_alerts": unread_alerts
+        }
+        
+        if user["role"] == "dirigente" or can_view_finances(user["role"]):
+            # Add financial stats
+            fatture_draft = await db.fatture.count_documents({"status": "draft"})
+            fatture_total = await db.fatture.aggregate([
+                {"$match": {"status": {"$ne": "cancelled"}}},
+                {"$group": {"_id": None, "total": {"$sum": "$total"}}}
+            ]).to_list(1)
+            
+            stats["fatture_draft"] = fatture_draft
+            stats["fatture_total"] = fatture_total[0]["total"] if fatture_total else 0
+        
+        return stats
+    
+    elif user["role"] == "finanze":
+        fatture_draft = await db.fatture.count_documents({"status": "draft"})
+        fatture_paid = await db.fatture.count_documents({"status": "paid"})
+        prodotti_count = await db.prodotti.count_documents({})
+        
+        return {
+            "fatture_draft": fatture_draft,
+            "fatture_paid": fatture_paid,
+            "prodotti_count": prodotti_count
+        }
+    
+    elif user["role"] == "capo_cantiere":
+        miei_cantieri = await db.cantieri.count_documents({"capo_cantiere_id": user["id"], "status": "attivo"})
+        return {"miei_cantieri": miei_cantieri}
+    
+    else:  # operaio
+        assegnazioni_oggi = await db.assegnazioni.count_documents({
+            "operaio_id": user["id"],
+            "date": datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        })
+        unread_messages = await db.chat_messages.count_documents({
+            "$or": [
+                {"recipient_id": user["id"]},
+                {"group_id": {"$exists": True}}
+            ],
+            "read_by": {"$ne": user["id"]}
+        })
+        return {
+            "assegnazioni_oggi": assegnazioni_oggi,
+            "unread_messages": unread_messages
+        }
+
+# ============ SEED DATA ============
+
+@api_router.post("/seed")
+async def seed_data():
+    # Check if dirigente exists
+    existing = await db.users.find_one({"role": "dirigente"})
+    if existing:
+        return {"message": "Dati già esistenti"}
+    
+    # Create dirigente
+    dirigente = {
+        "id": str(uuid.uuid4()),
+        "username": "dirigente",
+        "password_hash": hash_password("dirigente123"),
+        "full_name": "Direttore Generale",
+        "role": "dirigente",
+        "email": "dirigente@electromanager.it",
+        "active": True,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.users.insert_one(dirigente)
+    
+    # Create supervisor
+    supervisor = {
+        "id": str(uuid.uuid4()),
+        "username": "admin",
+        "password_hash": hash_password("admin123"),
+        "full_name": "Supervisore Admin",
+        "role": "supervisor",
+        "email": "admin@electromanager.it",
+        "active": True,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.users.insert_one(supervisor)
+    
+    # Create finanze user
+    finanze = {
+        "id": str(uuid.uuid4()),
+        "username": "finanze",
+        "password_hash": hash_password("finanze123"),
+        "full_name": "Responsabile Finanze",
+        "role": "finanze",
+        "email": "finanze@electromanager.it",
+        "active": True,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.users.insert_one(finanze)
+    
+    return {
+        "message": "Dati seed creati",
+        "credentials": [
+            {"username": "dirigente", "password": "dirigente123", "role": "Dirigente (vede tutto)"},
+            {"username": "admin", "password": "admin123", "role": "Supervisor (no costi)"},
+            {"username": "finanze", "password": "finanze123", "role": "Finanze (solo finanze)"}
+        ]
+    }
+
+# ============ MAIN ============
+
 app.include_router(api_router)
 
 app.add_middleware(
@@ -77,7 +1615,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'

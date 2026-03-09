@@ -1,0 +1,604 @@
+import React, { useState, useEffect } from 'react';
+import axios from 'axios';
+import { useParams, useNavigate } from 'react-router-dom';
+import { useLanguage } from '../contexts/LanguageContext';
+import { useAuth } from '../contexts/AuthContext';
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Textarea } from '../components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import { Badge } from '../components/ui/badge';
+import { Progress } from '../components/ui/progress';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
+import { Calendar } from '../components/ui/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
+import { 
+  Building2, ArrowLeft, MapPin, Users, Phone, Calendar as CalendarIcon,
+  Euro, TrendingUp, Package, Clock, Plus, Camera, AlertTriangle,
+  Check, X
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { format } from 'date-fns';
+import { it } from 'date-fns/locale';
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+const CantiereDetailPage = () => {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { t } = useLanguage();
+  const { isSupervisor, isCapoCantiere } = useAuth();
+  
+  const [cantiere, setCantiere] = useState(null);
+  const [avanzamenti, setAvanzamenti] = useState([]);
+  const [materiali, setMateriali] = useState([]);
+  const [presenze, setPresenze] = useState([]);
+  const [operai, setOperai] = useState([]);
+  const [loading, setLoading] = useState(true);
+  
+  // Dialog states
+  const [showAvanzamentoDialog, setShowAvanzamentoDialog] = useState(false);
+  const [showMaterialeDialog, setShowMaterialeDialog] = useState(false);
+  const [showPresenzaDialog, setShowPresenzaDialog] = useState(false);
+  
+  // Avanzamento form
+  const [avanzamentoDesc, setAvanzamentoDesc] = useState('');
+  const [avanzamentoProgress, setAvanzamentoProgress] = useState('');
+  const [avanzamentoNotes, setAvanzamentoNotes] = useState('');
+  const [avanzamentoPhotos, setAvanzamentoPhotos] = useState([]);
+  
+  // Materiale form
+  const [materialeNome, setMaterialeNome] = useState('');
+  const [materialeQty, setMaterialeQty] = useState('');
+  const [materialeUnit, setMaterialeUnit] = useState('pz');
+  const [materialeUrgency, setMaterialeUrgency] = useState('normale');
+  const [materialeNotes, setMaterialeNotes] = useState('');
+  
+  // Presenza form
+  const [presenzaOperaio, setPresenzaOperaio] = useState('');
+  const [presenzaDate, setPresenzaDate] = useState(new Date());
+  const [presenzaHours, setPresenzaHours] = useState('8');
+
+  useEffect(() => {
+    fetchData();
+  }, [id]);
+
+  const fetchData = async () => {
+    try {
+      const [cantiereRes, avanzamentiRes, materialiRes, presenzeRes, usersRes] = await Promise.all([
+        axios.get(`${API}/cantieri/${id}`),
+        axios.get(`${API}/avanzamenti?cantiere_id=${id}`),
+        axios.get(`${API}/materiali?cantiere_id=${id}`),
+        axios.get(`${API}/presenze?cantiere_id=${id}`),
+        axios.get(`${API}/users?role=operaio`)
+      ]);
+      
+      setCantiere(cantiereRes.data);
+      setAvanzamenti(avanzamentiRes.data);
+      setMateriali(materialiRes.data);
+      setPresenze(presenzeRes.data);
+      setOperai(usersRes.data);
+    } catch (err) {
+      console.error('Error:', err);
+      toast.error('Errore nel caricamento');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePhotoUpload = async (e) => {
+    const files = Array.from(e.target.files);
+    for (const file of files) {
+      const formData = new FormData();
+      formData.append('file', file);
+      try {
+        const res = await axios.post(`${API}/avanzamenti/upload-photo`, formData, {
+          headers: { 'Content-Type': 'multipart/form-data' }
+        });
+        setAvanzamentoPhotos(prev => [...prev, res.data.photo]);
+      } catch (err) {
+        toast.error('Errore upload foto');
+      }
+    }
+  };
+
+  const submitAvanzamento = async () => {
+    if (!avanzamentoDesc || !avanzamentoProgress) {
+      toast.error('Compila descrizione e percentuale');
+      return;
+    }
+    try {
+      await axios.post(`${API}/avanzamenti`, {
+        cantiere_id: id,
+        description: avanzamentoDesc,
+        progress_percentage: parseInt(avanzamentoProgress),
+        notes: avanzamentoNotes,
+        photos: avanzamentoPhotos
+      });
+      toast.success('Avanzamento registrato');
+      setShowAvanzamentoDialog(false);
+      setAvanzamentoDesc('');
+      setAvanzamentoProgress('');
+      setAvanzamentoNotes('');
+      setAvanzamentoPhotos([]);
+      fetchData();
+    } catch (err) {
+      toast.error('Errore');
+    }
+  };
+
+  const submitMateriale = async () => {
+    if (!materialeNome || !materialeQty) {
+      toast.error('Compila nome e quantità');
+      return;
+    }
+    try {
+      await axios.post(`${API}/materiali`, {
+        cantiere_id: id,
+        product_name: materialeNome,
+        quantity: parseFloat(materialeQty),
+        unit: materialeUnit,
+        urgency: materialeUrgency,
+        notes: materialeNotes,
+        is_missing: true
+      });
+      toast.success('Richiesta materiale inviata');
+      setShowMaterialeDialog(false);
+      setMaterialeNome('');
+      setMaterialeQty('');
+      setMaterialeNotes('');
+      fetchData();
+    } catch (err) {
+      toast.error('Errore');
+    }
+  };
+
+  const submitPresenza = async () => {
+    if (!presenzaOperaio || !presenzaDate) {
+      toast.error('Seleziona operaio e data');
+      return;
+    }
+    try {
+      await axios.post(`${API}/presenze`, {
+        cantiere_id: id,
+        operaio_id: presenzaOperaio,
+        date: format(presenzaDate, 'yyyy-MM-dd'),
+        hours_worked: parseFloat(presenzaHours)
+      });
+      toast.success('Presenza registrata');
+      setShowPresenzaDialog(false);
+      setPresenzaOperaio('');
+      setPresenzaHours('8');
+      fetchData();
+    } catch (err) {
+      toast.error('Errore');
+    }
+  };
+
+  const updateMaterialeStatus = async (materialeId, status) => {
+    try {
+      await axios.put(`${API}/materiali/${materialeId}/status?status=${status}`);
+      toast.success('Stato aggiornato');
+      fetchData();
+    } catch (err) {
+      toast.error('Errore');
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="animate-spin w-8 h-8 border-4 border-brand-blue border-t-transparent rounded-full"></div>
+      </div>
+    );
+  }
+
+  if (!cantiere) {
+    return <div className="text-center py-12">Cantiere non trovato</div>;
+  }
+
+  return (
+    <div className="space-y-6" data-testid="cantiere-detail-page">
+      {/* Back Button */}
+      <Button variant="ghost" onClick={() => navigate('/cantieri')} className="mb-4">
+        <ArrowLeft className="w-4 h-4 mr-2" />
+        {t('back')}
+      </Button>
+
+      {/* Header Card */}
+      <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+        <CardContent className="p-6">
+          <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6">
+            <div className="flex items-start gap-4">
+              <div className="w-16 h-16 bg-brand-blue/10 rounded-sm flex items-center justify-center">
+                <Building2 className="w-8 h-8 text-brand-blue" />
+              </div>
+              <div>
+                <div className="flex items-center gap-3 mb-2">
+                  <h1 className="font-barlow text-2xl font-bold text-slate-800 dark:text-white uppercase">
+                    {cantiere.name}
+                  </h1>
+                  <Badge variant={cantiere.status === 'attivo' ? 'default' : 'secondary'}>
+                    {cantiere.status}
+                  </Badge>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2 text-sm text-slate-500">
+                  <span className="flex items-center gap-2">
+                    <MapPin className="w-4 h-4" />
+                    {cantiere.address}
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <Users className="w-4 h-4" />
+                    {cantiere.client_name}
+                  </span>
+                  {cantiere.client_phone && (
+                    <span className="flex items-center gap-2">
+                      <Phone className="w-4 h-4" />
+                      {cantiere.client_phone}
+                    </span>
+                  )}
+                  {cantiere.capo_cantiere_name && (
+                    <span className="flex items-center gap-2 text-brand-blue">
+                      <Users className="w-4 h-4" />
+                      Capo: {cantiere.capo_cantiere_name}
+                    </span>
+                  )}
+                  {cantiere.start_date && (
+                    <span className="flex items-center gap-2">
+                      <CalendarIcon className="w-4 h-4" />
+                      Inizio: {new Date(cantiere.start_date).toLocaleDateString()}
+                    </span>
+                  )}
+                  {cantiere.budget && (
+                    <span className="flex items-center gap-2">
+                      <Euro className="w-4 h-4" />
+                      Budget: €{cantiere.budget.toLocaleString()}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+            
+            <div className="lg:w-64">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-sm text-slate-500 uppercase">{t('progress')}</span>
+                <span className="font-mono text-2xl font-bold text-brand-blue">{cantiere.progress}%</span>
+              </div>
+              <Progress value={cantiere.progress} className="h-3" />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Quick Actions */}
+      {(isSupervisor || isCapoCantiere) && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <Dialog open={showAvanzamentoDialog} onOpenChange={setShowAvanzamentoDialog}>
+            <DialogTrigger asChild>
+              <Button className="h-auto py-4 bg-brand-blue hover:bg-brand-blue/90 font-barlow uppercase tracking-wide" data-testid="add-avanzamento-btn">
+                <TrendingUp className="w-5 h-5 mr-2" />
+                {t('new_progress')}
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-lg">
+              <DialogHeader>
+                <DialogTitle className="font-barlow uppercase">{t('new_progress')}</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4 pt-4">
+                <div>
+                  <Label>{t('description')} *</Label>
+                  <Textarea
+                    value={avanzamentoDesc}
+                    onChange={(e) => setAvanzamentoDesc(e.target.value)}
+                    placeholder="Descrivi l'avanzamento..."
+                    data-testid="avanzamento-desc-input"
+                  />
+                </div>
+                <div>
+                  <Label>{t('progress_percentage')} *</Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={avanzamentoProgress}
+                    onChange={(e) => setAvanzamentoProgress(e.target.value)}
+                    placeholder="0-100"
+                    data-testid="avanzamento-progress-input"
+                  />
+                </div>
+                <div>
+                  <Label>{t('photos')}</Label>
+                  <div className="flex flex-wrap gap-2 mb-2">
+                    {avanzamentoPhotos.map((p, i) => (
+                      <img key={i} src={p} alt="" className="w-20 h-20 object-cover rounded-sm border" />
+                    ))}
+                  </div>
+                  <Input type="file" accept="image/*" multiple onChange={handlePhotoUpload} />
+                </div>
+                <div>
+                  <Label>{t('notes')}</Label>
+                  <Textarea
+                    value={avanzamentoNotes}
+                    onChange={(e) => setAvanzamentoNotes(e.target.value)}
+                    placeholder="Note aggiuntive..."
+                  />
+                </div>
+                <Button onClick={submitAvanzamento} className="w-full bg-brand-blue" data-testid="submit-avanzamento-btn">
+                  {t('save')}
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog open={showMaterialeDialog} onOpenChange={setShowMaterialeDialog}>
+            <DialogTrigger asChild>
+              <Button variant="outline" className="h-auto py-4 border-amber-500 text-amber-500 hover:bg-amber-500/10 font-barlow uppercase tracking-wide" data-testid="add-material-btn">
+                <Package className="w-5 h-5 mr-2" />
+                {t('material_request')}
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle className="font-barlow uppercase">{t('material_request')}</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4 pt-4">
+                <div>
+                  <Label>{t('product_name')} *</Label>
+                  <Input
+                    value={materialeNome}
+                    onChange={(e) => setMaterialeNome(e.target.value)}
+                    placeholder="Es: Cavo 3x2.5mm"
+                    data-testid="materiale-nome-input"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label>{t('quantity')} *</Label>
+                    <Input
+                      type="number"
+                      value={materialeQty}
+                      onChange={(e) => setMaterialeQty(e.target.value)}
+                      placeholder="0"
+                      data-testid="materiale-qty-input"
+                    />
+                  </div>
+                  <div>
+                    <Label>{t('unit')}</Label>
+                    <Select value={materialeUnit} onValueChange={setMaterialeUnit}>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="pz">pz</SelectItem>
+                        <SelectItem value="m">m</SelectItem>
+                        <SelectItem value="kg">kg</SelectItem>
+                        <SelectItem value="rotolo">rotolo</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div>
+                  <Label>{t('urgency')}</Label>
+                  <Select value={materialeUrgency} onValueChange={setMaterialeUrgency}>
+                    <SelectTrigger data-testid="materiale-urgency-select">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="normale">{t('normal')}</SelectItem>
+                      <SelectItem value="urgente">{t('urgent')}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>{t('notes')}</Label>
+                  <Textarea
+                    value={materialeNotes}
+                    onChange={(e) => setMaterialeNotes(e.target.value)}
+                    placeholder="Note..."
+                  />
+                </div>
+                <Button onClick={submitMateriale} className="w-full bg-amber-500 hover:bg-amber-600" data-testid="submit-materiale-btn">
+                  {t('save')}
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog open={showPresenzaDialog} onOpenChange={setShowPresenzaDialog}>
+            <DialogTrigger asChild>
+              <Button variant="outline" className="h-auto py-4 border-emerald-500 text-emerald-500 hover:bg-emerald-500/10 font-barlow uppercase tracking-wide" data-testid="add-presenza-btn">
+                <Clock className="w-5 h-5 mr-2" />
+                {t('presenze')}
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle className="font-barlow uppercase">Registra Presenza</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4 pt-4">
+                <div>
+                  <Label>{t('worker')} *</Label>
+                  <Select value={presenzaOperaio} onValueChange={setPresenzaOperaio}>
+                    <SelectTrigger data-testid="presenza-operaio-select">
+                      <SelectValue placeholder="Seleziona operaio" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {operai.map((o) => (
+                        <SelectItem key={o.id} value={o.id}>{o.full_name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>{t('date')} *</Label>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button variant="outline" className="w-full justify-start text-left font-normal">
+                        <CalendarIcon className="mr-2 h-4 w-4" />
+                        {presenzaDate ? format(presenzaDate, 'PPP', { locale: it }) : 'Seleziona data'}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0">
+                      <Calendar
+                        mode="single"
+                        selected={presenzaDate}
+                        onSelect={setPresenzaDate}
+                        initialFocus
+                      />
+                    </PopoverContent>
+                  </Popover>
+                </div>
+                <div>
+                  <Label>{t('hours_worked')}</Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    max="24"
+                    step="0.5"
+                    value={presenzaHours}
+                    onChange={(e) => setPresenzaHours(e.target.value)}
+                    data-testid="presenza-hours-input"
+                  />
+                </div>
+                <Button onClick={submitPresenza} className="w-full bg-emerald-500 hover:bg-emerald-600" data-testid="submit-presenza-btn">
+                  {t('save')}
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+        </div>
+      )}
+
+      {/* Tabs */}
+      <Tabs defaultValue="avanzamenti" className="w-full">
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="avanzamenti" className="font-barlow uppercase">Avanzamenti</TabsTrigger>
+          <TabsTrigger value="materiali" className="font-barlow uppercase">Materiali</TabsTrigger>
+          <TabsTrigger value="presenze" className="font-barlow uppercase">Presenze</TabsTrigger>
+        </TabsList>
+        
+        <TabsContent value="avanzamenti" className="mt-4">
+          <div className="space-y-4">
+            {avanzamenti.length > 0 ? (
+              avanzamenti.map((a) => (
+                <Card key={a.id} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+                  <CardContent className="p-4">
+                    <div className="flex items-start justify-between mb-3">
+                      <div>
+                        <p className="font-manrope font-medium text-slate-800 dark:text-white">{a.description}</p>
+                        <p className="text-xs text-slate-500 mt-1">
+                          {a.created_by_name} - {new Date(a.created_at).toLocaleString()}
+                        </p>
+                      </div>
+                      <Badge className="bg-brand-blue">{a.progress_percentage}%</Badge>
+                    </div>
+                    {a.photos && a.photos.length > 0 && (
+                      <div className="flex flex-wrap gap-2 mt-3">
+                        {a.photos.map((p, i) => (
+                          <img key={i} src={p} alt="" className="w-24 h-24 object-cover rounded-sm border" />
+                        ))}
+                      </div>
+                    )}
+                    {a.notes && (
+                      <p className="text-sm text-slate-500 mt-3 p-2 bg-slate-50 dark:bg-slate-800 rounded">{a.notes}</p>
+                    )}
+                  </CardContent>
+                </Card>
+              ))
+            ) : (
+              <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+                <CardContent className="p-8 text-center">
+                  <TrendingUp className="w-12 h-12 mx-auto text-slate-300 mb-2" />
+                  <p className="text-slate-500">Nessun avanzamento registrato</p>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </TabsContent>
+        
+        <TabsContent value="materiali" className="mt-4">
+          <div className="space-y-4">
+            {materiali.length > 0 ? (
+              materiali.map((m) => (
+                <Card key={m.id} className={`bg-white dark:bg-slate-900 border rounded-sm ${m.is_missing && m.status === 'pending' ? 'border-amber-500/50' : 'border-slate-200 dark:border-slate-800'}`}>
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="flex items-center gap-2 mb-1">
+                          <p className="font-manrope font-medium text-slate-800 dark:text-white">{m.product_name}</p>
+                          {m.urgency === 'urgente' && (
+                            <Badge variant="destructive" className="text-xs">
+                              <AlertTriangle className="w-3 h-3 mr-1" />
+                              URGENTE
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="text-sm text-slate-500">
+                          {m.quantity} {m.unit} - Richiesto da {m.requested_by_name}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Badge variant={m.status === 'delivered' ? 'default' : 'secondary'}>
+                          {m.status === 'pending' ? 'In Attesa' : m.status === 'delivered' ? 'Consegnato' : m.status}
+                        </Badge>
+                        {isSupervisor && m.status === 'pending' && (
+                          <Button size="sm" variant="outline" onClick={() => updateMaterialeStatus(m.id, 'delivered')}>
+                            <Check className="w-4 h-4" />
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))
+            ) : (
+              <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+                <CardContent className="p-8 text-center">
+                  <Package className="w-12 h-12 mx-auto text-slate-300 mb-2" />
+                  <p className="text-slate-500">Nessuna richiesta materiale</p>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </TabsContent>
+        
+        <TabsContent value="presenze" className="mt-4">
+          <div className="space-y-4">
+            {presenze.length > 0 ? (
+              presenze.map((p) => (
+                <Card key={p.id} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="font-manrope font-medium text-slate-800 dark:text-white">{p.operaio_name}</p>
+                        <p className="text-sm text-slate-500">{new Date(p.date).toLocaleDateString()}</p>
+                      </div>
+                      <div className="text-right">
+                        <Badge className="bg-brand-blue mb-1">{p.hours_worked}h</Badge>
+                        <p className="text-xs text-slate-400">
+                          {p.confirmed ? 'Confermato' : 'Da confermare'}
+                        </p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))
+            ) : (
+              <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+                <CardContent className="p-8 text-center">
+                  <Clock className="w-12 h-12 mx-auto text-slate-300 mb-2" />
+                  <p className="text-slate-500">Nessuna presenza registrata</p>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+};
+
+export default CantiereDetailPage;
