@@ -30,9 +30,30 @@ const InvoicesPage = () => {
   const [showNewDialog, setShowNewDialog] = useState(false);
   const [showViewDialog, setShowViewDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
+  const [showPaymentDialog, setShowPaymentDialog] = useState(false);
   const [selectedFattura, setSelectedFattura] = useState(null);
   const [statusFilter, setStatusFilter] = useState('all');
   const [exchangeRate, setExchangeRate] = useState(100);
+  
+  // Lista banche supportate
+  const BANCHE = [
+    "OTP Bank",
+    "Raiffeisen Bank",
+    "BKT",
+    "Union Bank",
+    "Credins Bank",
+    "Intesa San Paolo"
+  ];
+  
+  // Payment form state
+  const [paymentForm, setPaymentForm] = useState({
+    metodo_pagamento: 'contanti',
+    valuta: 'EUR',
+    importo_pagato: '',
+    banca_nome: '',
+    data_pagamento: new Date().toISOString().split('T')[0],
+    notes: ''
+  });
   
   // Form state
   const [formData, setFormData] = useState({
@@ -234,6 +255,49 @@ const InvoicesPage = () => {
       fetchData();
     } catch (err) {
       toast.error(t('error'));
+    }
+  };
+
+  const openPaymentDialog = (fattura, metodo) => {
+    setSelectedFattura(fattura);
+    setPaymentForm({
+      metodo_pagamento: metodo === 'klering' ? 'klering' : 'contanti',
+      valuta: 'EUR',
+      importo_pagato: fattura.total?.toString() || '',
+      banca_nome: '',
+      data_pagamento: new Date().toISOString().split('T')[0],
+      notes: ''
+    });
+    setShowPaymentDialog(true);
+  };
+
+  const handleRegisterPayment = async (e) => {
+    e.preventDefault();
+    if (!selectedFattura) return;
+    
+    // Validation
+    if (paymentForm.metodo_pagamento === 'banca' && !paymentForm.banca_nome) {
+      toast.error('Seleziona una banca');
+      return;
+    }
+    
+    try {
+      await axios.post(`${API}/fatture/${selectedFattura.id}/registra-pagamento`, {
+        metodo_pagamento: paymentForm.metodo_pagamento,
+        valuta: paymentForm.valuta,
+        importo_pagato: parseFloat(paymentForm.importo_pagato),
+        banca_nome: paymentForm.metodo_pagamento === 'banca' ? paymentForm.banca_nome : null,
+        data_pagamento: paymentForm.data_pagamento,
+        notes: paymentForm.notes
+      });
+      
+      toast.success(paymentForm.metodo_pagamento === 'klering' 
+        ? 'Registrato come Klering' 
+        : 'Pagamento registrato e aggiunto in Cassa');
+      setShowPaymentDialog(false);
+      fetchData();
+    } catch (err) {
+      toast.error(err.response?.data?.detail || t('error'));
     }
   };
 
@@ -816,11 +880,19 @@ const InvoicesPage = () => {
                     )}
                     {(fattura.status === 'sent' || fattura.status === 'paid' || fattura.status === 'klering') && (
                       <>
-                        <Button size="sm" className={`${fattura.status === 'paid' ? 'bg-emerald-500' : ''}`} onClick={() => updateStatus(fattura.id, 'paid')}>
+                        <Button 
+                          size="sm" 
+                          className={`${fattura.status === 'paid' ? 'bg-emerald-500' : ''}`} 
+                          onClick={() => openPaymentDialog(fattura, 'paid')}
+                        >
                           <CheckCircle className="w-4 h-4 mr-1" />
                           {t('paid')}
                         </Button>
-                        <Button size="sm" className={`${fattura.status === 'klering' ? 'bg-purple-500' : ''}`} onClick={() => updateStatus(fattura.id, 'klering')}>
+                        <Button 
+                          size="sm" 
+                          className={`${fattura.status === 'klering' ? 'bg-purple-500' : ''}`} 
+                          onClick={() => openPaymentDialog(fattura, 'klering')}
+                        >
                           <RefreshCw className="w-4 h-4 mr-1" />
                           {t('klering')}
                         </Button>
@@ -1004,6 +1076,145 @@ const InvoicesPage = () => {
             </DialogTitle>
           </DialogHeader>
           <InvoiceForm isEdit={true} />
+        </DialogContent>
+      </Dialog>
+
+      {/* Payment Registration Dialog */}
+      <Dialog open={showPaymentDialog} onOpenChange={setShowPaymentDialog}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="font-barlow uppercase">
+              {paymentForm.metodo_pagamento === 'klering' ? 'Registra Klering' : 'Registra Pagamento'}
+            </DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleRegisterPayment} className="space-y-4 pt-4">
+            {selectedFattura && (
+              <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-lg mb-4">
+                <p className="font-semibold">{selectedFattura.number}</p>
+                <p className="text-sm text-slate-500">{selectedFattura.client_name}</p>
+                <p className="font-barlow text-xl font-bold text-brand-blue">
+                  €{selectedFattura.total?.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                </p>
+              </div>
+            )}
+
+            {paymentForm.metodo_pagamento !== 'klering' && (
+              <>
+                <div>
+                  <Label>{t('metodo_pagamento')}</Label>
+                  <Select 
+                    value={paymentForm.metodo_pagamento} 
+                    onValueChange={(v) => setPaymentForm(prev => ({ ...prev, metodo_pagamento: v, banca_nome: '' }))}
+                  >
+                    <SelectTrigger data-testid="payment-method-dialog-select">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="contanti">{t('contanti')}</SelectItem>
+                      <SelectItem value="banca">{t('banca')}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {paymentForm.metodo_pagamento === 'banca' && (
+                  <div>
+                    <Label>Seleziona Banca *</Label>
+                    <Select 
+                      value={paymentForm.banca_nome} 
+                      onValueChange={(v) => setPaymentForm(prev => ({ ...prev, banca_nome: v }))}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Seleziona banca..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {BANCHE.map(banca => (
+                          <SelectItem key={banca} value={banca}>{banca}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label>{t('currency')}</Label>
+                    <Select 
+                      value={paymentForm.valuta} 
+                      onValueChange={(v) => setPaymentForm(prev => ({ ...prev, valuta: v }))}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="EUR">EUR (€)</SelectItem>
+                        <SelectItem value="LEK">LEK (L)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label>{t('importo')} *</Label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      value={paymentForm.importo_pagato}
+                      onChange={(e) => setPaymentForm(prev => ({ ...prev, importo_pagato: e.target.value }))}
+                      required
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+
+            <div>
+              <Label>{t('data_pagamento')}</Label>
+              <Input
+                type="date"
+                value={paymentForm.data_pagamento}
+                onChange={(e) => setPaymentForm(prev => ({ ...prev, data_pagamento: e.target.value }))}
+              />
+            </div>
+
+            <div>
+              <Label>{t('notes')}</Label>
+              <Input
+                value={paymentForm.notes}
+                onChange={(e) => setPaymentForm(prev => ({ ...prev, notes: e.target.value }))}
+                placeholder="Note opzionali..."
+              />
+            </div>
+
+            {paymentForm.metodo_pagamento !== 'klering' && (
+              <div className="p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg">
+                <p className="text-sm text-green-700 dark:text-green-400">
+                  Il pagamento verrà automaticamente registrato nella <strong>Cassa</strong>
+                  {paymentForm.metodo_pagamento === 'banca' && paymentForm.banca_nome && 
+                    ` (${paymentForm.banca_nome})`
+                  }
+                  {paymentForm.metodo_pagamento === 'contanti' && ' (Contanti)'}
+                </p>
+              </div>
+            )}
+
+            {paymentForm.metodo_pagamento === 'klering' && (
+              <div className="p-3 bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-800 rounded-lg">
+                <p className="text-sm text-purple-700 dark:text-purple-400">
+                  La fattura verrà segnata come <strong>Klering</strong> (pagamento in permuta/scambio).
+                </p>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-3 pt-4">
+              <Button type="button" variant="outline" onClick={() => setShowPaymentDialog(false)}>
+                {t('cancel')}
+              </Button>
+              <Button 
+                type="submit" 
+                className={paymentForm.metodo_pagamento === 'klering' ? 'bg-purple-600 hover:bg-purple-700' : 'bg-green-600 hover:bg-green-700'}
+              >
+                {paymentForm.metodo_pagamento === 'klering' ? 'Registra Klering' : 'Registra Pagamento'}
+              </Button>
+            </div>
+          </form>
         </DialogContent>
       </Dialog>
     </div>

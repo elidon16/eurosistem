@@ -93,6 +93,16 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
   - Progresso incasso con barra visuale
   - Lista proprietà non vendute
   - Suddivisione per categoria (entrate/uscite)
+- ✅ **Gestione Multi-Banca**:
+  - 6 Banche supportate: OTP Bank, Raiffeisen Bank, BKT, Union Bank, Credins Bank, Intesa San Paolo
+  - Saldi individuali per ogni banca (EUR e LEK)
+  - Selezione banca quando metodo = "Banca"
+- ✅ **Pagamento Fatture Automatico in Cassa**:
+  - Dialog "Registra Pagamento" quando si clicca "Pagata" o "Klering"
+  - Scelta metodo (Contanti/Banca/Klering), valuta (EUR/LEK), importo
+  - Selezione banca specifica per pagamenti bancari
+  - Creazione automatica movimento in Cassa con nome cliente
+  - Pagamento Klering segna fattura come "klering" senza movimento cassa
 - ✅ **Metodo Pagamento nelle Fatture**:
   - Nuovo campo "Metodo Pagamento" nel form fatture
   - Opzioni: Pagamento Contanti, Bonifico Bancario

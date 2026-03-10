@@ -738,11 +738,22 @@ class PreventivoCreate(BaseModel):
 
 # ============ CASSA (CASH MANAGEMENT) MODELS ============
 
+# Lista delle banche supportate
+BANCHE_SUPPORTATE = [
+    "OTP Bank",
+    "Raiffeisen Bank",
+    "BKT",
+    "Union Bank",
+    "Credins Bank",
+    "Intesa San Paolo"
+]
+
 class CassaMovimentoCreate(BaseModel):
     tipo: str  # 'entrata' o 'uscita'
     importo: float
     valuta: str  # 'EUR', 'LEK'
     metodo: str  # 'contanti', 'banca'
+    banca_nome: Optional[str] = None  # Nome della banca (se metodo='banca')
     descrizione: str
     categoria: Optional[str] = None  # es: 'fattura', 'spesa', 'stipendio', 'altro'
     riferimento_id: Optional[str] = None  # ID fattura, cantiere, etc
@@ -756,6 +767,7 @@ class CassaMovimentoResponse(BaseModel):
     importo: float
     valuta: str
     metodo: str
+    banca_nome: Optional[str] = None
     descrizione: str
     categoria: Optional[str] = None
     riferimento_id: Optional[str] = None
@@ -2502,6 +2514,82 @@ async def approve_fattura_status_change(fattura_id: str, user: dict = Depends(re
         {"$set": {"status": pending_status, "pending_status_change": None, "status_change_requested_by": None}}
     )
     return {"message": "Stato approvato"}
+
+class PagamentoFatturaCreate(BaseModel):
+    metodo_pagamento: str  # 'contanti', 'banca', 'klering'
+    valuta: str  # 'EUR', 'LEK'
+    importo_pagato: float
+    banca_nome: Optional[str] = None  # Nome della banca se metodo='banca'
+    data_pagamento: Optional[str] = None
+    notes: Optional[str] = None
+
+@api_router.post("/fatture/{fattura_id}/registra-pagamento")
+async def registra_pagamento_fattura(
+    fattura_id: str,
+    data: PagamentoFatturaCreate,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Register payment for an invoice and update Cassa automatically"""
+    fattura = await db.fatture.find_one({"id": fattura_id}, {"_id": 0})
+    if not fattura:
+        raise HTTPException(status_code=404, detail="Fattura non trovata")
+    
+    data_pagamento = data.data_pagamento or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    # Determine the new status
+    if data.metodo_pagamento == 'klering':
+        new_status = 'klering'
+    else:
+        new_status = 'paid'
+    
+    # Update fattura with payment info
+    payment_info = {
+        "status": new_status,
+        "payment_method": data.metodo_pagamento,
+        "payment_currency": data.valuta,
+        "payment_amount": data.importo_pagato,
+        "payment_bank": data.banca_nome,
+        "payment_date": data_pagamento,
+        "payment_notes": data.notes,
+        "paid_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.fatture.update_one({"id": fattura_id}, {"$set": payment_info})
+    
+    # Create Cassa movement (only for cash or bank payments, not klering)
+    if data.metodo_pagamento in ['contanti', 'banca']:
+        movimento = {
+            "id": str(uuid.uuid4()),
+            "tipo": "entrata",
+            "importo": data.importo_pagato,
+            "valuta": data.valuta,
+            "metodo": data.metodo_pagamento,
+            "banca_nome": data.banca_nome if data.metodo_pagamento == 'banca' else None,
+            "descrizione": f"Pagamento fattura {fattura.get('number', '')} - {fattura.get('client_name', '')}",
+            "categoria": "fattura",
+            "riferimento_id": fattura_id,
+            "riferimento_tipo": "fattura",
+            "data_movimento": data_pagamento,
+            "notes": data.notes,
+            "created_by": user["id"],
+            "created_by_name": user["full_name"],
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.cassa_movimenti.insert_one(movimento)
+    
+    # For klering, we could create a permuta or link to existing one
+    # For now, just mark as klering status
+    
+    return {
+        "message": "Pagamento registrato",
+        "status": new_status,
+        "cassa_updated": data.metodo_pagamento in ['contanti', 'banca']
+    }
+
+@api_router.get("/banche")
+async def get_banche(user: dict = Depends(get_current_user)):
+    """Get list of supported banks"""
+    return BANCHE_SUPPORTATE
 
 @api_router.post("/fatture/generate-monthly-draft")
 async def generate_monthly_draft(data: dict, user: dict = Depends(require_role("dirigente", "finanze"))):
@@ -5527,48 +5615,57 @@ async def clear_ai_chat_history(session_id: str, user: dict = Depends(get_curren
 
 @api_router.get("/cassa/saldo")
 async def get_saldo_cassa(user: dict = Depends(require_role("dirigente", "finanze"))):
-    """Get current cash balances for EUR and LEK, both cash and bank"""
-    pipeline_eur = [
-        {"$match": {"valuta": "EUR"}},
+    """Get current cash balances for EUR and LEK, both cash and bank (per bank)"""
+    # Pipeline for totals by metodo (contanti/banca)
+    pipeline_totals = [
         {"$group": {
-            "_id": "$metodo",
-            "entrate": {"$sum": {"$cond": [{"$eq": ["$tipo", "entrata"]}, "$importo", 0]}},
-            "uscite": {"$sum": {"$cond": [{"$eq": ["$tipo", "uscita"]}, "$importo", 0]}}
-        }}
-    ]
-    pipeline_lek = [
-        {"$match": {"valuta": "LEK"}},
-        {"$group": {
-            "_id": "$metodo",
+            "_id": {"valuta": "$valuta", "metodo": "$metodo"},
             "entrate": {"$sum": {"$cond": [{"$eq": ["$tipo", "entrata"]}, "$importo", 0]}},
             "uscite": {"$sum": {"$cond": [{"$eq": ["$tipo", "uscita"]}, "$importo", 0]}}
         }}
     ]
     
-    eur_results = await db.cassa_movimenti.aggregate(pipeline_eur).to_list(None)
-    lek_results = await db.cassa_movimenti.aggregate(pipeline_lek).to_list(None)
+    # Pipeline for bank breakdown
+    pipeline_banche = [
+        {"$match": {"metodo": "banca", "banca_nome": {"$ne": None}}},
+        {"$group": {
+            "_id": {"valuta": "$valuta", "banca": "$banca_nome"},
+            "entrate": {"$sum": {"$cond": [{"$eq": ["$tipo", "entrata"]}, "$importo", 0]}},
+            "uscite": {"$sum": {"$cond": [{"$eq": ["$tipo", "uscita"]}, "$importo", 0]}}
+        }}
+    ]
+    
+    totals_results = await db.cassa_movimenti.aggregate(pipeline_totals).to_list(None)
+    banche_results = await db.cassa_movimenti.aggregate(pipeline_banche).to_list(None)
     
     saldo = {
-        "EUR": {"contanti": 0, "banca": 0, "totale": 0},
-        "LEK": {"contanti": 0, "banca": 0, "totale": 0}
+        "EUR": {"contanti": 0, "banca": 0, "totale": 0, "banche": {}},
+        "LEK": {"contanti": 0, "banca": 0, "totale": 0, "banche": {}}
     }
     
-    for r in eur_results:
-        metodo = r["_id"]
-        balance = r["entrate"] - r["uscite"]
-        if metodo == "contanti":
-            saldo["EUR"]["contanti"] = balance
-        elif metodo == "banca":
-            saldo["EUR"]["banca"] = balance
-    saldo["EUR"]["totale"] = saldo["EUR"]["contanti"] + saldo["EUR"]["banca"]
+    # Initialize all supported banks with 0
+    for banca in BANCHE_SUPPORTATE:
+        saldo["EUR"]["banche"][banca] = 0
+        saldo["LEK"]["banche"][banca] = 0
     
-    for r in lek_results:
-        metodo = r["_id"]
+    for r in totals_results:
+        valuta = r["_id"]["valuta"]
+        metodo = r["_id"]["metodo"]
         balance = r["entrate"] - r["uscite"]
-        if metodo == "contanti":
-            saldo["LEK"]["contanti"] = balance
-        elif metodo == "banca":
-            saldo["LEK"]["banca"] = balance
+        if valuta in saldo:
+            if metodo == "contanti":
+                saldo[valuta]["contanti"] = balance
+            elif metodo == "banca":
+                saldo[valuta]["banca"] = balance
+    
+    for r in banche_results:
+        valuta = r["_id"]["valuta"]
+        banca = r["_id"]["banca"]
+        balance = r["entrate"] - r["uscite"]
+        if valuta in saldo and banca:
+            saldo[valuta]["banche"][banca] = balance
+    
+    saldo["EUR"]["totale"] = saldo["EUR"]["contanti"] + saldo["EUR"]["banca"]
     saldo["LEK"]["totale"] = saldo["LEK"]["contanti"] + saldo["LEK"]["banca"]
     
     return saldo
@@ -5785,6 +5882,7 @@ async def create_movimento_cassa(data: CassaMovimentoCreate, user: dict = Depend
         "importo": data.importo,
         "valuta": data.valuta,
         "metodo": data.metodo,
+        "banca_nome": data.banca_nome if data.metodo == "banca" else None,
         "descrizione": data.descrizione,
         "categoria": data.categoria,
         "riferimento_id": data.riferimento_id,

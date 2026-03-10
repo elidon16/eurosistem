@@ -47,10 +47,21 @@ const CassaPage = () => {
     importo: '',
     valuta: 'EUR',
     metodo: 'contanti',
+    banca_nome: '',
     descrizione: '',
     data_movimento: format(new Date(), 'yyyy-MM-dd'),
     notes: ''
   });
+  
+  // Lista banche supportate
+  const BANCHE = [
+    "OTP Bank",
+    "Raiffeisen Bank",
+    "BKT",
+    "Union Bank",
+    "Credins Bank",
+    "Intesa San Paolo"
+  ];
   
   // Permuta form
   const [permutaForm, setPermutaForm] = useState({
@@ -120,7 +131,8 @@ const CassaPage = () => {
     try {
       await axios.post(`${API}/cassa/movimenti`, {
         ...movimentoForm,
-        importo: parseFloat(movimentoForm.importo)
+        importo: parseFloat(movimentoForm.importo),
+        banca_nome: movimentoForm.metodo === 'banca' ? movimentoForm.banca_nome : null
       });
       toast.success(t('saved_successfully'));
       setShowMovimentoDialog(false);
@@ -129,6 +141,7 @@ const CassaPage = () => {
         importo: '',
         valuta: 'EUR',
         metodo: 'contanti',
+        banca_nome: '',
         descrizione: '',
         data_movimento: format(new Date(), 'yyyy-MM-dd'),
         notes: ''
@@ -325,12 +338,12 @@ const CassaPage = () => {
           </CardContent>
         </Card>
         
-        {/* EUR Bank */}
+        {/* EUR Bank Total */}
         <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 rounded-sm">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs text-slate-500 uppercase">{t('cassa_eur')} - {t('banca')}</p>
+                <p className="text-xs text-slate-500 uppercase">{t('cassa_eur')} - {t('banca')} (Totale)</p>
                 <p className="font-barlow text-2xl font-bold text-blue-600">
                   €{saldo.EUR.banca.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
                 </p>
@@ -359,12 +372,12 @@ const CassaPage = () => {
           </CardContent>
         </Card>
         
-        {/* LEK Bank */}
+        {/* LEK Bank Total */}
         <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 rounded-sm">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs text-slate-500 uppercase">{t('cassa_lek')} - {t('banca')}</p>
+                <p className="text-xs text-slate-500 uppercase">{t('cassa_lek')} - {t('banca')} (Totale)</p>
                 <p className="font-barlow text-2xl font-bold text-purple-600">
                   L{saldo.LEK.banca.toLocaleString('it-IT', { minimumFractionDigits: 0 })}
                 </p>
@@ -376,6 +389,61 @@ const CassaPage = () => {
           </CardContent>
         </Card>
       </div>
+
+      {/* Bank Details Cards */}
+      {(saldo.EUR?.banche || saldo.LEK?.banche) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {/* EUR Banks */}
+          <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 rounded-sm">
+            <CardHeader className="pb-2">
+              <CardTitle className="font-barlow text-base uppercase flex items-center gap-2">
+                <Euro className="w-4 h-4" />
+                Saldi Banche (EUR)
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                {BANCHE.map(banca => {
+                  const balance = saldo.EUR?.banche?.[banca] || 0;
+                  return (
+                    <div key={banca} className="flex justify-between items-center p-2 bg-slate-50 dark:bg-slate-800 rounded">
+                      <span className="text-sm">{banca}</span>
+                      <span className={`font-barlow font-bold ${balance >= 0 ? 'text-blue-600' : 'text-red-600'}`}>
+                        €{balance.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+          
+          {/* LEK Banks */}
+          <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 rounded-sm">
+            <CardHeader className="pb-2">
+              <CardTitle className="font-barlow text-base uppercase flex items-center gap-2">
+                <Banknote className="w-4 h-4" />
+                Saldi Banche (LEK)
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                {BANCHE.map(banca => {
+                  const balance = saldo.LEK?.banche?.[banca] || 0;
+                  return (
+                    <div key={banca} className="flex justify-between items-center p-2 bg-slate-50 dark:bg-slate-800 rounded">
+                      <span className="text-sm">{banca}</span>
+                      <span className={`font-barlow font-bold ${balance >= 0 ? 'text-purple-600' : 'text-red-600'}`}>
+                        L{balance.toLocaleString('it-IT', { minimumFractionDigits: 0 })}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       {/* Tabs */}
       <Tabs defaultValue="movimenti" className="w-full">
@@ -446,7 +514,7 @@ const CassaPage = () => {
                       </div>
                       <div>
                         <Label>{t('metodo_pagamento')}</Label>
-                        <Select value={movimentoForm.metodo} onValueChange={(v) => setMovimentoForm(prev => ({ ...prev, metodo: v }))}>
+                        <Select value={movimentoForm.metodo} onValueChange={(v) => setMovimentoForm(prev => ({ ...prev, metodo: v, banca_nome: '' }))}>
                           <SelectTrigger><SelectValue /></SelectTrigger>
                           <SelectContent>
                             <SelectItem value="contanti">{t('contanti')}</SelectItem>
@@ -455,6 +523,19 @@ const CassaPage = () => {
                         </Select>
                       </div>
                     </div>
+                    {movimentoForm.metodo === 'banca' && (
+                      <div>
+                        <Label>{t('select_bank') || 'Seleziona Banca'}</Label>
+                        <Select value={movimentoForm.banca_nome} onValueChange={(v) => setMovimentoForm(prev => ({ ...prev, banca_nome: v }))}>
+                          <SelectTrigger><SelectValue placeholder="Seleziona banca..." /></SelectTrigger>
+                          <SelectContent>
+                            {BANCHE.map(banca => (
+                              <SelectItem key={banca} value={banca}>{banca}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
                     <div>
                       <Label>{t('descrizione_movimento')}</Label>
                       <Input
