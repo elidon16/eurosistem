@@ -20,6 +20,8 @@ import InvoicesPage from "./pages/InvoicesPage";
 import ChatPage from "./pages/ChatPage";
 import AlertsPage from "./pages/AlertsPage";
 import AssignmentsPage from "./pages/AssignmentsPage";
+import FixedCostsPage from "./pages/FixedCostsPage";
+import CostReportPage from "./pages/CostReportPage";
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
   const { isAuthenticated, user, loading } = useAuth();
@@ -118,6 +120,18 @@ function AppRoutes() {
       <Route path="/invoices" element={
         <ProtectedRoute allowedRoles={['dirigente', 'finanze']}>
           <InvoicesPage />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/fixed-costs" element={
+        <ProtectedRoute allowedRoles={['dirigente', 'finanze']}>
+          <FixedCostsPage />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/cost-report" element={
+        <ProtectedRoute allowedRoles={['dirigente', 'finanze']}>
+          <CostReportPage />
         </ProtectedRoute>
       } />
       

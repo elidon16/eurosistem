@@ -9,7 +9,7 @@ import {
   LayoutDashboard, Building2, Users, Package, Clock,
   FileText, Settings, LogOut, Menu, X, Bell, Zap,
   MessageSquare, ChevronDown, AlertTriangle, CalendarDays,
-  Euro
+  Euro, DollarSign, TrendingUp
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -71,6 +71,8 @@ const MainLayout = ({ children }) => {
     if (isDirigente || isFinanze) {
       links.push({ to: '/products', icon: Package, label: t('products') });
       links.push({ to: '/invoices', icon: Euro, label: t('invoices') });
+      links.push({ to: '/fixed-costs', icon: DollarSign, label: t('fixed_costs') });
+      links.push({ to: '/cost-report', icon: TrendingUp, label: t('cost_report') });
     }
 
     if (isDirigente || isSupervisor || isFinanze) {

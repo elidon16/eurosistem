@@ -18,7 +18,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popove
 import { 
   Building2, ArrowLeft, MapPin, Users, Phone, Calendar as CalendarIcon,
   Euro, TrendingUp, Package, Clock, Plus, Camera, AlertTriangle,
-  Check, X, FileText, Upload, Trash2, Download, FolderOpen, Image, File
+  Check, X, FileText, Upload, Trash2, Download, FolderOpen, Image, File, Receipt
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
@@ -69,8 +69,15 @@ const CantiereDetailPage = () => {
   const [documentoFile, setDocumentoFile] = useState(null);
   const [documentoUploading, setDocumentoUploading] = useState(false);
   
+  // Preventivo state
+  const [showPreventivoDialog, setShowPreventivoDialog] = useState(false);
+  const [preventivoItems, setPreventivoItems] = useState([]);
+  const [newPreventivoItem, setNewPreventivoItem] = useState({ description: '', quantity: 1, unit_price: 0, unit: 'pz' });
+  const [products, setProducts] = useState([]);
+  
   // Check if user can upload documents
   const canUploadDocuments = isDirigente || isFinanze || isSupervisor || isCapoCantiere;
+  const canEditPreventivo = isDirigente || isFinanze;
 
   useEffect(() => {
     fetchData();
@@ -93,6 +100,19 @@ const CantiereDetailPage = () => {
       setPresenze(presenzeRes.data);
       setOperai(usersRes.data);
       setDocumenti(documentiRes.data || []);
+      
+      // Load preventivo items
+      if (cantiereRes.data.preventivo_items) {
+        setPreventivoItems(cantiereRes.data.preventivo_items);
+      }
+      
+      // Load products for preventivo selection
+      try {
+        const productsRes = await axios.get(`${API}/prodotti`);
+        setProducts(productsRes.data || []);
+      } catch (e) {
+        console.log('Products not loaded');
+      }
     } catch (err) {
       console.error('Error:', err);
       toast.error(t('load_error'));
@@ -199,6 +219,37 @@ const CantiereDetailPage = () => {
       toast.error('Errore');
     }
   };
+
+  // Preventivo functions
+  const addPreventivoItem = () => {
+    if (!newPreventivoItem.description) {
+      toast.error(t('fill_required_fields'));
+      return;
+    }
+    setPreventivoItems([...preventivoItems, { ...newPreventivoItem }]);
+    setNewPreventivoItem({ description: '', quantity: 1, unit_price: 0, unit: 'pz' });
+  };
+
+  const removePreventivoItem = (index) => {
+    setPreventivoItems(preventivoItems.filter((_, i) => i !== index));
+  };
+
+  const savePreventivoItems = async () => {
+    try {
+      const total = preventivoItems.reduce((sum, item) => sum + (item.quantity * item.unit_price), 0);
+      await axios.put(`${API}/cantieri/${id}/preventivo`, {
+        preventivo_items: preventivoItems,
+        preventivo_total: total
+      });
+      toast.success(t('saved_successfully'));
+      setShowPreventivoDialog(false);
+      fetchData();
+    } catch (err) {
+      toast.error(t('error'));
+    }
+  };
+
+  const preventivoTotal = preventivoItems.reduce((sum, item) => sum + (item.quantity * item.unit_price), 0);
 
   // Document functions
   const handleDocumentoUpload = async () => {
@@ -346,6 +397,163 @@ const CantiereDetailPage = () => {
           </div>
         </CardContent>
       </Card>
+
+      {/* Preventivo Card */}
+      {(isDirigente || isFinanze || isSupervisor) && (
+        <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-emerald-500/10 rounded-sm flex items-center justify-center">
+                  <Receipt className="w-5 h-5 text-emerald-500" />
+                </div>
+                <div>
+                  <h3 className="font-barlow text-lg font-bold text-slate-800 dark:text-white uppercase">
+                    {t('preventivo')}
+                  </h3>
+                  <p className="text-sm text-slate-500">{preventivoItems.length} articoli</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-4">
+                <div className="text-right">
+                  <p className="text-sm text-slate-500">{t('estimated_total')}</p>
+                  <p className="font-mono text-2xl font-bold text-emerald-500">
+                    €{preventivoTotal.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                  </p>
+                </div>
+                {canEditPreventivo && (
+                  <Dialog open={showPreventivoDialog} onOpenChange={setShowPreventivoDialog}>
+                    <DialogTrigger asChild>
+                      <Button variant="outline" data-testid="edit-preventivo-btn">
+                        <Plus className="w-4 h-4 mr-2" />
+                        {t('edit')}
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                      <DialogHeader>
+                        <DialogTitle className="font-barlow uppercase">{t('preventivo_items')}</DialogTitle>
+                      </DialogHeader>
+                      <div className="space-y-4 pt-4">
+                        {/* Add new item */}
+                        <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-sm space-y-3">
+                          <Label className="text-sm font-medium">{t('add_preventivo_item')}</Label>
+                          <div className="grid grid-cols-12 gap-2">
+                            <div className="col-span-5">
+                              <Select 
+                                value={newPreventivoItem.description}
+                                onValueChange={(v) => {
+                                  const product = products.find(p => p.name === v);
+                                  setNewPreventivoItem({
+                                    ...newPreventivoItem,
+                                    description: v,
+                                    unit_price: product?.cost_price || 0,
+                                    unit: product?.unit || 'pz'
+                                  });
+                                }}
+                              >
+                                <SelectTrigger>
+                                  <SelectValue placeholder={t('select_product') || 'Seleziona prodotto'} />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {products.map((p) => (
+                                    <SelectItem key={p.id} value={p.name}>{p.name} - €{p.cost_price}</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            <div className="col-span-2">
+                              <Input
+                                type="number"
+                                placeholder={t('quantity')}
+                                value={newPreventivoItem.quantity}
+                                onChange={(e) => setNewPreventivoItem({...newPreventivoItem, quantity: parseFloat(e.target.value) || 1})}
+                              />
+                            </div>
+                            <div className="col-span-2">
+                              <Input
+                                type="number"
+                                step="0.01"
+                                placeholder={t('price')}
+                                value={newPreventivoItem.unit_price}
+                                onChange={(e) => setNewPreventivoItem({...newPreventivoItem, unit_price: parseFloat(e.target.value) || 0})}
+                              />
+                            </div>
+                            <div className="col-span-2">
+                              <span className="flex items-center h-10 text-sm text-slate-500">
+                                €{(newPreventivoItem.quantity * newPreventivoItem.unit_price).toFixed(2)}
+                              </span>
+                            </div>
+                            <div className="col-span-1">
+                              <Button type="button" size="sm" onClick={addPreventivoItem}>
+                                <Plus className="w-4 h-4" />
+                              </Button>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Items list */}
+                        <div className="space-y-2">
+                          {preventivoItems.map((item, index) => (
+                            <div key={index} className="flex items-center justify-between p-3 bg-white dark:bg-slate-900 border rounded-sm">
+                              <div className="flex-1">
+                                <p className="font-medium">{item.description}</p>
+                                <p className="text-sm text-slate-500">
+                                  {item.quantity} {item.unit} × €{item.unit_price.toFixed(2)}
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-3">
+                                <span className="font-mono font-bold">€{(item.quantity * item.unit_price).toFixed(2)}</span>
+                                <Button size="sm" variant="ghost" className="text-red-500" onClick={() => removePreventivoItem(index)}>
+                                  <Trash2 className="w-4 h-4" />
+                                </Button>
+                              </div>
+                            </div>
+                          ))}
+                          {preventivoItems.length === 0 && (
+                            <p className="text-center text-slate-500 py-4">{t('no_items')}</p>
+                          )}
+                        </div>
+
+                        {/* Total and Save */}
+                        <div className="flex items-center justify-between pt-4 border-t">
+                          <div>
+                            <p className="text-sm text-slate-500">{t('estimated_total')}</p>
+                            <p className="font-mono text-xl font-bold text-emerald-500">
+                              €{preventivoTotal.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                            </p>
+                          </div>
+                          <Button onClick={savePreventivoItems} className="bg-emerald-500 hover:bg-emerald-600">
+                            {t('save')}
+                          </Button>
+                        </div>
+                      </div>
+                    </DialogContent>
+                  </Dialog>
+                )}
+              </div>
+            </div>
+
+            {/* Preventivo items preview */}
+            {preventivoItems.length > 0 && (
+              <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  {preventivoItems.slice(0, 4).map((item, index) => (
+                    <div key={index} className="p-2 bg-slate-50 dark:bg-slate-800 rounded text-sm">
+                      <p className="font-medium truncate">{item.description}</p>
+                      <p className="text-slate-500">{item.quantity} × €{item.unit_price}</p>
+                    </div>
+                  ))}
+                  {preventivoItems.length > 4 && (
+                    <div className="p-2 bg-slate-50 dark:bg-slate-800 rounded text-sm flex items-center justify-center">
+                      <span className="text-slate-500">+{preventivoItems.length - 4} altri</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Quick Actions */}
       {(isSupervisor || isCapoCantiere) && (

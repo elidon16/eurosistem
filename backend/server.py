@@ -560,6 +560,23 @@ async def delete_cantiere(cantiere_id: str, user: dict = Depends(require_role("d
         raise HTTPException(status_code=404, detail="Cantiere non trovato")
     return {"message": "Cantiere chiuso"}
 
+@api_router.put("/cantieri/{cantiere_id}/preventivo")
+async def update_cantiere_preventivo(cantiere_id: str, data: dict, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Update preventivo (quote) for a cantiere"""
+    preventivo_items = data.get("preventivo_items", [])
+    preventivo_total = data.get("preventivo_total", 0)
+    
+    result = await db.cantieri.update_one(
+        {"id": cantiere_id},
+        {"$set": {
+            "preventivo_items": preventivo_items,
+            "preventivo_total": preventivo_total
+        }}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Cantiere non trovato")
+    return {"message": "Preventivo aggiornato"}
+
 # ============ AVANZAMENTI ============
 
 @api_router.post("/avanzamenti", response_model=AvanzamentoResponse)
@@ -941,10 +958,304 @@ async def get_fattura(fattura_id: str, user: dict = Depends(require_role("dirige
 
 @api_router.put("/fatture/{fattura_id}/status")
 async def update_fattura_status(fattura_id: str, status: str, user: dict = Depends(require_role("dirigente", "finanze"))):
-    result = await db.fatture.update_one({"id": fattura_id}, {"$set": {"status": status}})
+    # Solo dirigente può cambiare a paid/klering direttamente
+    if status in ['paid', 'klering'] and user["role"] != "dirigente":
+        raise HTTPException(status_code=403, detail="Solo il Dirigente può modificare lo stato a pagato/klering")
+    
+    result = await db.fatture.update_one({"id": fattura_id}, {"$set": {"status": status, "pending_status_change": None}})
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Fattura non trovata")
     return {"message": "Stato aggiornato"}
+
+@api_router.post("/fatture/{fattura_id}/request-status-change")
+async def request_fattura_status_change(fattura_id: str, data: dict, user: dict = Depends(require_role("finanze"))):
+    """Finanze can request status change, needs Dirigente approval"""
+    requested_status = data.get("requested_status")
+    if requested_status not in ['paid', 'klering']:
+        raise HTTPException(status_code=400, detail="Stato non valido")
+    
+    result = await db.fatture.update_one(
+        {"id": fattura_id},
+        {"$set": {"pending_status_change": requested_status, "status_change_requested_by": user["id"]}}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Fattura non trovata")
+    return {"message": "Richiesta inviata"}
+
+@api_router.post("/fatture/{fattura_id}/approve-status-change")
+async def approve_fattura_status_change(fattura_id: str, user: dict = Depends(require_role("dirigente"))):
+    """Dirigente approves pending status change"""
+    fattura = await db.fatture.find_one({"id": fattura_id}, {"_id": 0})
+    if not fattura:
+        raise HTTPException(status_code=404, detail="Fattura non trovata")
+    
+    pending_status = fattura.get("pending_status_change")
+    if not pending_status:
+        raise HTTPException(status_code=400, detail="Nessuna richiesta pendente")
+    
+    await db.fatture.update_one(
+        {"id": fattura_id},
+        {"$set": {"status": pending_status, "pending_status_change": None, "status_change_requested_by": None}}
+    )
+    return {"message": "Stato approvato"}
+
+@api_router.post("/fatture/generate-monthly-draft")
+async def generate_monthly_draft(data: dict, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Generate invoice draft from monthly materials for a cantiere"""
+    cantiere_id = data.get("cantiere_id")
+    if not cantiere_id:
+        raise HTTPException(status_code=400, detail="cantiere_id richiesto")
+    
+    cantiere = await db.cantieri.find_one({"id": cantiere_id}, {"_id": 0})
+    if not cantiere:
+        raise HTTPException(status_code=404, detail="Cantiere non trovato")
+    
+    # Get current month materials
+    now = datetime.now(timezone.utc)
+    start_of_month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    
+    materials = await db.materiali.find({
+        "cantiere_id": cantiere_id,
+        "created_at": {"$gte": start_of_month.isoformat()}
+    }, {"_id": 0}).to_list(500)
+    
+    if not materials:
+        return {"items_count": 0, "message": "Nessun materiale questo mese"}
+    
+    # Create invoice items from materials
+    items = []
+    for m in materials:
+        # Try to find product price
+        product = await db.prodotti.find_one({"name": {"$regex": m.get("name", ""), "$options": "i"}}, {"_id": 0})
+        unit_price = product.get("sell_price") or product.get("cost_price") if product else 0
+        
+        items.append({
+            "description": m.get("name", "Materiale"),
+            "quantity": float(m.get("quantity", 1)),
+            "unit_price": float(unit_price),
+            "unit": m.get("unit", "pz")
+        })
+    
+    # Create draft invoice
+    count = await db.fatture.count_documents({})
+    year = now.year
+    number = f"FT-{year}-{str(count + 1).zfill(4)}"
+    
+    subtotal = sum(item["quantity"] * item["unit_price"] for item in items)
+    tax_rate = 20.0
+    tax_amount = subtotal * (tax_rate / 100)
+    total = subtotal + tax_amount
+    
+    new_fattura = {
+        "id": str(uuid.uuid4()),
+        "number": number,
+        "cantiere_id": cantiere_id,
+        "cantiere_name": cantiere["name"],
+        "client_name": cantiere.get("client_name", ""),
+        "client_address": "",
+        "client_vat": "",
+        "items": items,
+        "subtotal": subtotal,
+        "tax_rate": tax_rate,
+        "tax_amount": tax_amount,
+        "total": total,
+        "currency": "EUR",
+        "notes": f"Bozza automatica - {now.strftime('%B %Y')}",
+        "status": "draft",
+        "due_date": "",
+        "created_at": now.isoformat()
+    }
+    await db.fatture.insert_one(new_fattura)
+    
+    return {"items_count": len(items), "invoice_id": new_fattura["id"], "message": "Bozza creata"}
+
+# ============ EXCHANGE RATE ============
+
+@api_router.get("/config/exchange-rate")
+async def get_exchange_rate():
+    """Get EUR/ALL exchange rate"""
+    config = await db.config.find_one({"key": "exchange_rate"}, {"_id": 0})
+    if config:
+        return {"rate": config.get("rate", 100), "updated_at": config.get("updated_at")}
+    return {"rate": 100, "updated_at": None}
+
+@api_router.post("/config/exchange-rate")
+async def set_exchange_rate(data: dict, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Set EUR/ALL exchange rate"""
+    rate = data.get("rate", 100)
+    await db.config.update_one(
+        {"key": "exchange_rate"},
+        {"$set": {"rate": rate, "updated_at": datetime.now(timezone.utc).isoformat()}},
+        upsert=True
+    )
+    return {"message": "Tasso aggiornato", "rate": rate}
+
+# ============ FIXED COSTS ============
+
+class FixedCostCreate(BaseModel):
+    name: str
+    category: str  # rent, utilities, insurance, leasing, admin_salaries, other_costs
+    monthly_amount: float
+    currency: str = "EUR"
+    notes: Optional[str] = None
+
+class FixedCostResponse(BaseModel):
+    id: str
+    name: str
+    category: str
+    monthly_amount: float
+    currency: str
+    notes: Optional[str] = None
+    created_at: str
+
+@api_router.get("/fixed-costs", response_model=List[FixedCostResponse])
+async def get_fixed_costs(user: dict = Depends(require_role("dirigente", "finanze"))):
+    costs = await db.fixed_costs.find({}, {"_id": 0}).sort("category", 1).to_list(500)
+    return [FixedCostResponse(**c) for c in costs]
+
+@api_router.post("/fixed-costs", response_model=FixedCostResponse)
+async def create_fixed_cost(data: FixedCostCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    new_cost = {
+        "id": str(uuid.uuid4()),
+        "name": data.name,
+        "category": data.category,
+        "monthly_amount": data.monthly_amount,
+        "currency": data.currency,
+        "notes": data.notes,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.fixed_costs.insert_one(new_cost)
+    return FixedCostResponse(**new_cost)
+
+@api_router.delete("/fixed-costs/{cost_id}")
+async def delete_fixed_cost(cost_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    result = await db.fixed_costs.delete_one({"id": cost_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Costo non trovato")
+    return {"message": "Eliminato"}
+
+# ============ COST REPORTS ============
+
+@api_router.get("/reports/costs")
+async def get_cost_report(
+    month: int,
+    year: int,
+    cantiere_id: Optional[str] = None,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Get comprehensive cost report"""
+    # Date range for the month
+    start_date = datetime(year, month, 1, tzinfo=timezone.utc)
+    if month == 12:
+        end_date = datetime(year + 1, 1, 1, tzinfo=timezone.utc)
+    else:
+        end_date = datetime(year, month + 1, 1, tzinfo=timezone.utc)
+    
+    # Query filter
+    date_filter = {
+        "created_at": {
+            "$gte": start_date.isoformat(),
+            "$lt": end_date.isoformat()
+        }
+    }
+    
+    # Get invoices for revenue
+    invoice_query = {**date_filter}
+    if cantiere_id:
+        invoice_query["cantiere_id"] = cantiere_id
+    
+    invoices = await db.fatture.find(invoice_query, {"_id": 0}).to_list(1000)
+    total_revenue = sum(f.get("total", 0) for f in invoices if f.get("status") in ["paid", "klering"])
+    
+    # Count invoices by status
+    invoices_count = {
+        "draft": len([f for f in invoices if f.get("status") == "draft"]),
+        "sent": len([f for f in invoices if f.get("status") == "sent"]),
+        "paid": len([f for f in invoices if f.get("status") == "paid"]),
+        "klering": len([f for f in invoices if f.get("status") == "klering"])
+    }
+    
+    # Get material costs
+    material_query = {**date_filter}
+    if cantiere_id:
+        material_query["cantiere_id"] = cantiere_id
+    
+    materials = await db.materiali.find(material_query, {"_id": 0}).to_list(1000)
+    material_costs = 0
+    for m in materials:
+        product = await db.prodotti.find_one({"name": {"$regex": m.get("name", ""), "$options": "i"}}, {"_id": 0})
+        if product:
+            material_costs += float(m.get("quantity", 1)) * float(product.get("cost_price", 0))
+    
+    # Get employee costs (from presenze)
+    presence_query = {**date_filter}
+    if cantiere_id:
+        presence_query["cantiere_id"] = cantiere_id
+    
+    presenze = await db.presenze.find(presence_query, {"_id": 0}).to_list(1000)
+    config = await db.config.find_one({"key": "costi_operai"}, {"_id": 0})
+    hourly_rate = config.get("hourly_rate", 15) if config else 15
+    tax_pct = config.get("tax_percentage", 30) if config else 30
+    
+    total_hours = sum(p.get("hours_worked", 0) for p in presenze)
+    employee_costs = total_hours * hourly_rate * (1 + tax_pct / 100)
+    
+    # Get fixed costs (monthly)
+    fixed_costs_list = await db.fixed_costs.find({}, {"_id": 0}).to_list(500)
+    fixed_costs = sum(c.get("monthly_amount", 0) for c in fixed_costs_list)
+    
+    total_costs = material_costs + employee_costs + fixed_costs
+    
+    # Get cantieri performance (actual vs estimated)
+    cantieri_performance = []
+    if cantiere_id:
+        cantiere = await db.cantieri.find_one({"id": cantiere_id}, {"_id": 0})
+        if cantiere:
+            cantieri_performance.append({
+                "id": cantiere["id"],
+                "name": cantiere["name"],
+                "estimated_cost": cantiere.get("preventivo_total", 0),
+                "actual_cost": material_costs + employee_costs
+            })
+    else:
+        cantieri = await db.cantieri.find({}, {"_id": 0}).to_list(100)
+        for c in cantieri:
+            # Calculate actual costs for this cantiere
+            c_materials = await db.materiali.find({
+                "cantiere_id": c["id"],
+                "created_at": {"$gte": start_date.isoformat(), "$lt": end_date.isoformat()}
+            }, {"_id": 0}).to_list(500)
+            c_material_cost = 0
+            for m in c_materials:
+                product = await db.prodotti.find_one({"name": {"$regex": m.get("name", ""), "$options": "i"}}, {"_id": 0})
+                if product:
+                    c_material_cost += float(m.get("quantity", 1)) * float(product.get("cost_price", 0))
+            
+            c_presenze = await db.presenze.find({
+                "cantiere_id": c["id"],
+                "created_at": {"$gte": start_date.isoformat(), "$lt": end_date.isoformat()}
+            }, {"_id": 0}).to_list(500)
+            c_hours = sum(p.get("hours_worked", 0) for p in c_presenze)
+            c_employee_cost = c_hours * hourly_rate * (1 + tax_pct / 100)
+            
+            cantieri_performance.append({
+                "id": c["id"],
+                "name": c["name"],
+                "estimated_cost": c.get("preventivo_total", 0),
+                "actual_cost": c_material_cost + c_employee_cost
+            })
+    
+    return {
+        "month": month,
+        "year": year,
+        "total_revenue": total_revenue,
+        "total_costs": total_costs,
+        "material_costs": material_costs,
+        "employee_costs": employee_costs,
+        "fixed_costs": fixed_costs,
+        "invoices_count": invoices_count,
+        "cantieri_performance": cantieri_performance
+    }
 
 # ============ CHAT SYSTEM ============
 

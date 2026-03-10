@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { 
   FileText, Plus, Building2, Euro, Calendar, Download,
-  Send, CheckCircle, Clock, Trash2
+  Send, CheckCircle, Clock, Trash2, RefreshCw, AlertCircle
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -21,12 +21,13 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const InvoicesPage = () => {
   const { t } = useLanguage();
-  const { canEditFinances } = useAuth();
+  const { canEditFinances, isDirigente, isFinanze } = useAuth();
   const [fatture, setFatture] = useState([]);
   const [cantieri, setCantieri] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showNewDialog, setShowNewDialog] = useState(false);
   const [statusFilter, setStatusFilter] = useState('all');
+  const [exchangeRate, setExchangeRate] = useState(100); // Default 1€ = 100 Lek
   
   // Form state
   const [formData, setFormData] = useState({
@@ -39,11 +40,13 @@ const InvoicesPage = () => {
     iva_rate: 20,
     admin_costs_enabled: false,
     admin_costs_rate: 5,
+    currency: 'EUR',
     items: [{ description: '', quantity: 1, unit_price: 0, unit: 'pz' }]
   });
 
   useEffect(() => {
     fetchData();
+    fetchExchangeRate();
   }, []);
 
   const fetchData = async () => {
@@ -58,6 +61,17 @@ const InvoicesPage = () => {
       console.error('Error:', err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchExchangeRate = async () => {
+    try {
+      const res = await axios.get(`${API}/config/exchange-rate`);
+      if (res.data.rate) {
+        setExchangeRate(res.data.rate);
+      }
+    } catch (err) {
+      console.log('Using default exchange rate');
     }
   };
 
@@ -118,6 +132,7 @@ const InvoicesPage = () => {
         iva_rate: 20,
         admin_costs_enabled: false,
         admin_costs_rate: 5,
+        currency: 'EUR',
         items: [{ description: '', quantity: 1, unit_price: 0, unit: 'pz' }]
       });
       fetchData();
@@ -127,6 +142,23 @@ const InvoicesPage = () => {
   };
 
   const updateStatus = async (id, status) => {
+    // Solo Dirigente può cambiare direttamente lo status a paid/klering
+    if ((status === 'paid' || status === 'klering') && !isDirigente) {
+      // Finanze può richiedere ma non cambiare direttamente
+      if (isFinanze) {
+        try {
+          await axios.post(`${API}/fatture/${id}/request-status-change`, { requested_status: status });
+          toast.success(t('status_change_requested'));
+          fetchData();
+        } catch (err) {
+          toast.error(t('error'));
+        }
+      } else {
+        toast.error('Non autorizzato');
+      }
+      return;
+    }
+    
     try {
       await axios.put(`${API}/fatture/${id}/status?status=${status}`);
       toast.success(t('saved_successfully'));
@@ -136,15 +168,46 @@ const InvoicesPage = () => {
     }
   };
 
-  const formatCurrency = (value) => {
+  const approveStatusChange = async (id) => {
+    try {
+      await axios.post(`${API}/fatture/${id}/approve-status-change`);
+      toast.success(t('saved_successfully'));
+      fetchData();
+    } catch (err) {
+      toast.error(t('error'));
+    }
+  };
+
+  const generateMonthlyDraft = async (cantiereId) => {
+    try {
+      const res = await axios.post(`${API}/fatture/generate-monthly-draft`, { cantiere_id: cantiereId });
+      if (res.data.items_count > 0) {
+        toast.success(t('draft_generated'));
+        fetchData();
+      } else {
+        toast.info(t('no_materials_this_month'));
+      }
+    } catch (err) {
+      toast.error(t('error'));
+    }
+  };
+
+  const formatCurrency = (value, currency = 'EUR') => {
+    if (currency === 'ALL') {
+      return `${(value * exchangeRate).toLocaleString('it-IT')} Lek`;
+    }
     return new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(value || 0);
   };
 
-  const getStatusBadge = (status) => {
+  const getStatusBadge = (status, pendingApproval = false) => {
+    if (pendingApproval) {
+      return <Badge className="bg-amber-500">{t('pending_approval')}</Badge>;
+    }
     switch (status) {
       case 'draft': return <Badge variant="secondary">{t('draft')}</Badge>;
       case 'sent': return <Badge className="bg-brand-blue">{t('sent')}</Badge>;
       case 'paid': return <Badge className="bg-emerald-500">{t('paid')}</Badge>;
+      case 'klering': return <Badge className="bg-purple-500">{t('klering')}</Badge>;
       default: return <Badge variant="secondary">{status}</Badge>;
     }
   };
@@ -231,6 +294,18 @@ const InvoicesPage = () => {
                       value={formData.due_date}
                       onChange={(e) => setFormData({...formData, due_date: e.target.value})}
                     />
+                  </div>
+                  <div>
+                    <Label>{t('currency')}</Label>
+                    <Select value={formData.currency} onValueChange={(v) => setFormData({...formData, currency: v})}>
+                      <SelectTrigger data-testid="invoice-currency-select">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="EUR">{t('euro')}</SelectItem>
+                        <SelectItem value="ALL">{t('lek')}</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
                 </div>
 
@@ -389,8 +464,24 @@ const InvoicesPage = () => {
             <SelectItem value="draft">{t('draft')}</SelectItem>
             <SelectItem value="sent">{t('sent')}</SelectItem>
             <SelectItem value="paid">{t('paid')}</SelectItem>
+            <SelectItem value="klering">{t('klering')}</SelectItem>
           </SelectContent>
         </Select>
+        
+        {/* Generate Monthly Draft Button */}
+        {canEditFinances && (
+          <Select onValueChange={generateMonthlyDraft}>
+            <SelectTrigger className="w-64" data-testid="generate-draft-select">
+              <RefreshCw className="w-4 h-4 mr-2" />
+              <SelectValue placeholder={t('generate_monthly_draft')} />
+            </SelectTrigger>
+            <SelectContent>
+              {cantieri.map((c) => (
+                <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
       </div>
 
       {/* Invoices List */}
@@ -429,8 +520,11 @@ const InvoicesPage = () => {
                     <div className="text-right">
                       <p className="text-sm text-slate-500">{t('total')}</p>
                       <p className="font-mono text-2xl font-bold text-brand-blue">
-                        {formatCurrency(fattura.total)}
+                        {formatCurrency(fattura.total, fattura.currency)}
                       </p>
+                      {fattura.currency === 'EUR' && (
+                        <p className="text-xs text-slate-400">{formatCurrency(fattura.total, 'ALL')}</p>
+                      )}
                     </div>
                     
                     {canEditFinances && fattura.status === 'draft' && (
@@ -442,10 +536,24 @@ const InvoicesPage = () => {
                       </div>
                     )}
                     {canEditFinances && fattura.status === 'sent' && (
-                      <Button size="sm" className="bg-emerald-500" onClick={() => updateStatus(fattura.id, 'paid')}>
-                        <CheckCircle className="w-4 h-4 mr-1" />
-                        {t('mark_paid')}
-                      </Button>
+                      <div className="flex gap-2 flex-wrap">
+                        <Button size="sm" className="bg-emerald-500" onClick={() => updateStatus(fattura.id, 'paid')}>
+                          <CheckCircle className="w-4 h-4 mr-1" />
+                          {t('paid')}
+                        </Button>
+                        <Button size="sm" className="bg-purple-500" onClick={() => updateStatus(fattura.id, 'klering')}>
+                          <RefreshCw className="w-4 h-4 mr-1" />
+                          {t('klering')}
+                        </Button>
+                      </div>
+                    )}
+                    {/* Pending approval indicator */}
+                    {fattura.pending_status_change && isDirigente && (
+                      <div className="flex gap-2">
+                        <Button size="sm" className="bg-emerald-500" onClick={() => approveStatusChange(fattura.id)}>
+                          {t('approve')} ({fattura.pending_status_change})
+                        </Button>
+                      </div>
                     )}
                   </div>
                 </div>

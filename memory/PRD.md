@@ -76,6 +76,19 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
   - Download e eliminazione documenti
 - ✅ API backend per gestione documenti (/api/documenti)
 
+### v2.3 (Data: 2026-03-10)
+- ✅ Fatture: Nuovo status "Klering" (Permuta) oltre a Pagato/Non Pagato
+- ✅ Fatture: Solo Dirigente può cambiare status a Pagato/Klering. Finanze può richiedere ma serve approvazione
+- ✅ Fatture: Selezione valuta Euro/Lek (ALL)
+- ✅ Fatture: "Genera Bozza Mensile" - crea automaticamente fattura dai materiali del mese
+- ✅ Preventivo Cantiere: Nuova sezione con lista articoli e prezzi stimati
+- ✅ Costi Fissi Azienda: Nuova pagina con categorie (Affitto, Utenze, Assicurazioni, Leasing, Stipendi Admin, Altri)
+- ✅ Report Costi: Dashboard completa con:
+  - Ricavi totali, Costi totali, Utile netto, Surplus/Deficit
+  - Breakdown: Costi Materiali, Costi Dipendenti, Costi Fissi
+  - Confronto Preventivo vs Reale per ogni cantiere
+  - Riepilogo fatture per status
+
 ## Tech Stack
 - **Frontend**: React 18, Tailwind CSS, Shadcn/UI, Recharts
 - **Backend**: FastAPI (Python)
