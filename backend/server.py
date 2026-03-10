@@ -297,6 +297,11 @@ class ChatGroupResponse(BaseModel):
     cantiere_name: Optional[str] = None
     created_by: str
     created_at: str
+    unread_count: int = 0
+    last_message_at: Optional[str] = None
+    last_message: Optional[str] = None
+    last_message_sender_id: Optional[str] = None
+    last_message_sender_name: Optional[str] = None
 
 class ChatMessageCreate(BaseModel):
     group_id: Optional[str] = None
@@ -312,7 +317,9 @@ class ChatMessageResponse(BaseModel):
     recipient_id: Optional[str] = None
     recipient_name: Optional[str] = None
     content: str
-    read_by: List[str] = []
+    delivered: bool = True  # Messaggio consegnato al server
+    delivered_to: List[str] = []  # Lista di user_id che hanno ricevuto il messaggio
+    read_by: List[str] = []  # Lista di user_id che hanno letto il messaggio
     created_at: str
 
 # ============ ALERT MODELS ============
@@ -2557,7 +2564,32 @@ async def list_chat_groups(user: dict = Depends(get_current_user)):
         {"members": user["id"]},
         {"_id": 0}
     ).to_list(1000)
-    return [ChatGroupResponse(**g) for g in groups]
+    
+    result = []
+    for g in groups:
+        # Get last message and unread count
+        last_msg = await db.chat_messages.find_one(
+            {"group_id": g["id"]},
+            {"_id": 0},
+            sort=[("created_at", -1)]
+        )
+        
+        unread_count = await db.chat_messages.count_documents({
+            "group_id": g["id"],
+            "sender_id": {"$ne": user["id"]},
+            "read_by": {"$nin": [user["id"]]}
+        })
+        
+        group_data = {**g, "unread_count": unread_count}
+        if last_msg:
+            group_data["last_message_at"] = last_msg["created_at"]
+            group_data["last_message"] = last_msg["content"][:50] + ("..." if len(last_msg["content"]) > 50 else "")
+            group_data["last_message_sender_id"] = last_msg["sender_id"]
+            group_data["last_message_sender_name"] = last_msg["sender_name"]
+        
+        result.append(ChatGroupResponse(**group_data))
+    
+    return result
 
 @api_router.post("/chat/messages", response_model=ChatMessageResponse)
 async def send_chat_message(data: ChatMessageCreate, user: dict = Depends(get_current_user)):
@@ -2588,10 +2620,19 @@ async def send_chat_message(data: ChatMessageCreate, user: dict = Depends(get_cu
         "recipient_id": data.recipient_id,
         "recipient_name": recipient_name,
         "content": data.content,
-        "read_by": [user["id"]],
+        "delivered": True,
+        "delivered_to": [user["id"]],  # Mittente ha già ricevuto
+        "read_by": [user["id"]],  # Mittente ha già letto
         "created_at": datetime.now(timezone.utc).isoformat()
     }
     await db.chat_messages.insert_one(new_message)
+    
+    # Update group's last_message_at
+    if data.group_id:
+        await db.chat_groups.update_one(
+            {"id": data.group_id},
+            {"$set": {"last_message_at": datetime.now(timezone.utc).isoformat()}}
+        )
     
     # Create notification
     if data.group_id:
@@ -2655,9 +2696,45 @@ async def get_chat_messages(group_id: Optional[str] = None, recipient_id: Option
 async def mark_message_read(message_id: str, user: dict = Depends(get_current_user)):
     await db.chat_messages.update_one(
         {"id": message_id},
-        {"$addToSet": {"read_by": user["id"]}}
+        {"$addToSet": {"read_by": user["id"], "delivered_to": user["id"]}}
     )
     return {"message": "Messaggio letto"}
+
+@api_router.put("/chat/messages/mark-delivered")
+async def mark_messages_delivered(group_id: Optional[str] = None, sender_id: Optional[str] = None, user: dict = Depends(get_current_user)):
+    """Segna tutti i messaggi come consegnati"""
+    query = {"sender_id": {"$ne": user["id"]}}  # Non i miei messaggi
+    if group_id:
+        query["group_id"] = group_id
+    elif sender_id:
+        query["$or"] = [
+            {"recipient_id": user["id"], "sender_id": sender_id},
+            {"sender_id": user["id"], "recipient_id": sender_id}
+        ]
+    
+    await db.chat_messages.update_many(
+        query,
+        {"$addToSet": {"delivered_to": user["id"]}}
+    )
+    return {"message": "Messaggi consegnati"}
+
+@api_router.put("/chat/messages/mark-all-read")
+async def mark_all_messages_read(group_id: Optional[str] = None, sender_id: Optional[str] = None, user: dict = Depends(get_current_user)):
+    """Segna tutti i messaggi di una conversazione come letti"""
+    query = {"sender_id": {"$ne": user["id"]}}
+    if group_id:
+        query["group_id"] = group_id
+    elif sender_id:
+        query["$or"] = [
+            {"recipient_id": user["id"], "sender_id": sender_id},
+            {"sender_id": user["id"], "recipient_id": sender_id}
+        ]
+    
+    await db.chat_messages.update_many(
+        query,
+        {"$addToSet": {"read_by": user["id"], "delivered_to": user["id"]}}
+    )
+    return {"message": "Messaggi letti"}
 
 # ============ REPORT COSTI ============
 

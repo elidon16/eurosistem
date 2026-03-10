@@ -125,13 +125,25 @@ const ChatPage = () => {
     }
   };
 
-  const selectConversation = (type, item) => {
+  const selectConversation = async (type, item) => {
     if (type === 'group') {
       setSelectedGroup(item);
       setSelectedUser(null);
+      // Segna tutti i messaggi come letti
+      try {
+        await axios.put(`${API}/chat/messages/mark-all-read?group_id=${item.id}`);
+      } catch (err) {
+        console.error('Error marking messages read:', err);
+      }
     } else {
       setSelectedUser(item);
       setSelectedGroup(null);
+      // Segna tutti i messaggi come letti
+      try {
+        await axios.put(`${API}/chat/messages/mark-all-read?sender_id=${item.id}`);
+      } catch (err) {
+        console.error('Error marking messages read:', err);
+      }
     }
     setShowMobileChat(true);
   };
@@ -149,11 +161,24 @@ const ChatPage = () => {
     return colors[index];
   };
 
-  // Combine groups and users for display
+  // Combine groups and users for display - sorted by unread first, then by last message
   const allConversations = [
     ...groups.map(g => ({ ...g, type: 'group', name: g.name })),
-    ...users.map(u => ({ ...u, type: 'user', name: u.full_name }))
-  ].filter(c => c.name?.toLowerCase().includes(searchQuery.toLowerCase()));
+    ...users.map(u => ({ ...u, type: 'user', name: u.full_name, last_message_at: u.last_message_at }))
+  ]
+    .filter(c => c.name?.toLowerCase().includes(searchQuery.toLowerCase()))
+    .sort((a, b) => {
+      // Prima le chat non lette
+      const aUnread = a.unread_count || 0;
+      const bUnread = b.unread_count || 0;
+      if (aUnread > 0 && bUnread === 0) return -1;
+      if (bUnread > 0 && aUnread === 0) return 1;
+      
+      // Poi per data ultimo messaggio (più recente prima)
+      const aDate = a.last_message_at ? new Date(a.last_message_at) : new Date(0);
+      const bDate = b.last_message_at ? new Date(b.last_message_at) : new Date(0);
+      return bDate - aDate;
+    });
 
   const formatTime = (dateStr) => {
     const date = new Date(dateStr);
@@ -317,24 +342,40 @@ const ChatPage = () => {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
-                      <p className="font-semibold text-slate-800 dark:text-white truncate">{conv.name}</p>
-                      <span className="text-xs text-slate-500">
+                      <p className={`font-semibold truncate ${conv.unread_count > 0 ? 'text-slate-900 dark:text-white' : 'text-slate-700 dark:text-slate-300'}`}>
+                        {conv.name}
+                      </p>
+                      <span className={`text-xs ${conv.unread_count > 0 ? 'text-emerald-500 font-semibold' : 'text-slate-500'}`}>
                         {conv.last_message_at ? formatTime(conv.last_message_at) : ''}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between">
-                      <p className="text-sm text-slate-500 truncate">
-                        {conv.type === 'group' ? (
+                    <div className="flex items-center justify-between mt-1">
+                      <p className="text-sm text-slate-500 truncate flex items-center gap-1">
+                        {conv.last_message && (
+                          <>
+                            {conv.last_message_sender_id === user.id && (
+                              <CheckCheck className="w-4 h-4 text-sky-500 flex-shrink-0" />
+                            )}
+                            <span className="truncate">
+                              {conv.type === 'group' && conv.last_message_sender_id !== user.id && (
+                                <span className="font-medium">{conv.last_message_sender_name}: </span>
+                              )}
+                              {conv.last_message}
+                            </span>
+                          </>
+                        )}
+                        {!conv.last_message && conv.type === 'group' && (
                           <span className="flex items-center gap-1">
                             <Users className="w-3 h-3" />
                             {conv.member_names?.length || 0} {t('members') || 'membri'}
                           </span>
-                        ) : (
+                        )}
+                        {!conv.last_message && conv.type === 'user' && (
                           <Badge variant="outline" className="text-xs">{conv.role}</Badge>
                         )}
                       </p>
                       {conv.unread_count > 0 && (
-                        <span className="bg-emerald-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
+                        <span className="bg-emerald-500 text-white text-xs rounded-full min-w-[20px] h-5 flex items-center justify-center px-1.5">
                           {conv.unread_count}
                         </span>
                       )}
@@ -441,11 +482,16 @@ const ChatPage = () => {
                                   {new Date(msg.created_at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}
                                 </span>
                                 {isOwn && (
-                                  <span className="text-emerald-600 dark:text-emerald-400">
+                                  <span>
+                                    {/* Doppia spunta blu = letto da altri */}
                                     {msg.read_by?.length > 1 ? (
-                                      <CheckCheck className="w-4 h-4" />
+                                      <CheckCheck className="w-4 h-4 text-sky-500" />
+                                    ) : msg.delivered_to?.length > 1 ? (
+                                      /* Doppia spunta grigia = consegnato ma non letto */
+                                      <CheckCheck className="w-4 h-4 text-slate-400" />
                                     ) : (
-                                      <Check className="w-4 h-4" />
+                                      /* Singola spunta = inviato */
+                                      <Check className="w-4 h-4 text-slate-400" />
                                     )}
                                   </span>
                                 )}
