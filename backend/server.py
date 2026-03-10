@@ -4960,8 +4960,38 @@ async def upload_fattura_acquisto(
                         header_str = ' '.join([str(h).lower() for h in header if h])
                         
                         # Albanian format detection (Alba Elettrica style)
-                        # Columns: NR | Kodi | Pershkrimi i mallit | (None) | Njesi | Sasia | Cmimi me Tvsh | Vlefta me TVSH
-                        is_albanian_format = any(kw in header_str for kw in ['pershkrim', 'njesi', 'sasia', 'cmimi', 'vleft', 'kodi'])
+                        # Columns can be: NR | Kodi | Pershkrimi | Njesia | Sasia | Cmimi pa TVSH | Vlefta pa TVSH | Cmimi me TVSH | Vlefta me TVSH
+                        is_albanian_format = any(kw in header_str for kw in ['pershkrim', 'njesi', 'sasia', 'cmimi', 'vleft', 'kodi', 'tvsh'])
+                        
+                        # Detect column positions from header
+                        col_map = {}
+                        if header:
+                            for i, h in enumerate(header):
+                                if not h:
+                                    continue
+                                h_lower = str(h).lower().strip()
+                                if 'nr' == h_lower or h_lower == '#':
+                                    col_map['nr'] = i
+                                elif 'kodi' in h_lower or 'cod' in h_lower:
+                                    col_map['code'] = i
+                                elif 'pershkrim' in h_lower or 'descrip' in h_lower or 'emertim' in h_lower:
+                                    col_map['description'] = i
+                                elif 'njesi' in h_lower or 'unit' in h_lower or 'u.m' in h_lower:
+                                    col_map['unit'] = i
+                                elif 'sasia' in h_lower or 'qty' in h_lower or 'quant' in h_lower:
+                                    col_map['quantity'] = i
+                                elif 'cmimi' in h_lower and 'pa' in h_lower and 'tvsh' in h_lower:
+                                    col_map['price_no_vat'] = i
+                                elif 'cmimi' in h_lower and 'me' in h_lower and 'tvsh' in h_lower:
+                                    col_map['price_with_vat'] = i
+                                elif 'cmimi' in h_lower:
+                                    col_map['price'] = i
+                                elif 'vleft' in h_lower and 'pa' in h_lower and 'tvsh' in h_lower:
+                                    col_map['total_no_vat'] = i
+                                elif 'vleft' in h_lower and 'me' in h_lower and 'tvsh' in h_lower:
+                                    col_map['total_with_vat'] = i
+                                elif 'vleft' in h_lower or 'total' in h_lower:
+                                    col_map['total'] = i
                         
                         # Process data rows (after header)
                         for row in table[header_row_idx + 1:]:
@@ -4969,7 +4999,44 @@ async def upload_fattura_acquisto(
                                 continue
                             
                             try:
-                                if is_albanian_format and len(row) >= 7:
+                                # Use column map if available
+                                if col_map:
+                                    code = str(row[col_map['code']]).strip() if 'code' in col_map and row[col_map['code']] else ""
+                                    desc = str(row[col_map['description']]).strip() if 'description' in col_map and row[col_map['description']] else ""
+                                    unit = str(row[col_map['unit']]).strip() if 'unit' in col_map and len(row) > col_map['unit'] and row[col_map['unit']] else "pz"
+                                    qty = clean_number(row[col_map['quantity']]) if 'quantity' in col_map and len(row) > col_map['quantity'] else 1
+                                    
+                                    # Prefer price with VAT, then without VAT, then generic price
+                                    if 'price_with_vat' in col_map and len(row) > col_map['price_with_vat']:
+                                        price = clean_number(row[col_map['price_with_vat']])
+                                    elif 'price_no_vat' in col_map and len(row) > col_map['price_no_vat']:
+                                        price = clean_number(row[col_map['price_no_vat']])
+                                    elif 'price' in col_map and len(row) > col_map['price']:
+                                        price = clean_number(row[col_map['price']])
+                                    else:
+                                        price = 0
+                                    
+                                    # Get total with VAT for reference
+                                    total_with_vat = None
+                                    if 'total_with_vat' in col_map and len(row) > col_map['total_with_vat']:
+                                        total_with_vat = clean_number(row[col_map['total_with_vat']])
+                                    
+                                    # Skip if no valid description or row looks like a total/summary
+                                    if desc and len(desc) > 2 and qty > 0 and 'total' not in desc.lower() and 'kursi' not in desc.lower() and 'gjithsej' not in desc.lower():
+                                        # Calculate unit price from total if price is 0
+                                        if price == 0 and total_with_vat and total_with_vat > 0 and qty > 0:
+                                            price = total_with_vat / qty
+                                        
+                                        parsed_items.append({
+                                            "code": code if code and not code.isdigit() else None,
+                                            "description": desc.replace('\n', ' ').strip(),
+                                            "quantity": qty,
+                                            "unit_price": price,
+                                            "unit": unit if unit else "pz",
+                                            "total_with_vat": total_with_vat
+                                        })
+                                
+                                elif is_albanian_format and len(row) >= 7:
                                     # Albanian format: NR | Kodi | Descrizione | (None) | Unità | Quantità | Prezzo | Totale
                                     # Columns: 0=NR, 1=Kodi, 2=Descrizione, 3=None, 4=Unità, 5=Quantità, 6=Prezzo, 7=Totale
                                     code = str(row[1]).strip() if row[1] else ""
