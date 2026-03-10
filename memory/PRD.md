@@ -89,6 +89,28 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
   - Confronto Preventivo vs Reale per ogni cantiere
   - Riepilogo fatture per status
 
+### v3.0 (Data: 2026-03-10)
+- ✅ Rebranding completo: EURO SISTEM
+  - Nuovo logo con icona fulmine arancione (#F57B00)
+  - Colori brand: arancione (#F57B00) e nero (#1a1a1a)
+  - Login page con design aggiornato
+- ✅ Impostazioni Azienda (solo Dirigente può modificare):
+  - Nome: EURO SISTEM SHPK
+  - NIPT: L37315001F
+  - Indirizzo: Rruga Edith Durham, Shkoder 4001, Albania
+  - Email: info@eurosistem.al
+  - IVA predefinita, Valuta predefinita
+- ✅ Export Fatture Professionale:
+  - PDF: Layout colorato con logo, dati azienda, tabella articoli
+  - Excel: Esportazione completa con formattazione
+- ✅ Tasso di Cambio EUR/ALL:
+  - Aggiornamento automatico da internet (exchangerate-api.com)
+  - Impostazione manuale disponibile
+- ✅ Sistema Notifiche Push In-App:
+  - Centro notifiche con storico
+  - Badge conteggio non lette
+  - Supporto per tutti i ruoli
+
 ## Tech Stack
 - **Frontend**: React 18, Tailwind CSS, Shadcn/UI, Recharts
 - **Backend**: FastAPI (Python)
