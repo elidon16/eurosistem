@@ -74,6 +74,9 @@ const CantiereDetailPage = () => {
   const [preventivoItems, setPreventivoItems] = useState([]);
   const [newPreventivoItem, setNewPreventivoItem] = useState({ description: '', quantity: 1, unit_price: 0, unit: 'pz' });
   const [products, setProducts] = useState([]);
+  const [uploadingPreventivo, setUploadingPreventivo] = useState(false);
+  const [showUploadResult, setShowUploadResult] = useState(false);
+  const [uploadedItems, setUploadedItems] = useState([]);
   
   // Check if user can upload documents
   const canUploadDocuments = isDirigente || isFinanze || isSupervisor || isCapoCantiere;
@@ -250,6 +253,50 @@ const CantiereDetailPage = () => {
   };
 
   const preventivoTotal = preventivoItems.reduce((sum, item) => sum + (item.quantity * item.unit_price), 0);
+
+  // Upload preventivo from file
+  const handlePreventivoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    const validTypes = ['.pdf', '.xlsx', '.xls'];
+    const ext = file.name.toLowerCase().substring(file.name.lastIndexOf('.'));
+    if (!validTypes.includes(ext)) {
+      toast.error(t('invalid_file_type') + ' (PDF, Excel)');
+      return;
+    }
+    
+    setUploadingPreventivo(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      
+      const res = await axios.post(`${API}/cantieri/${id}/preventivo/upload`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      
+      toast.success(`${res.data.items_found} ${t('items_found')}`);
+      setUploadedItems(res.data.items || []);
+      setShowUploadResult(true);
+    } catch (err) {
+      toast.error(err.response?.data?.detail || t('error'));
+    } finally {
+      setUploadingPreventivo(false);
+      e.target.value = '';
+    }
+  };
+
+  // Apply uploaded items to preventivo
+  const applyUploadedItems = (replaceAll = false) => {
+    if (replaceAll) {
+      setPreventivoItems(uploadedItems);
+    } else {
+      setPreventivoItems([...preventivoItems, ...uploadedItems]);
+    }
+    setShowUploadResult(false);
+    setUploadedItems([]);
+    toast.success(t('items_added'));
+  };
 
   // Document functions
   const handleDocumentoUpload = async () => {
@@ -434,6 +481,41 @@ const CantiereDetailPage = () => {
                         <DialogTitle className="font-barlow uppercase">{t('preventivo_items')}</DialogTitle>
                       </DialogHeader>
                       <div className="space-y-4 pt-4">
+                        {/* Upload from file */}
+                        <div className="p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-sm">
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <h4 className="font-medium text-blue-700 dark:text-blue-400">{t('import_from_file')}</h4>
+                              <p className="text-sm text-blue-600 dark:text-blue-500">PDF, Excel (.xlsx)</p>
+                            </div>
+                            <label className="cursor-pointer">
+                              <input
+                                type="file"
+                                accept=".pdf,.xlsx,.xls"
+                                onChange={handlePreventivoUpload}
+                                className="hidden"
+                                disabled={uploadingPreventivo}
+                              />
+                              <Button 
+                                type="button" 
+                                variant="outline"
+                                className="border-blue-300 text-blue-700 hover:bg-blue-100"
+                                disabled={uploadingPreventivo}
+                                asChild
+                              >
+                                <span>
+                                  {uploadingPreventivo ? (
+                                    <div className="animate-spin w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full mr-2" />
+                                  ) : (
+                                    <Upload className="w-4 h-4 mr-2" />
+                                  )}
+                                  {t('upload_file')}
+                                </span>
+                              </Button>
+                            </label>
+                          </div>
+                        </div>
+
                         {/* Add new item */}
                         <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-sm space-y-3">
                           <Label className="text-sm font-medium">{t('add_preventivo_item')}</Label>
@@ -551,6 +633,73 @@ const CantiereDetailPage = () => {
                 </div>
               </div>
             )}
+
+            {/* Upload Results Dialog */}
+            <Dialog open={showUploadResult} onOpenChange={setShowUploadResult}>
+              <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle className="font-barlow uppercase flex items-center gap-2">
+                    <FileText className="w-5 h-5 text-emerald-500" />
+                    {t('import_results')}
+                  </DialogTitle>
+                </DialogHeader>
+                <div className="space-y-4 pt-4">
+                  <div className="p-3 bg-emerald-50 dark:bg-emerald-900/20 rounded-sm text-emerald-700 dark:text-emerald-400">
+                    {uploadedItems.length} {t('items_found')}. {t('review_before_save')}
+                  </div>
+
+                  {/* Uploaded items table */}
+                  <div className="border rounded-sm overflow-hidden max-h-60 overflow-y-auto">
+                    <table className="w-full text-sm">
+                      <thead className="bg-slate-100 dark:bg-slate-800 sticky top-0">
+                        <tr>
+                          <th className="px-3 py-2 text-left">{t('description')}</th>
+                          <th className="px-3 py-2 text-right">{t('quantity')}</th>
+                          <th className="px-3 py-2 text-right">{t('price')}</th>
+                          <th className="px-3 py-2 text-right">{t('total')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {uploadedItems.map((item, idx) => (
+                          <tr key={idx} className="border-t">
+                            <td className="px-3 py-2 truncate max-w-[200px]">{item.description}</td>
+                            <td className="px-3 py-2 text-right font-mono">{item.quantity}</td>
+                            <td className="px-3 py-2 text-right font-mono">€{item.unit_price?.toFixed(2)}</td>
+                            <td className="px-3 py-2 text-right font-mono font-bold">
+                              €{(item.quantity * item.unit_price).toFixed(2)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot className="bg-slate-50 dark:bg-slate-800">
+                        <tr className="border-t-2">
+                          <td colSpan="3" className="px-3 py-2 text-right font-bold">{t('total')}:</td>
+                          <td className="px-3 py-2 text-right font-mono font-bold text-emerald-600">
+                            €{uploadedItems.reduce((sum, i) => sum + i.quantity * i.unit_price, 0).toFixed(2)}
+                          </td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+
+                  <div className="flex justify-end gap-3 pt-4 border-t">
+                    <Button variant="outline" onClick={() => setShowUploadResult(false)}>
+                      {t('cancel')}
+                    </Button>
+                    {preventivoItems.length > 0 && (
+                      <Button variant="outline" onClick={() => applyUploadedItems(false)}>
+                        <Plus className="w-4 h-4 mr-2" />
+                        {t('add_to_existing')}
+                      </Button>
+                    )}
+                    <Button className="bg-emerald-500 hover:bg-emerald-600" onClick={() => applyUploadedItems(true)}>
+                      <Check className="w-4 h-4 mr-2" />
+                      {preventivoItems.length > 0 ? t('replace_all') : t('apply')}
+                    </Button>
+                  </div>
+                </div>
+              </DialogContent>
+            </Dialog>
           </CardContent>
         </Card>
       )}

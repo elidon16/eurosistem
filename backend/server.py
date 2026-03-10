@@ -586,6 +586,199 @@ async def update_cantiere_preventivo(cantiere_id: str, data: dict, user: dict = 
         raise HTTPException(status_code=404, detail="Cantiere non trovato")
     return {"message": "Preventivo aggiornato"}
 
+@api_router.post("/cantieri/{cantiere_id}/preventivo/upload")
+async def upload_preventivo_file(
+    cantiere_id: str,
+    file: UploadFile = File(...),
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """
+    Upload PDF or Excel file and parse it to extract preventivo items.
+    Returns parsed items that can be reviewed before saving.
+    """
+    import pdfplumber
+    from openpyxl import load_workbook
+    import tempfile
+    import re
+    
+    cantiere = await db.cantieri.find_one({"id": cantiere_id}, {"_id": 0})
+    if not cantiere:
+        raise HTTPException(status_code=404, detail="Cantiere non trovato")
+    
+    # Check file type
+    filename = file.filename.lower()
+    if not (filename.endswith('.pdf') or filename.endswith('.xlsx') or filename.endswith('.xls')):
+        raise HTTPException(status_code=400, detail="Formato file non supportato. Usa PDF o Excel (.xlsx)")
+    
+    # Save file temporarily
+    content = await file.read()
+    
+    parsed_items = []
+    
+    try:
+        if filename.endswith('.pdf'):
+            # Parse PDF
+            with tempfile.NamedTemporaryFile(suffix='.pdf', delete=False) as tmp:
+                tmp.write(content)
+                tmp_path = tmp.name
+            
+            with pdfplumber.open(tmp_path) as pdf:
+                all_text = ""
+                all_tables = []
+                
+                for page in pdf.pages:
+                    # Extract tables first
+                    tables = page.extract_tables()
+                    if tables:
+                        all_tables.extend(tables)
+                    # Also get text for fallback
+                    text = page.extract_text()
+                    if text:
+                        all_text += text + "\n"
+                
+                # Try to parse tables first
+                if all_tables:
+                    for table in all_tables:
+                        for row in table:
+                            if row and len(row) >= 3:
+                                # Try to identify description, quantity, price
+                                desc = None
+                                qty = None
+                                price = None
+                                unit = "pz"
+                                
+                                for cell in row:
+                                    if cell:
+                                        cell_clean = str(cell).strip()
+                                        # Check if it's a number (price or quantity)
+                                        num_match = re.search(r'[\d.,]+', cell_clean.replace(',', '.'))
+                                        if num_match:
+                                            num_val = float(num_match.group().replace(',', '.'))
+                                            if num_val > 100:  # Likely a price
+                                                if price is None:
+                                                    price = num_val
+                                            elif num_val > 0:
+                                                if qty is None:
+                                                    qty = num_val
+                                        elif len(cell_clean) > 5 and not cell_clean.isdigit():
+                                            # Likely a description
+                                            if desc is None:
+                                                desc = cell_clean
+                                
+                                if desc and (qty or price):
+                                    parsed_items.append({
+                                        "description": desc[:200],
+                                        "quantity": qty or 1,
+                                        "unit_price": price or 0,
+                                        "unit": unit
+                                    })
+                
+                # Fallback to text parsing if no tables found
+                if not parsed_items and all_text:
+                    lines = all_text.split('\n')
+                    for line in lines:
+                        # Look for patterns like "Description ... 10 ... 150.00"
+                        price_match = re.search(r'(\d+[.,]?\d*)\s*[€$]?\s*$', line)
+                        if price_match:
+                            price = float(price_match.group(1).replace(',', '.'))
+                            desc = line[:price_match.start()].strip()
+                            if len(desc) > 5:
+                                parsed_items.append({
+                                    "description": desc[:200],
+                                    "quantity": 1,
+                                    "unit_price": price,
+                                    "unit": "pz"
+                                })
+            
+            import os
+            os.unlink(tmp_path)
+            
+        else:
+            # Parse Excel
+            with tempfile.NamedTemporaryFile(suffix='.xlsx', delete=False) as tmp:
+                tmp.write(content)
+                tmp_path = tmp.name
+            
+            wb = load_workbook(tmp_path, read_only=True)
+            ws = wb.active
+            
+            # Find header row (look for common headers)
+            header_row = None
+            desc_col = None
+            qty_col = None
+            price_col = None
+            unit_col = None
+            
+            for row_idx, row in enumerate(ws.iter_rows(max_row=10, values_only=True), 1):
+                for col_idx, cell in enumerate(row):
+                    if cell:
+                        cell_lower = str(cell).lower()
+                        if any(h in cell_lower for h in ['descrizione', 'description', 'articolo', 'prodotto', 'voce']):
+                            desc_col = col_idx
+                            header_row = row_idx
+                        elif any(h in cell_lower for h in ['quantità', 'qty', 'qta', 'quantity']):
+                            qty_col = col_idx
+                        elif any(h in cell_lower for h in ['prezzo', 'price', 'costo', 'importo', 'totale']):
+                            price_col = col_idx
+                        elif any(h in cell_lower for h in ['unità', 'unit', 'um']):
+                            unit_col = col_idx
+                
+                if header_row:
+                    break
+            
+            # If no header found, assume first row is data
+            start_row = header_row + 1 if header_row else 1
+            
+            for row in ws.iter_rows(min_row=start_row, values_only=True):
+                if not any(row):
+                    continue
+                
+                desc = str(row[desc_col - 1] if desc_col and len(row) >= desc_col else row[0] or "").strip()
+                
+                qty = 1
+                if qty_col and len(row) >= qty_col and row[qty_col - 1]:
+                    try:
+                        qty = float(str(row[qty_col - 1]).replace(',', '.'))
+                    except:
+                        pass
+                
+                price = 0
+                if price_col and len(row) >= price_col and row[price_col - 1]:
+                    try:
+                        price = float(str(row[price_col - 1]).replace(',', '.').replace('€', '').strip())
+                    except:
+                        pass
+                
+                unit = "pz"
+                if unit_col and len(row) >= unit_col and row[unit_col - 1]:
+                    unit = str(row[unit_col - 1]).strip()[:10]
+                
+                if desc and len(desc) > 2:
+                    parsed_items.append({
+                        "description": desc[:200],
+                        "quantity": qty,
+                        "unit_price": price,
+                        "unit": unit or "pz"
+                    })
+            
+            wb.close()
+            import os
+            os.unlink(tmp_path)
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Errore parsing file: {str(e)}")
+    
+    # Calculate total
+    total = sum(item["quantity"] * item["unit_price"] for item in parsed_items)
+    
+    return {
+        "filename": file.filename,
+        "items_found": len(parsed_items),
+        "items": parsed_items,
+        "total": total,
+        "message": f"Trovati {len(parsed_items)} articoli. Revisiona e salva."
+    }
+
 # ============ AVANZAMENTI ============
 
 @api_router.post("/avanzamenti", response_model=AvanzamentoResponse)
@@ -1624,28 +1817,58 @@ async def generate_monthly_draft(data: dict, user: dict = Depends(require_role("
         return {"items_count": 0, "message": "Nessun materiale questo mese"}
     
     # Check if preventivo exists to use sell prices
-    has_preventivo = bool(cantiere.get("preventivo_items"))
+    preventivo_items = cantiere.get("preventivo_items", [])
+    has_preventivo = bool(preventivo_items)
     use_cost_prices = not has_preventivo
+    
+    # Create a lookup dict from preventivo items (description -> price)
+    preventivo_prices = {}
+    if has_preventivo:
+        for item in preventivo_items:
+            desc_lower = item.get("description", "").lower().strip()
+            if desc_lower:
+                preventivo_prices[desc_lower] = item.get("unit_price", 0)
     
     # Create invoice items from materials
     items = []
     for m in materials:
-        # Try to find product price
-        product = await db.prodotti.find_one({"name": {"$regex": m.get("name", ""), "$options": "i"}}, {"_id": 0})
+        material_name = m.get("name", "Materiale")
+        material_name_lower = material_name.lower().strip()
         
-        if product:
-            if has_preventivo and product.get("sell_price"):
-                unit_price = product.get("sell_price")
+        # Try to find price in preventivo first (exact or partial match)
+        unit_price = 0
+        price_source = "costo"
+        
+        if has_preventivo:
+            # Try exact match first
+            if material_name_lower in preventivo_prices:
+                unit_price = preventivo_prices[material_name_lower]
+                price_source = "preventivo"
             else:
-                unit_price = product.get("cost_price", 0)
-        else:
-            unit_price = 0
+                # Try partial match
+                for prev_desc, prev_price in preventivo_prices.items():
+                    if prev_desc in material_name_lower or material_name_lower in prev_desc:
+                        unit_price = prev_price
+                        price_source = "preventivo"
+                        break
+        
+        # Fallback to product catalog if no preventivo price found
+        if unit_price == 0:
+            product = await db.prodotti.find_one({"name": {"$regex": material_name, "$options": "i"}}, {"_id": 0})
+            if product:
+                if has_preventivo and product.get("sell_price"):
+                    unit_price = product.get("sell_price", 0)
+                    price_source = "catalogo vendita"
+                else:
+                    unit_price = product.get("cost_price", 0)
+                    price_source = "catalogo costo"
         
         items.append({
-            "description": m.get("name", "Materiale"),
+            "description": material_name,
             "quantity": float(m.get("quantity", 1)),
             "unit_price": float(unit_price),
-            "unit": m.get("unit", "pz")
+            "unit": m.get("unit", "pz"),
+            "price_source": price_source
         })
     
     # Create draft invoice
@@ -1657,6 +1880,18 @@ async def generate_monthly_draft(data: dict, user: dict = Depends(require_role("
     tax_rate = 20.0
     tax_amount = subtotal * (tax_rate / 100)
     total = subtotal + tax_amount
+    
+    # Count items by price source
+    from_preventivo = sum(1 for i in items if i.get("price_source") == "preventivo")
+    
+    # Create note based on price sources
+    if has_preventivo:
+        if from_preventivo > 0:
+            note = f"Bozza automatica - {now.strftime('%B %Y')} (Prezzi da preventivo: {from_preventivo}/{len(items)} articoli)"
+        else:
+            note = f"Bozza automatica - {now.strftime('%B %Y')} (Preventivo presente ma nessun match trovato)"
+    else:
+        note = f"Bozza automatica - {now.strftime('%B %Y')} (PREZZI COSTO - nessun preventivo)"
     
     new_fattura = {
         "id": str(uuid.uuid4()),
@@ -1672,7 +1907,7 @@ async def generate_monthly_draft(data: dict, user: dict = Depends(require_role("
         "tax_amount": tax_amount,
         "total": total,
         "currency": "EUR",
-        "notes": f"Bozza automatica - {now.strftime('%B %Y')}" + (" (PREZZI COSTO - nessun preventivo)" if use_cost_prices else ""),
+        "notes": note,
         "status": "draft",
         "month_year": month_year,
         "use_cost_prices": use_cost_prices,
@@ -1681,7 +1916,13 @@ async def generate_monthly_draft(data: dict, user: dict = Depends(require_role("
     }
     await db.fatture.insert_one(new_fattura)
     
-    return {"items_count": len(items), "invoice_id": new_fattura["id"], "message": "Bozza creata"}
+    return {
+        "items_count": len(items), 
+        "invoice_id": new_fattura["id"],
+        "from_preventivo": from_preventivo,
+        "has_preventivo": has_preventivo,
+        "message": "Bozza creata"
+    }
 
 # ============ EXCHANGE RATE ============
 

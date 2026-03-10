@@ -447,6 +447,24 @@ const translations = {
     salary_info: "Info Retribuzione",
     daily_detail: "Dettaglio Giornaliero",
     no_attendance_data: "Nessun dato presenza per questo mese",
+    
+    // New: Preventivo Upload
+    import_from_file: "Importa da File",
+    upload_file: "Carica File",
+    items_found: "articoli trovati",
+    import_results: "Risultati Importazione",
+    review_before_save: "Revisiona prima di salvare.",
+    add_to_existing: "Aggiungi agli Esistenti",
+    replace_all: "Sostituisci Tutti",
+    apply: "Applica",
+    invalid_file_type: "Tipo file non valido",
+    items_added: "Articoli aggiunti",
+    no_items: "Nessun articolo",
+    select_product: "Seleziona prodotto",
+    hours_per_site: "Ore per Cantiere",
+    no_data: "Nessun dato",
+    view_all: "Vedi Tutto",
+    materials: "Materiali",
   },
   
   al: {
@@ -894,6 +912,22 @@ const translations = {
     salary_info: "Info Pagesa",
     daily_detail: "Detaji Ditor",
     no_attendance_data: "Nuk ka të dhëna prezence për këtë muaj",
+    
+    // New: Preventivo Upload
+    import_from_file: "Importo nga Skedari",
+    upload_file: "Ngarko Skedarin",
+    items_found: "artikuj të gjetur",
+    import_results: "Rezultatet e Importit",
+    review_before_save: "Rishiko para se të ruash.",
+    add_to_existing: "Shto te Ekzistuesit",
+    replace_all: "Zëvendëso të Gjithë",
+    apply: "Apliko",
+    invalid_file_type: "Lloj skedari jo i vlefshëm",
+    items_added: "Artikujt u shtuan",
+    no_items: "Asnjë artikull",
+    select_product: "Zgjidh produktin",
+    hours_per_site: "Orë për Kantier",
+    materials: "Materialet",
   },
   
   en: {
@@ -1341,6 +1375,22 @@ const translations = {
     salary_info: "Salary Info",
     daily_detail: "Daily Detail",
     no_attendance_data: "No attendance data for this month",
+    
+    // New: Preventivo Upload
+    import_from_file: "Import from File",
+    upload_file: "Upload File",
+    items_found: "items found",
+    import_results: "Import Results",
+    review_before_save: "Review before saving.",
+    add_to_existing: "Add to Existing",
+    replace_all: "Replace All",
+    apply: "Apply",
+    invalid_file_type: "Invalid file type",
+    items_added: "Items added",
+    no_items: "No items",
+    select_product: "Select product",
+    hours_per_site: "Hours per Site",
+    materials: "Materials",
   }
 };
 

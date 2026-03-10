@@ -1,0 +1,85 @@
+{
+  "summary": "Tested Preventivo Upload (PDF/Excel) and Draft Invoice Generation with preventivo price matching features. All backend APIs working correctly, frontend dialog showing properly. Fixed missing translations for no_items and select_product.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [],
+    "fixed": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "screen": "Dialogs",
+        "issues": ["Console warning: Missing `Description` or `aria-describedby={undefined}` for {DialogContent} - accessibility improvement needed"]
+      }
+    ],
+    "fixed": [
+      {
+        "component": "CantiereDetailPage - Preventivo Dialog",
+        "issue": "Translation keys 'no_items' and 'select_product' were not translated",
+        "fix": "Added translations for IT, AL, EN languages in LanguageContext.js"
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_preventivo_upload.py",
+    "/app/test_reports/pytest/pytest_preventivo.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [],
+  "updated_files": [
+    "/app/backend/tests/test_preventivo_upload.py",
+    "/app/frontend/src/contexts/LanguageContext.js"
+  ],
+  "success_rate": {
+    "backend": "100% (11 passed, 1 skipped)",
+    "frontend": "100%"
+  },
+  "test_credentials": {
+    "username": "dirigente",
+    "password": "dirigente123"
+  },
+  "features_tested": {
+    "preventivo_upload": {
+      "status": "PASSED",
+      "tests": [
+        "POST /api/cantieri/{id}/preventivo/upload - Excel file upload and parsing",
+        "Invalid file format rejection (400 error)",
+        "Non-existent cantiere returns 404",
+        "Italian headers parsing (Descrizione, Quantità, Prezzo)",
+        "English headers parsing (Description, Quantity, Price)",
+        "Authorization check (only dirigente/finanze can upload)"
+      ]
+    },
+    "preventivo_save": {
+      "status": "PASSED",
+      "tests": [
+        "PUT /api/cantieri/{id}/preventivo - Save preventivo items",
+        "Replace all preventivo items (Sostituisci tutti)"
+      ]
+    },
+    "draft_invoice_with_preventivo": {
+      "status": "PASSED",
+      "tests": [
+        "POST /api/fatture/generate-monthly-draft - Generate draft with preventivo prices",
+        "Invoice notes indicate price source (preventivo vs costo)",
+        "Material name matching with preventivo descriptions"
+      ]
+    },
+    "frontend_dialog": {
+      "status": "PASSED",
+      "tests": [
+        "Preventivo dialog opens correctly",
+        "Import from File section visible (PDF, Excel)",
+        "Carica File button functional",
+        "Product selector with catalog items",
+        "Translations working (Nessun articolo, Seleziona prodotto)"
+      ]
+    }
+  },
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Preventivo upload from PDF/Excel and draft invoice generation with price matching are fully functional. Missing translations were added for IT, AL, EN languages. The dialog shows 'Importa da File' section with 'Carica File' button, supports PDF and Excel formats. Backend parses files and returns items array. Frontend shows import results dialog with 'Aggiungi agli Esistenti' / 'Sostituisci Tutti' options.",
+  "seed_data_creation": "Test materials created: 'Cavo elettrico 3x2.5', 'Interruttore magnetotermico 16A'"
+}
