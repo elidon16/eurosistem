@@ -119,9 +119,9 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 
 ---
 
-## P1 Features (Next Priority)
-- [ ] Upload preventivi da PDF/Excel con parsing automatico articoli
-- [ ] Logica generazione bozza fattura con prezzi da preventivo
+## P1 Features - COMPLETATE ✅
+- ✅ Upload preventivi da PDF/Excel con parsing automatico articoli
+- ✅ Logica generazione bozza fattura con prezzi da preventivo
 
 ## P2 Features (Future/Backlog)
 - [ ] App mobile nativa (React Native o Flutter)
