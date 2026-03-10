@@ -543,6 +543,19 @@ const translations = {
     sales_vs_purchases: "Vendite vs Acquisti",
     sales: "Vendite",
     purchases: "Acquisti",
+    
+    // Purchase Invoice Split
+    send_all_to: "Invia tutto a...",
+    send_all_description: "Assegna tutti gli articoli a un'unica destinazione",
+    all_items_assigned: "Tutti gli articoli assegnati",
+    destinations: "Destinazioni",
+    remaining: "rimanenti",
+    split: "Dividi",
+    no_quantity_remaining: "Nessuna quantità rimanente da assegnare",
+    description_required: "Descrizione richiesta",
+    quantity_mismatch: "La quantità assegnata non corrisponde al totale",
+    unit: "Unità",
+    confirm: "Conferma",
   },
   
   al: {
@@ -1084,6 +1097,19 @@ const translations = {
     sales_vs_purchases: "Shitjet vs Blerjet",
     sales: "Shitjet",
     purchases: "Blerjet",
+    
+    // Purchase Invoice Split
+    send_all_to: "Dërgo të gjitha në...",
+    send_all_description: "Cakto të gjithë artikujt në një destinacion të vetëm",
+    all_items_assigned: "Të gjithë artikujt u caktuan",
+    destinations: "Destinacionet",
+    remaining: "të mbetura",
+    split: "Ndaj",
+    no_quantity_remaining: "Nuk ka sasi të mbetur për të caktuar",
+    description_required: "Përshkrimi kërkohet",
+    quantity_mismatch: "Sasia e caktuar nuk përputhet me totalin",
+    unit: "Njësia",
+    confirm: "Konfirmo",
   },
   
   en: {
@@ -1625,6 +1651,19 @@ const translations = {
     sales_vs_purchases: "Sales vs Purchases",
     sales: "Sales",
     purchases: "Purchases",
+    
+    // Purchase Invoice Split
+    send_all_to: "Send all to...",
+    send_all_description: "Assign all items to a single destination",
+    all_items_assigned: "All items assigned",
+    destinations: "Destinations",
+    remaining: "remaining",
+    split: "Split",
+    no_quantity_remaining: "No remaining quantity to assign",
+    description_required: "Description required",
+    quantity_mismatch: "Assigned quantity doesn't match total",
+    unit: "Unit",
+    confirm: "Confirm",
   }
 };
 

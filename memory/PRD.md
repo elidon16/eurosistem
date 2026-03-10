@@ -88,7 +88,9 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 - ✅ **Nuova Sezione Fatture Acquisto**:
   - Creazione fatture acquisto da fornitori
   - Distribuzione articoli: ogni articolo può andare a cantiere O magazzino
-  - Upload PDF/XML con parsing automatico articoli
+  - **NUOVO: Pulsante "Invia tutto a..."**: assegna tutti gli articoli a un'unica destinazione con un click
+  - **NUOVO: Divisione quantità**: ogni articolo può essere diviso tra più destinazioni (es. 100 pz: 60 al Cantiere A, 40 al Magazzino B)
+  - Upload PDF/XML con parsing automatico articoli (supporto formato albanese Alba Elettrica)
   - Gestione stati (In Attesa, Pagata, Annullata)
   - Aggiornamento automatico stock magazzino
 - ✅ **Gestione Stock**:

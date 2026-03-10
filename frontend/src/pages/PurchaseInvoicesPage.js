@@ -13,7 +13,7 @@ import { Select as ShadcnSelect, SelectContent, SelectItem, SelectTrigger, Selec
 import ReactSelect from 'react-select';
 import { 
   FileText, Plus, Search, Eye, Trash2, Upload, Building2, Warehouse, 
-  Euro, Calendar, CheckCircle, Clock, XCircle
+  Euro, Calendar, CheckCircle, Clock, XCircle, Send, Split, Copy
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -30,11 +30,16 @@ const PurchaseInvoicesPage = () => {
   const [showNewDialog, setShowNewDialog] = useState(false);
   const [showViewDialog, setShowViewDialog] = useState(false);
   const [showUploadDialog, setShowUploadDialog] = useState(false);
+  const [showSendAllDialog, setShowSendAllDialog] = useState(false);
   const [selectedFattura, setSelectedFattura] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [uploadFornitoreId, setUploadFornitoreId] = useState('');
   const [parsedItems, setParsedItems] = useState([]);
+  
+  // For "Send All" feature
+  const [sendAllType, setSendAllType] = useState('cantiere');
+  const [sendAllDestination, setSendAllDestination] = useState('');
   
   const [formData, setFormData] = useState({
     fornitore_id: '',
@@ -43,7 +48,14 @@ const PurchaseInvoicesPage = () => {
     due_date: '',
     currency: 'EUR',
     notes: '',
-    items: [{ description: '', quantity: 1, unit_price: 0, unit: 'pz', destination_type: 'cantiere', destination_id: '' }]
+    items: [{ 
+      description: '', 
+      quantity: 1, 
+      unit_price: 0, 
+      unit: 'pz', 
+      original_quantity: 1, // Track original quantity for splitting
+      destinations: [{ type: 'cantiere', id: '', quantity: 1 }] // Multiple destinations per item
+    }]
   });
 
   useEffect(() => {
@@ -78,14 +90,28 @@ const PurchaseInvoicesPage = () => {
       due_date: '',
       currency: 'EUR',
       notes: '',
-      items: [{ description: '', quantity: 1, unit_price: 0, unit: 'pz', destination_type: 'cantiere', destination_id: '' }]
+      items: [{ 
+        description: '', 
+        quantity: 1, 
+        unit_price: 0, 
+        unit: 'pz',
+        original_quantity: 1,
+        destinations: [{ type: 'cantiere', id: '', quantity: 1 }]
+      }]
     });
   };
 
   const addItem = () => {
     setFormData({
       ...formData,
-      items: [...formData.items, { description: '', quantity: 1, unit_price: 0, unit: 'pz', destination_type: 'cantiere', destination_id: '' }]
+      items: [...formData.items, { 
+        description: '', 
+        quantity: 1, 
+        unit_price: 0, 
+        unit: 'pz',
+        original_quantity: 1,
+        destinations: [{ type: 'cantiere', id: '', quantity: 1 }]
+      }]
     });
   };
 
@@ -100,15 +126,98 @@ const PurchaseInvoicesPage = () => {
   const updateItem = (index, field, value) => {
     const newItems = [...formData.items];
     newItems[index][field] = value;
-    // Reset destination_id when changing destination_type
-    if (field === 'destination_type') {
-      newItems[index].destination_id = '';
+    
+    // When quantity changes, update original_quantity and reset destinations
+    if (field === 'quantity') {
+      newItems[index].original_quantity = value;
+      newItems[index].destinations = [{ type: 'cantiere', id: '', quantity: value }];
     }
+    
     setFormData({ ...formData, items: newItems });
   };
 
+  // Add a new destination to an item (for splitting)
+  const addDestination = (itemIndex) => {
+    const newItems = [...formData.items];
+    const item = newItems[itemIndex];
+    const usedQty = item.destinations.reduce((sum, d) => sum + (d.quantity || 0), 0);
+    const remaining = item.original_quantity - usedQty;
+    
+    if (remaining <= 0) {
+      toast.error(t('no_quantity_remaining') || 'Nessuna quantità rimanente da assegnare');
+      return;
+    }
+    
+    item.destinations.push({ type: 'cantiere', id: '', quantity: remaining });
+    setFormData({ ...formData, items: newItems });
+  };
+
+  // Remove a destination from an item
+  const removeDestination = (itemIndex, destIndex) => {
+    const newItems = [...formData.items];
+    if (newItems[itemIndex].destinations.length <= 1) return;
+    newItems[itemIndex].destinations.splice(destIndex, 1);
+    setFormData({ ...formData, items: newItems });
+  };
+
+  // Update a destination
+  const updateDestination = (itemIndex, destIndex, field, value) => {
+    const newItems = [...formData.items];
+    newItems[itemIndex].destinations[destIndex][field] = value;
+    
+    // Reset id when type changes
+    if (field === 'type') {
+      newItems[itemIndex].destinations[destIndex].id = '';
+    }
+    
+    setFormData({ ...formData, items: newItems });
+  };
+
+  // Calculate remaining quantity for an item
+  const getRemainingQuantity = (item) => {
+    const usedQty = item.destinations.reduce((sum, d) => sum + (d.quantity || 0), 0);
+    return item.original_quantity - usedQty;
+  };
+
+  // Send all items to a single destination
+  const handleSendAll = () => {
+    if (!sendAllDestination) {
+      toast.error(t('select_destination') || 'Seleziona una destinazione');
+      return;
+    }
+    
+    const newItems = formData.items.map(item => ({
+      ...item,
+      destinations: [{ type: sendAllType, id: sendAllDestination, quantity: item.original_quantity }]
+    }));
+    
+    setFormData({ ...formData, items: newItems });
+    setShowSendAllDialog(false);
+    toast.success(t('all_items_assigned') || 'Tutti gli articoli assegnati');
+  };
+
   const calculateTotal = () => {
-    return formData.items.reduce((sum, item) => sum + (item.quantity * item.unit_price), 0);
+    return formData.items.reduce((sum, item) => sum + (item.original_quantity * item.unit_price), 0);
+  };
+
+  // Flatten items with multiple destinations into separate items for API
+  const prepareItemsForSubmit = () => {
+    const flatItems = [];
+    formData.items.forEach(item => {
+      item.destinations.forEach(dest => {
+        if (dest.id && dest.quantity > 0) {
+          flatItems.push({
+            description: item.description,
+            quantity: dest.quantity,
+            unit_price: item.unit_price,
+            unit: item.unit,
+            destination_type: dest.type,
+            destination_id: dest.id
+          });
+        }
+      });
+    });
+    return flatItems;
   };
 
   const handleSubmit = async (e) => {
@@ -119,15 +228,39 @@ const PurchaseInvoicesPage = () => {
       return;
     }
     
-    // Validate all items have destinations
-    const invalidItems = formData.items.filter(item => !item.destination_id || !item.description);
-    if (invalidItems.length > 0) {
-      toast.error(t('complete_all_items') || 'Completa tutti gli articoli con descrizione e destinazione');
-      return;
-    }
+    // Validate all items have complete destinations
+    let hasError = false;
+    formData.items.forEach((item, idx) => {
+      if (!item.description) {
+        toast.error(`${t('item') || 'Articolo'} ${idx + 1}: ${t('description_required') || 'Descrizione richiesta'}`);
+        hasError = true;
+        return;
+      }
+      
+      const totalAssigned = item.destinations.reduce((sum, d) => sum + (d.quantity || 0), 0);
+      if (Math.abs(totalAssigned - item.original_quantity) > 0.01) {
+        toast.error(`${item.description}: ${t('quantity_mismatch') || 'La quantità assegnata non corrisponde al totale'}`);
+        hasError = true;
+        return;
+      }
+      
+      item.destinations.forEach((dest, dIdx) => {
+        if (!dest.id) {
+          toast.error(`${item.description}: ${t('select_destination') || 'Seleziona destinazione'} ${dIdx + 1}`);
+          hasError = true;
+        }
+      });
+    });
+    
+    if (hasError) return;
     
     try {
-      await axios.post(`${API}/fatture-acquisto`, formData);
+      const submitData = {
+        ...formData,
+        items: prepareItemsForSubmit()
+      };
+      
+      await axios.post(`${API}/fatture-acquisto`, submitData);
       toast.success(t('invoice_created') || 'Fattura acquisto creata');
       fetchData();
       setShowNewDialog(false);
@@ -198,9 +331,12 @@ const PurchaseInvoicesPage = () => {
           invoice_number: res.data.invoice_number || '',
           invoice_date: res.data.invoice_date || '',
           items: res.data.parsed_items.map(item => ({
-            ...item,
-            destination_type: 'cantiere',
-            destination_id: ''
+            description: item.description,
+            quantity: item.quantity,
+            unit_price: item.unit_price,
+            unit: item.unit || 'pz',
+            original_quantity: item.quantity,
+            destinations: [{ type: 'cantiere', id: '', quantity: item.quantity }]
           }))
         });
         setShowUploadDialog(false);
@@ -375,16 +511,30 @@ const PurchaseInvoicesPage = () => {
                 {/* Items */}
                 <div>
                   <div className="flex justify-between items-center mb-2">
-                    <Label className="text-base font-semibold">{t('items') || 'Articoli'}</Label>
-                    <Button type="button" variant="outline" size="sm" onClick={addItem}>
-                      <Plus className="w-4 h-4 mr-1" />
-                      {t('add_item') || 'Aggiungi'}
-                    </Button>
+                    <Label className="text-base font-semibold">{t('items') || 'Articoli'} ({formData.items.length})</Label>
+                    <div className="flex gap-2">
+                      {/* Send All Button */}
+                      <Button 
+                        type="button" 
+                        variant="outline" 
+                        size="sm"
+                        onClick={() => setShowSendAllDialog(true)}
+                        className="bg-green-50 border-green-200 text-green-700 hover:bg-green-100"
+                      >
+                        <Send className="w-4 h-4 mr-1" />
+                        {t('send_all_to') || 'Invia tutto a...'}
+                      </Button>
+                      <Button type="button" variant="outline" size="sm" onClick={addItem}>
+                        <Plus className="w-4 h-4 mr-1" />
+                        {t('add_item') || 'Aggiungi'}
+                      </Button>
+                    </div>
                   </div>
                   
-                  <div className="space-y-3 max-h-[40vh] overflow-y-auto pr-2">
+                  <div className="space-y-3 max-h-[45vh] overflow-y-auto pr-2">
                     {formData.items.map((item, index) => (
                       <div key={index} className="p-3 border rounded-lg bg-slate-50 dark:bg-slate-800 space-y-3">
+                        {/* Item Header */}
                         <div className="grid grid-cols-12 gap-2 items-end">
                           <div className="col-span-5">
                             <Label className="text-xs">{t('description') || 'Descrizione'}</Label>
@@ -395,13 +545,22 @@ const PurchaseInvoicesPage = () => {
                             />
                           </div>
                           <div className="col-span-2">
-                            <Label className="text-xs">{t('quantity') || 'Qtà'}</Label>
+                            <Label className="text-xs">{t('quantity') || 'Qtà Tot.'}</Label>
                             <Input
                               type="number"
                               min="0"
                               step="0.01"
-                              value={item.quantity}
+                              value={item.original_quantity}
                               onChange={(e) => updateItem(index, 'quantity', parseFloat(e.target.value) || 0)}
+                            />
+                          </div>
+                          <div className="col-span-1">
+                            <Label className="text-xs">{t('unit') || 'Unità'}</Label>
+                            <Input
+                              value={item.unit}
+                              onChange={(e) => updateItem(index, 'unit', e.target.value)}
+                              placeholder="pz"
+                              className="text-xs"
                             />
                           </div>
                           <div className="col-span-2">
@@ -414,21 +573,21 @@ const PurchaseInvoicesPage = () => {
                               onChange={(e) => updateItem(index, 'unit_price', parseFloat(e.target.value) || 0)}
                             />
                           </div>
-                          <div className="col-span-2">
-                            <Label className="text-xs">{t('total') || 'Totale'}</Label>
-                            <Input
-                              value={`€ ${(item.quantity * item.unit_price).toFixed(2)}`}
-                              disabled
-                              className="bg-slate-100"
-                            />
-                          </div>
-                          <div className="col-span-1">
+                          <div className="col-span-2 flex gap-1">
+                            <div className="flex-1">
+                              <Label className="text-xs">{t('total') || 'Totale'}</Label>
+                              <Input
+                                value={`€${(item.original_quantity * item.unit_price).toFixed(2)}`}
+                                disabled
+                                className="bg-slate-100 text-xs"
+                              />
+                            </div>
                             <Button
                               type="button"
                               variant="ghost"
                               size="sm"
                               onClick={() => removeItem(index)}
-                              className="text-red-500"
+                              className="text-red-500 self-end"
                               disabled={formData.items.length === 1}
                             >
                               <Trash2 className="w-4 h-4" />
@@ -436,49 +595,92 @@ const PurchaseInvoicesPage = () => {
                           </div>
                         </div>
                         
-                        {/* Destination */}
-                        <div className="grid grid-cols-12 gap-2 items-end">
-                          <div className="col-span-3">
-                            <Label className="text-xs">{t('destination') || 'Destinazione'}</Label>
-                            <div className="flex gap-1">
-                              <Button
-                                type="button"
-                                variant={item.destination_type === 'cantiere' ? 'default' : 'outline'}
-                                size="sm"
-                                className="flex-1"
-                                onClick={() => updateItem(index, 'destination_type', 'cantiere')}
-                              >
-                                <Building2 className="w-3 h-3 mr-1" />
-                                {t('site') || 'Cantiere'}
-                              </Button>
-                              <Button
-                                type="button"
-                                variant={item.destination_type === 'magazzino' ? 'default' : 'outline'}
-                                size="sm"
-                                className="flex-1"
-                                onClick={() => updateItem(index, 'destination_type', 'magazzino')}
-                              >
-                                <Warehouse className="w-3 h-3 mr-1" />
-                                {t('warehouse') || 'Magazzino'}
-                              </Button>
-                            </div>
-                          </div>
-                          <div className="col-span-9">
-                            <Label className="text-xs">
-                              {item.destination_type === 'cantiere' 
-                                ? (t('select_site') || 'Seleziona Cantiere')
-                                : (t('select_warehouse') || 'Seleziona Magazzino')}
+                        {/* Destinations */}
+                        <div className="border-t pt-2 mt-2">
+                          <div className="flex justify-between items-center mb-2">
+                            <Label className="text-xs font-medium text-slate-600">
+                              {t('destinations') || 'Destinazioni'} 
+                              {getRemainingQuantity(item) !== 0 && (
+                                <span className={`ml-2 ${getRemainingQuantity(item) > 0 ? 'text-orange-500' : 'text-red-500'}`}>
+                                  ({getRemainingQuantity(item) > 0 ? '+' : ''}{getRemainingQuantity(item).toFixed(2)} {t('remaining') || 'rimanenti'})
+                                </span>
+                              )}
                             </Label>
-                            <ReactSelect
-                              options={item.destination_type === 'cantiere' ? cantiereOptions : magazzinoOptions}
-                              value={(item.destination_type === 'cantiere' ? cantiereOptions : magazzinoOptions)
-                                .find(o => o.value === item.destination_id)}
-                              onChange={(selected) => updateItem(index, 'destination_id', selected?.value || '')}
-                              placeholder={t('select') || 'Seleziona...'}
-                              className="react-select-container text-sm"
-                              classNamePrefix="react-select"
-                            />
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => addDestination(index)}
+                              className="text-blue-600 h-6 px-2"
+                            >
+                              <Split className="w-3 h-3 mr-1" />
+                              {t('split') || 'Dividi'}
+                            </Button>
                           </div>
+                          
+                          {item.destinations.map((dest, destIndex) => (
+                            <div key={destIndex} className="grid grid-cols-12 gap-2 items-center mb-2">
+                              <div className="col-span-2">
+                                <Input
+                                  type="number"
+                                  min="0"
+                                  step="0.01"
+                                  value={dest.quantity}
+                                  onChange={(e) => updateDestination(index, destIndex, 'quantity', parseFloat(e.target.value) || 0)}
+                                  className="text-sm"
+                                  placeholder="Qtà"
+                                />
+                              </div>
+                              <div className="col-span-3">
+                                <div className="flex gap-1">
+                                  <Button
+                                    type="button"
+                                    variant={dest.type === 'cantiere' ? 'default' : 'outline'}
+                                    size="sm"
+                                    className="flex-1 h-9"
+                                    onClick={() => updateDestination(index, destIndex, 'type', 'cantiere')}
+                                  >
+                                    <Building2 className="w-3 h-3" />
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant={dest.type === 'magazzino' ? 'default' : 'outline'}
+                                    size="sm"
+                                    className="flex-1 h-9"
+                                    onClick={() => updateDestination(index, destIndex, 'type', 'magazzino')}
+                                  >
+                                    <Warehouse className="w-3 h-3" />
+                                  </Button>
+                                </div>
+                              </div>
+                              <div className="col-span-6">
+                                <ReactSelect
+                                  options={dest.type === 'cantiere' ? cantiereOptions : magazzinoOptions}
+                                  value={(dest.type === 'cantiere' ? cantiereOptions : magazzinoOptions)
+                                    .find(o => o.value === dest.id)}
+                                  onChange={(selected) => updateDestination(index, destIndex, 'id', selected?.value || '')}
+                                  placeholder={dest.type === 'cantiere' ? (t('select_site') || 'Cantiere...') : (t('select_warehouse') || 'Magazzino...')}
+                                  className="react-select-container text-sm"
+                                  classNamePrefix="react-select"
+                                  menuPortalTarget={document.body}
+                                  styles={{ menuPortal: base => ({ ...base, zIndex: 9999 }) }}
+                                />
+                              </div>
+                              <div className="col-span-1">
+                                {item.destinations.length > 1 && (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => removeDestination(index, destIndex)}
+                                    className="text-red-500 h-9 w-9 p-0"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+                          ))}
                         </div>
                       </div>
                     ))}
@@ -516,6 +718,73 @@ const PurchaseInvoicesPage = () => {
           </Dialog>
         </div>
       </div>
+
+      {/* Send All Dialog */}
+      <Dialog open={showSendAllDialog} onOpenChange={setShowSendAllDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Send className="w-5 h-5 text-green-600" />
+              {t('send_all_to') || 'Invia tutto a...'}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 pt-2">
+            <p className="text-sm text-slate-500">
+              {t('send_all_description') || 'Assegna tutti gli articoli a un\'unica destinazione'}
+            </p>
+            
+            <div>
+              <Label>{t('destination_type') || 'Tipo Destinazione'}</Label>
+              <div className="flex gap-2 mt-2">
+                <Button
+                  type="button"
+                  variant={sendAllType === 'cantiere' ? 'default' : 'outline'}
+                  className="flex-1"
+                  onClick={() => { setSendAllType('cantiere'); setSendAllDestination(''); }}
+                >
+                  <Building2 className="w-4 h-4 mr-2" />
+                  {t('site') || 'Cantiere'}
+                </Button>
+                <Button
+                  type="button"
+                  variant={sendAllType === 'magazzino' ? 'default' : 'outline'}
+                  className="flex-1"
+                  onClick={() => { setSendAllType('magazzino'); setSendAllDestination(''); }}
+                >
+                  <Warehouse className="w-4 h-4 mr-2" />
+                  {t('warehouse') || 'Magazzino'}
+                </Button>
+              </div>
+            </div>
+            
+            <div>
+              <Label>{sendAllType === 'cantiere' ? (t('select_site') || 'Seleziona Cantiere') : (t('select_warehouse') || 'Seleziona Magazzino')}</Label>
+              <ReactSelect
+                options={sendAllType === 'cantiere' ? cantiereOptions : magazzinoOptions}
+                value={(sendAllType === 'cantiere' ? cantiereOptions : magazzinoOptions).find(o => o.value === sendAllDestination)}
+                onChange={(selected) => setSendAllDestination(selected?.value || '')}
+                placeholder={t('select') || 'Seleziona...'}
+                className="react-select-container mt-1"
+                classNamePrefix="react-select"
+              />
+            </div>
+            
+            <div className="flex justify-end gap-2 pt-4">
+              <Button type="button" variant="outline" onClick={() => setShowSendAllDialog(false)}>
+                {t('cancel') || 'Annulla'}
+              </Button>
+              <Button 
+                type="button" 
+                onClick={handleSendAll}
+                className="bg-green-600 hover:bg-green-700"
+              >
+                <Send className="w-4 h-4 mr-2" />
+                {t('confirm') || 'Conferma'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-4">
