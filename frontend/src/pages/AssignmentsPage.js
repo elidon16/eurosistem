@@ -7,8 +7,6 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Badge } from '../components/ui/badge';
-import { Calendar } from '../components/ui/calendar';
-import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
 import { 
   CalendarDays, Plus, Building2, User, MapPin, Clock,
@@ -30,8 +28,6 @@ const AssignmentsPage = () => {
   const [showNewDialog, setShowNewDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [editingAssignment, setEditingAssignment] = useState(null);
-  const [datePickerOpen, setDatePickerOpen] = useState(false);
-  const [editDatePickerOpen, setEditDatePickerOpen] = useState(false);
   
   // Form state - supporto selezione multipla
   const [formCantiere, setFormCantiere] = useState('');
@@ -311,29 +307,22 @@ const AssignmentsPage = () => {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <Label className="text-base font-semibold">{t('date')} *</Label>
-                    <Popover open={datePickerOpen} onOpenChange={setDatePickerOpen}>
-                      <PopoverTrigger asChild>
-                        <Button variant="outline" className="w-full justify-start text-left font-normal mt-2" data-testid="assignment-date-picker">
-                          <CalendarDays className="mr-2 h-4 w-4 text-brand-blue" />
-                          {format(formDate, 'd MMMM yyyy', { locale: it })}
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0" align="start">
-                        <Calendar
-                          mode="single"
-                          selected={formDate}
-                          onSelect={(date) => {
-                            if (date) {
-                              setFormDate(date);
-                              setFormSelectedOperai([]);
-                              setDatePickerOpen(false);
-                            }
-                          }}
-                          defaultMonth={formDate}
-                          initialFocus
-                        />
-                      </PopoverContent>
-                    </Popover>
+                    <div className="flex items-center gap-2 mt-2">
+                      <CalendarDays className="w-4 h-4 text-brand-blue" />
+                      <Input
+                        type="date"
+                        value={format(formDate, 'yyyy-MM-dd')}
+                        onChange={(e) => {
+                          if (e.target.value) {
+                            const newDate = new Date(e.target.value + 'T12:00:00');
+                            setFormDate(newDate);
+                            setFormSelectedOperai([]);
+                          }
+                        }}
+                        className="flex-1"
+                        data-testid="assignment-date-picker"
+                      />
+                    </div>
                   </div>
                   <div>
                     <Label className="text-base font-semibold">{t('hours_worked')} *</Label>
@@ -656,28 +645,20 @@ const AssignmentsPage = () => {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label>{t('date')} *</Label>
-                <Popover open={editDatePickerOpen} onOpenChange={setEditDatePickerOpen}>
-                  <PopoverTrigger asChild>
-                    <Button variant="outline" className="w-full justify-start text-left font-normal mt-1">
-                      <CalendarDays className="mr-2 h-4 w-4 text-brand-blue" />
-                      {format(editDate, 'd MMMM yyyy', { locale: it })}
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0" align="start">
-                    <Calendar
-                      mode="single"
-                      selected={editDate}
-                      onSelect={(date) => {
-                        if (date) {
-                          setEditDate(date);
-                          setEditDatePickerOpen(false);
-                        }
-                      }}
-                      defaultMonth={editDate}
-                      initialFocus
-                    />
-                  </PopoverContent>
-                </Popover>
+                <div className="flex items-center gap-2 mt-1">
+                  <CalendarDays className="w-4 h-4 text-brand-blue" />
+                  <Input
+                    type="date"
+                    value={format(editDate, 'yyyy-MM-dd')}
+                    onChange={(e) => {
+                      if (e.target.value) {
+                        const newDate = new Date(e.target.value + 'T12:00:00');
+                        setEditDate(newDate);
+                      }
+                    }}
+                    className="flex-1"
+                  />
+                </div>
               </div>
               <div>
                 <Label>{t('hours_worked')} *</Label>
