@@ -86,6 +86,13 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
     - Tracciamento pagamenti (contanti/banca)
     - Pagamenti automaticamente registrati come movimenti cassa
   - Statistiche in tempo reale (totale, venduto, non venduto)
+- ✅ **Tab Report Finanziario**:
+  - Grafico a barre "Andamento Mensile Euro" con entrate/uscite per mese
+  - Grafico a torta "Distribuzione per Metodo" (Contanti vs Banca)
+  - Riepilogo Permute: valore totale, venduto, incassato, da incassare
+  - Progresso incasso con barra visuale
+  - Lista proprietà non vendute
+  - Suddivisione per categoria (entrate/uscite)
 - ✅ **Metodo Pagamento nelle Fatture**:
   - Nuovo campo "Metodo Pagamento" nel form fatture
   - Opzioni: Pagamento Contanti, Bonifico Bancario

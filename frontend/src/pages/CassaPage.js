@@ -13,10 +13,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs'
 import { 
   Banknote, Euro, TrendingUp, TrendingDown, Plus, Trash2,
   Building, Package, Calendar, FileText, ChevronDown, ChevronUp,
-  CreditCard, Wallet, Home, Check, X
+  CreditCard, Wallet, Home, Check, X, BarChart3, PieChart
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
+import {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
+  PieChart as RechartsPieChart, Pie, Cell
+} from 'recharts';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -375,7 +379,7 @@ const CassaPage = () => {
 
       {/* Tabs */}
       <Tabs defaultValue="movimenti" className="w-full">
-        <TabsList className="grid w-full grid-cols-2 mb-4">
+        <TabsList className="grid w-full grid-cols-3 mb-4">
           <TabsTrigger value="movimenti" className="font-barlow uppercase" data-testid="tab-movimenti">
             <Banknote className="w-4 h-4 mr-2" />
             {t('movimenti')}
@@ -383,6 +387,10 @@ const CassaPage = () => {
           <TabsTrigger value="permute" className="font-barlow uppercase" data-testid="tab-permute">
             <Home className="w-4 h-4 mr-2" />
             {t('permute')}
+          </TabsTrigger>
+          <TabsTrigger value="report" className="font-barlow uppercase" data-testid="tab-report">
+            <BarChart3 className="w-4 h-4 mr-2" />
+            Report
           </TabsTrigger>
         </TabsList>
 
@@ -728,6 +736,11 @@ const CassaPage = () => {
             </CardContent>
           </Card>
         </TabsContent>
+
+        {/* Report Tab */}
+        <TabsContent value="report">
+          <CassaReportTab t={t} />
+        </TabsContent>
       </Tabs>
 
       {/* Vendita Dialog */}
@@ -975,6 +988,271 @@ const PermutaCard = ({ permuta, t, onDelete, onVendita, onPagamento, getTotalePa
           </div>
         </div>
       )}
+    </div>
+  );
+};
+
+// Report Tab Component
+const CassaReportTab = ({ t }) => {
+  const [loading, setLoading] = useState(true);
+  const [report, setReport] = useState(null);
+  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+  
+  const COLORS = ['#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'];
+  const ENTRATA_COLOR = '#22c55e';
+  const USCITA_COLOR = '#ef4444';
+  
+  useEffect(() => {
+    fetchReport();
+  }, [selectedYear]);
+  
+  const fetchReport = async () => {
+    setLoading(true);
+    try {
+      const res = await axios.get(`${API}/cassa/report?year=${selectedYear}`);
+      setReport(res.data);
+    } catch (err) {
+      console.error('Error fetching report:', err);
+      toast.error(t('error'));
+    } finally {
+      setLoading(false);
+    }
+  };
+  
+  // Calculate cumulative saldo for EUR
+  const cumulativeData = useMemo(() => {
+    if (!report?.monthly_eur) return [];
+    let cumulative = 0;
+    return report.monthly_eur.map(m => {
+      cumulative += m.saldo;
+      return { ...m, cumulativo: cumulative };
+    });
+  }, [report]);
+  
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="animate-spin w-8 h-8 border-4 border-brand-blue border-t-transparent rounded-full" />
+      </div>
+    );
+  }
+  
+  if (!report) return null;
+  
+  const { permute_stats } = report;
+  
+  return (
+    <div className="space-y-6" data-testid="cassa-report">
+      {/* Year Selector */}
+      <div className="flex items-center justify-between">
+        <h2 className="font-barlow text-xl font-bold uppercase">Report Finanziario {selectedYear}</h2>
+        <Select value={selectedYear.toString()} onValueChange={(v) => setSelectedYear(parseInt(v))}>
+          <SelectTrigger className="w-32">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {[2024, 2025, 2026, 2027].map(year => (
+              <SelectItem key={year} value={year.toString()}>{year}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      
+      {/* Monthly Chart EUR */}
+      <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 rounded-sm">
+        <CardHeader>
+          <CardTitle className="font-barlow uppercase flex items-center gap-2">
+            <Euro className="w-5 h-5" />
+            Andamento Mensile Euro
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="h-80">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={cumulativeData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis dataKey="name" stroke="#64748b" />
+                <YAxis stroke="#64748b" tickFormatter={(v) => `€${(v/1000).toFixed(0)}k`} />
+                <Tooltip 
+                  formatter={(value, name) => [`€${value.toLocaleString('it-IT', { minimumFractionDigits: 2 })}`, 
+                    name === 'entrate' ? 'Entrate' : name === 'uscite' ? 'Uscite' : 'Saldo Cumulativo']}
+                  contentStyle={{ backgroundColor: '#1e293b', border: 'none', borderRadius: '8px' }}
+                  labelStyle={{ color: '#fff' }}
+                />
+                <Legend />
+                <Bar dataKey="entrate" name="Entrate" fill={ENTRATA_COLOR} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="uscite" name="Uscite" fill={USCITA_COLOR} radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </CardContent>
+      </Card>
+      
+      {/* Distribution Cards */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Payment Method Distribution */}
+        <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 rounded-sm">
+          <CardHeader>
+            <CardTitle className="font-barlow uppercase flex items-center gap-2">
+              <PieChart className="w-5 h-5" />
+              Distribuzione per Metodo (EUR)
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {report.metodo_distribution?.EUR?.length > 0 ? (
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <RechartsPieChart>
+                    <Pie
+                      data={report.metodo_distribution.EUR}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={60}
+                      outerRadius={80}
+                      paddingAngle={5}
+                      dataKey="value"
+                      label={({ name, value }) => `${name}: €${value.toLocaleString('it-IT')}`}
+                    >
+                      {report.metodo_distribution.EUR.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip formatter={(v) => `€${v.toLocaleString('it-IT', { minimumFractionDigits: 2 })}`} />
+                  </RechartsPieChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <div className="h-64 flex items-center justify-center text-slate-500">
+                {t('no_data')}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+        
+        {/* Permute Summary */}
+        <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 rounded-sm">
+          <CardHeader>
+            <CardTitle className="font-barlow uppercase flex items-center gap-2">
+              <Home className="w-5 h-5" />
+              Riepilogo Permute
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-lg">
+                  <p className="text-xs text-slate-500 uppercase">Valore Totale Permute</p>
+                  <p className="font-barlow text-2xl font-bold">
+                    €{permute_stats.totale_permute.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                  </p>
+                </div>
+                <div className="p-4 bg-green-50 dark:bg-green-900/20 rounded-lg">
+                  <p className="text-xs text-green-600 uppercase">Già Venduto</p>
+                  <p className="font-barlow text-2xl font-bold text-green-600">
+                    €{permute_stats.totale_venduto.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                  </p>
+                  <p className="text-xs text-slate-500">{permute_stats.proprieta_vendute} proprietà</p>
+                </div>
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div className="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+                  <p className="text-xs text-blue-600 uppercase">Incassato</p>
+                  <p className="font-barlow text-2xl font-bold text-blue-600">
+                    €{permute_stats.totale_incassato.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                  </p>
+                </div>
+                <div className="p-4 bg-amber-50 dark:bg-amber-900/20 rounded-lg">
+                  <p className="text-xs text-amber-600 uppercase">Da Incassare</p>
+                  <p className="font-barlow text-2xl font-bold text-amber-600">
+                    €{permute_stats.totale_da_incassare.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                  </p>
+                </div>
+              </div>
+              
+              {/* Progress bar */}
+              <div>
+                <div className="flex justify-between text-sm mb-1">
+                  <span>Progresso Incasso</span>
+                  <span>{permute_stats.totale_venduto > 0 ? 
+                    Math.round((permute_stats.totale_incassato / permute_stats.totale_venduto) * 100) : 0}%</span>
+                </div>
+                <div className="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-3">
+                  <div 
+                    className="bg-green-500 h-3 rounded-full transition-all duration-500"
+                    style={{ width: `${permute_stats.totale_venduto > 0 ? 
+                      Math.min(100, (permute_stats.totale_incassato / permute_stats.totale_venduto) * 100) : 0}%` }}
+                  />
+                </div>
+              </div>
+              
+              {/* Non vendute */}
+              <div className="p-4 bg-slate-100 dark:bg-slate-800 rounded-lg">
+                <p className="text-xs text-slate-500 uppercase mb-2">Proprietà Non Vendute</p>
+                <p className="font-barlow text-lg font-bold">{permute_stats.proprieta_non_vendute} proprietà</p>
+                {permute_stats.dettaglio_non_vendute?.length > 0 && (
+                  <div className="mt-2 space-y-1">
+                    {permute_stats.dettaglio_non_vendute.map((p, idx) => (
+                      <div key={idx} className="flex justify-between text-sm">
+                        <span className="truncate">{p.descrizione}</span>
+                        <span className="font-medium">€{p.totale.toLocaleString('it-IT')}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+      
+      {/* Category Breakdown */}
+      <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 rounded-sm">
+        <CardHeader>
+          <CardTitle className="font-barlow uppercase">Suddivisione per Categoria</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Entrate */}
+            <div>
+              <h4 className="font-semibold text-green-600 mb-3 flex items-center gap-2">
+                <TrendingUp className="w-4 h-4" /> Entrate EUR
+              </h4>
+              {Object.keys(report.categories_eur?.entrate || {}).length > 0 ? (
+                <div className="space-y-2">
+                  {Object.entries(report.categories_eur.entrate).map(([cat, value]) => (
+                    <div key={cat} className="flex justify-between items-center p-2 bg-green-50 dark:bg-green-900/20 rounded">
+                      <span className="capitalize">{cat}</span>
+                      <span className="font-bold text-green-600">€{value.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-slate-500 text-sm">Nessuna entrata registrata</p>
+              )}
+            </div>
+            
+            {/* Uscite */}
+            <div>
+              <h4 className="font-semibold text-red-600 mb-3 flex items-center gap-2">
+                <TrendingDown className="w-4 h-4" /> Uscite EUR
+              </h4>
+              {Object.keys(report.categories_eur?.uscite || {}).length > 0 ? (
+                <div className="space-y-2">
+                  {Object.entries(report.categories_eur.uscite).map(([cat, value]) => (
+                    <div key={cat} className="flex justify-between items-center p-2 bg-red-50 dark:bg-red-900/20 rounded">
+                      <span className="capitalize">{cat}</span>
+                      <span className="font-bold text-red-600">€{value.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-slate-500 text-sm">Nessuna uscita registrata</p>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 };

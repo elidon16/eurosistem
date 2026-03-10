@@ -5573,6 +5573,180 @@ async def get_saldo_cassa(user: dict = Depends(require_role("dirigente", "finanz
     
     return saldo
 
+@api_router.get("/cassa/report")
+async def get_cassa_report(
+    year: Optional[int] = None,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Get cash report with monthly aggregations and permute stats"""
+    from datetime import datetime
+    
+    if not year:
+        year = datetime.now().year
+    
+    # Monthly aggregation for movements
+    pipeline_monthly = [
+        {
+            "$match": {
+                "data_movimento": {
+                    "$gte": f"{year}-01-01",
+                    "$lte": f"{year}-12-31"
+                }
+            }
+        },
+        {
+            "$addFields": {
+                "month": {"$substr": ["$data_movimento", 5, 2]}
+            }
+        },
+        {
+            "$group": {
+                "_id": {
+                    "month": "$month",
+                    "valuta": "$valuta",
+                    "tipo": "$tipo"
+                },
+                "totale": {"$sum": "$importo"}
+            }
+        },
+        {"$sort": {"_id.month": 1}}
+    ]
+    
+    monthly_data = await db.cassa_movimenti.aggregate(pipeline_monthly).to_list(None)
+    
+    # Organize by month
+    months = {str(i).zfill(2): {"EUR": {"entrate": 0, "uscite": 0}, "LEK": {"entrate": 0, "uscite": 0}} for i in range(1, 13)}
+    month_names = ["Gen", "Feb", "Mar", "Apr", "Mag", "Giu", "Lug", "Ago", "Set", "Ott", "Nov", "Dic"]
+    
+    for item in monthly_data:
+        month = item["_id"]["month"]
+        valuta = item["_id"]["valuta"]
+        tipo = item["_id"]["tipo"]
+        if month in months and valuta in months[month]:
+            if tipo == "entrata":
+                months[month][valuta]["entrate"] = item["totale"]
+            else:
+                months[month][valuta]["uscite"] = item["totale"]
+    
+    # Format for charts
+    chart_data_eur = []
+    chart_data_lek = []
+    for i, (month_key, data) in enumerate(months.items()):
+        chart_data_eur.append({
+            "name": month_names[i],
+            "month": month_key,
+            "entrate": data["EUR"]["entrate"],
+            "uscite": data["EUR"]["uscite"],
+            "saldo": data["EUR"]["entrate"] - data["EUR"]["uscite"]
+        })
+        chart_data_lek.append({
+            "name": month_names[i],
+            "month": month_key,
+            "entrate": data["LEK"]["entrate"],
+            "uscite": data["LEK"]["uscite"],
+            "saldo": data["LEK"]["entrate"] - data["LEK"]["uscite"]
+        })
+    
+    # Category breakdown
+    pipeline_category = [
+        {
+            "$group": {
+                "_id": {
+                    "categoria": {"$ifNull": ["$categoria", "altro"]},
+                    "tipo": "$tipo",
+                    "valuta": "$valuta"
+                },
+                "totale": {"$sum": "$importo"}
+            }
+        }
+    ]
+    category_data = await db.cassa_movimenti.aggregate(pipeline_category).to_list(None)
+    
+    categories_eur = {"entrate": {}, "uscite": {}}
+    categories_lek = {"entrate": {}, "uscite": {}}
+    
+    for item in category_data:
+        cat = item["_id"]["categoria"] or "altro"
+        tipo = item["_id"]["tipo"]
+        valuta = item["_id"]["valuta"]
+        tipo_key = "entrate" if tipo == "entrata" else "uscite"
+        
+        if valuta == "EUR":
+            categories_eur[tipo_key][cat] = item["totale"]
+        else:
+            categories_lek[tipo_key][cat] = item["totale"]
+    
+    # Permute stats
+    permute = await db.permute.find({}, {"_id": 0}).to_list(None)
+    
+    proprieta_vendute = []
+    proprieta_non_vendute = []
+    totale_permute = 0
+    totale_venduto = 0
+    totale_incassato = 0
+    totale_da_incassare = 0
+    
+    for p in permute:
+        totale_permute += p.get("valore_totale", 0)
+        for prop in p.get("proprieta", []):
+            if prop.get("venduto"):
+                proprieta_vendute.append({
+                    "descrizione": prop["descrizione"],
+                    "prezzo_vendita": prop.get("prezzo_vendita", 0),
+                    "pagamenti": sum(pag.get("importo", 0) for pag in prop.get("pagamenti", []))
+                })
+                totale_venduto += prop.get("prezzo_vendita", 0)
+                incassato = sum(pag.get("importo", 0) for pag in prop.get("pagamenti", []))
+                totale_incassato += incassato
+                totale_da_incassare += prop.get("prezzo_vendita", 0) - incassato
+            else:
+                proprieta_non_vendute.append({
+                    "descrizione": prop["descrizione"],
+                    "totale": prop.get("totale", 0)
+                })
+    
+    # Payment method distribution
+    pipeline_metodo = [
+        {
+            "$group": {
+                "_id": {"metodo": "$metodo", "valuta": "$valuta"},
+                "entrate": {"$sum": {"$cond": [{"$eq": ["$tipo", "entrata"]}, "$importo", 0]}},
+                "uscite": {"$sum": {"$cond": [{"$eq": ["$tipo", "uscita"]}, "$importo", 0]}}
+            }
+        }
+    ]
+    metodo_data = await db.cassa_movimenti.aggregate(pipeline_metodo).to_list(None)
+    
+    metodo_distribution = {"EUR": [], "LEK": []}
+    for item in metodo_data:
+        valuta = item["_id"]["valuta"]
+        metodo = "Contanti" if item["_id"]["metodo"] == "contanti" else "Banca"
+        total = item["entrate"] - item["uscite"]
+        metodo_distribution[valuta].append({
+            "name": metodo,
+            "value": abs(total),
+            "tipo": "positivo" if total >= 0 else "negativo"
+        })
+    
+    return {
+        "year": year,
+        "monthly_eur": chart_data_eur,
+        "monthly_lek": chart_data_lek,
+        "categories_eur": categories_eur,
+        "categories_lek": categories_lek,
+        "metodo_distribution": metodo_distribution,
+        "permute_stats": {
+            "totale_permute": totale_permute,
+            "totale_venduto": totale_venduto,
+            "totale_incassato": totale_incassato,
+            "totale_da_incassare": totale_da_incassare,
+            "proprieta_vendute": len(proprieta_vendute),
+            "proprieta_non_vendute": len(proprieta_non_vendute),
+            "dettaglio_vendute": proprieta_vendute[:5],  # Top 5
+            "dettaglio_non_vendute": proprieta_non_vendute[:5]
+        }
+    }
+
 @api_router.get("/cassa/movimenti")
 async def get_movimenti_cassa(
     valuta: Optional[str] = None,
