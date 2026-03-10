@@ -1,17 +1,17 @@
 # EURO SISTEM - Product Requirements Document
 
 ## App Overview
-EURO SISTEM è un'applicazione web PWA per la gestione cantieri di un'azienda di impianti elettrici (precedentemente denominata ElectroManager).
+EURO SISTEM è un'applicazione web PWA per la gestione cantieri di un'azienda di impianti elettrici.
 
 ## Problem Statement
-App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione cantieri, avanzamenti lavori, materiale mancante, presenze, costi, fatturazione, preventivi e comunicazione interna.
+App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione cantieri, avanzamenti lavori, materiale mancante, presenze, costi, fatturazione, preventivi, buste paga e comunicazione interna.
 
 ## User Personas & Roles
 
 ### 1. Dirigente (Director)
 - **Vede**: TUTTO (costi, prezzi, supervisori, finanze)
 - **Modifica**: Tutto, incluso impostazioni aziendali
-- **Menu**: Dashboard, Cantieri, Utenti, Assegnazioni, Prodotti, Fatture, Costi Fissi, Report Costi, Report, Feedback, Alert, Chat, Impostazioni
+- **Menu**: Dashboard, Cantieri, Utenti, Assegnazioni, Prodotti, Fatture, Costi Fissi, Buste Paga, Report Costi, Report, Feedback, Alert, Chat, Impostazioni
 
 ### 2. Supervisor
 - **Vede**: Tutto TRANNE costi/prezzi
@@ -20,8 +20,8 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 
 ### 3. Finanze (Finance)
 - **Vede**: Tutto
-- **Modifica**: SOLO sezione finanziaria (prodotti, fatture, costi)
-- **Menu**: Dashboard, Prodotti, Fatture, Costi Fissi, Report Costi, Chat, Impostazioni
+- **Modifica**: SOLO sezione finanziaria (prodotti, fatture, costi, buste paga)
+- **Menu**: Dashboard, Prodotti, Fatture, Costi Fissi, Buste Paga, Report Costi, Chat, Impostazioni
 
 ### 4. Capo Cantiere (Site Manager)
 - **Vede**: I suoi cantieri
@@ -46,17 +46,18 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 - `/api/avanzamenti/*` - Avanzamenti lavori
 - `/api/materiali/*` - Materiali
 - `/api/presenze/*` - Presenze
-- `/api/assegnazioni/*` - Assegnazioni giornaliere (con hours_worked)
-- `/api/fatture/*` - Fatturazione (con export PDF/Excel)
+- `/api/assegnazioni/*` - Assegnazioni giornaliere (con hours_worked, PUT per modifica)
+- `/api/fatture/*` - Fatturazione (tipo F/F.V, con manodopera, export PDF/Excel)
 - `/api/documenti/*` - Documenti cantiere
-- `/api/fixed-costs/*` - Costi fissi aziendali
+- `/api/fixed-costs/*` - Costi fissi aziendali (con fornitore e info fattura)
+- `/api/cost-categories/*` - Categorie costi personalizzabili
+- `/api/employee-salaries/*` - Configurazione paghe dipendenti
+- `/api/payslips/*` - Buste paga (generazione, approvazione, export PDF)
 - `/api/reports/costs` - Report costi mensili
 - `/api/chat/*` - Chat interna
 - `/api/alerts/*` - Sistema alert
 - `/api/notifications/*` - Notifiche in-app
 - `/api/config/*` - Configurazioni (azienda, tasso cambio)
-- `/api/feedback` - Feedback anonimi
-- `/api/prodotti/*` - Catalogo prodotti
 
 ## Credenziali Test
 | Ruolo | Username | Password |
@@ -69,65 +70,45 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 
 ## Changelog
 
+### v3.2 (Data: 2026-03-10)
+- ✅ **Costi Fissi Potenziati**:
+  - Gestione categorie personalizzabili (oltre alle 6 predefinite)
+  - Campo fornitore (nome, P.IVA)
+  - Informazioni fattura (numero, data, scadenza)
+  - Modifica ed eliminazione costi
+- ✅ **Nuova Pagina Buste Paga**:
+  - Configurazione stipendio per ogni dipendente (orario o mensile)
+  - Generazione automatica buste paga per mese
+  - Workflow approvazione (Bozza → Approvato → Pagato)
+  - Export PDF busta paga con branding EURO SISTEM
+- ✅ **Modifica Assegnazioni**:
+  - Pulsante Edit sulle assegnazioni nel calendario
+  - Dialog per modificare cantiere, operaio, data, ore
+  - Validazione conflitti date
+- ✅ **Tipo Fattura F / F.V**:
+  - F = Solo Fornitura materiali
+  - F.V = Fornitura + Manodopera
+  - Sezione manodopera con ore e tariffa oraria
+  - Calcolo totale include manodopera
+
 ### v3.1 (Data: 2026-03-10)
-- ✅ **Assegnazioni Selezione Multipla**: Riscritta completamente la pagina Assegnazioni
-  - Selezione multipla operai con checkbox
-  - Input manuale ore lavorative (default 8h, supporta decimali)
-  - Filtro automatico operai già assegnati per la data selezionata
-  - Avviso visivo "X operai già assegnati in questo giorno"
-  - Pulsante "Seleziona Tutti" / "Deseleziona Tutti"
-  - Visualizzazione ore nel calendario e nel riepilogo settimanale
-- ✅ **Backend Assegnazioni**: Aggiunto campo `hours_worked` ai modelli e endpoint
-- ✅ **Traduzioni**: Aggiunte 18 nuove chiavi per IT, AL, EN relative alle assegnazioni
-- ✅ **Test**: Verificato export PDF/Excel fatture (funzionante), layout pulsanti (OK)
+- ✅ **Assegnazioni Selezione Multipla**: Checkbox per più operai, ore lavorative
+- ✅ **Filtro Operai Duplicati**: Avviso visivo per operai già assegnati
 
 ### v3.0 (Data: 2026-03-10)
 - ✅ Rebranding completo: EURO SISTEM
-  - Nuovo logo con icona fulmine arancione (#F57B00)
-  - Colori brand: arancione (#F57B00) e nero (#1a1a1a)
-  - Login page con design aggiornato
-- ✅ Impostazioni Azienda (solo Dirigente può modificare):
-  - Nome: EURO SISTEM SHPK, NIPT: L37315001F
-  - Indirizzo: Rruga Edith Durham, Shkoder 4001, Albania
-  - IVA predefinita, Valuta predefinita
-- ✅ Export Fatture Professionale:
-  - PDF: Layout colorato con logo, dati azienda, tabella articoli
-  - Excel: Esportazione completa con formattazione
-- ✅ Tasso di Cambio EUR/ALL automatico (exchangerate-api.com)
-- ✅ Sistema Notifiche Push In-App con badge conteggio
+- ✅ Impostazioni Azienda modificabili
+- ✅ Export Fatture PDF/Excel professionale
+- ✅ Tasso di Cambio EUR/ALL automatico
+- ✅ Sistema Notifiche Push In-App
 
-### v2.3 (Data: 2026-03-10)
-- ✅ Fatture: Status "Klering" (Permuta), approvazione Dirigente
-- ✅ Fatture: Selezione valuta Euro/Lek (ALL)
-- ✅ Fatture: "Genera Bozza Mensile" automatica
-- ✅ Preventivo Cantiere con lista articoli
-- ✅ Costi Fissi Azienda
-- ✅ Report Costi Dashboard completa
-
-### v2.2 (Data: 2026-03-09)
-- ✅ IVA predefinita 20%
-- ✅ Costi di Amministrazione opzionali
-- ✅ Tab Documenti cantiere con upload
-
-### v2.1 (Data: 2026-03-09)
-- ✅ Correzione traduzioni albanesi
-- ✅ Campo IVA modificabile
-
-### v2.0 (Data: 2026-03-09)
-- ✅ Nuovi ruoli: Dirigente, Finanze
-- ✅ Sistema Fatturazione completo
-- ✅ Assegnazioni con calendario settimanale
-- ✅ Chat interna e Alert automatici
-- ✅ Export report CSV/Excel/PDF
-
-### v1.0 (Data: 2026-03-09)
-- ✅ Autenticazione JWT con ruoli
-- ✅ Gestione cantieri CRUD
-- ✅ Avanzamenti lavori con foto
-- ✅ Richieste materiale mancante
-- ✅ Registrazione presenze
-- ✅ Dashboard per ogni ruolo
-- ✅ Multilingua (IT, AL, EN)
+### v2.x (Precedenti)
+- Sistema fatturazione completo con stati e approvazione
+- Preventivo per cantiere
+- Costi fissi azienda
+- Report costi dashboard
+- Tab documenti cantiere
+- Multilingua (IT, AL, EN)
 
 ---
 
@@ -146,7 +127,7 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 - [ ] GPS tracking operai
 
 ## Technical Debt
-- [ ] Refactoring `server.py` (2500+ righe) in moduli separati con APIRouter
-  - Proposta: routers/auth.py, routers/cantieri.py, routers/fatture.py, etc.
+- [ ] Refactoring `server.py` (2700+ righe) in moduli separati con APIRouter
+  - Proposta: routers/auth.py, routers/cantieri.py, routers/fatture.py, routers/payroll.py
   - models.py per i modelli Pydantic
   - schemas.py per le response
