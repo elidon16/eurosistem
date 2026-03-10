@@ -3041,16 +3041,14 @@ async def send_chat_message(data: ChatMessageCreate, user: dict = Depends(get_cu
 async def get_chat_messages(group_id: Optional[str] = None, recipient_id: Optional[str] = None, user: dict = Depends(get_current_user)):
     if group_id:
         messages = await db.chat_messages.find(
-            {"group_id": group_id},
-            {"_id": 0}
+            {"group_id": group_id}
         ).sort("created_at", -1).to_list(100)
     elif recipient_id:
         messages = await db.chat_messages.find(
             {"$or": [
                 {"sender_id": user["id"], "recipient_id": recipient_id},
                 {"sender_id": recipient_id, "recipient_id": user["id"]}
-            ]},
-            {"_id": 0}
+            ]}
         ).sort("created_at", -1).to_list(100)
     else:
         # Get all messages for user (groups + direct)
@@ -3062,9 +3060,13 @@ async def get_chat_messages(group_id: Optional[str] = None, recipient_id: Option
                 {"group_id": {"$in": group_ids}},
                 {"recipient_id": user["id"]},
                 {"sender_id": user["id"]}
-            ]},
-            {"_id": 0}
+            ]}
         ).sort("created_at", -1).to_list(100)
+    
+    # Convert MongoDB _id (ObjectId or str) to string for response
+    for m in messages:
+        if "_id" in m and not isinstance(m["_id"], str):
+            m["_id"] = str(m["_id"])
     
     return [ChatMessageResponse(**m) for m in messages]
 
