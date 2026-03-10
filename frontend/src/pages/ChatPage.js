@@ -16,6 +16,7 @@ import {
   FileText, Image, Download, Play, Pause, Square, Camera
 } from 'lucide-react';
 import { toast } from 'sonner';
+import EmojiPicker from 'emoji-picker-react';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const WS_URL = `${process.env.REACT_APP_BACKEND_URL.replace('http', 'ws')}/api/ws`;
@@ -44,6 +45,7 @@ const ChatPage = () => {
   const [isRecording, setIsRecording] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
   const [showAttachMenu, setShowAttachMenu] = useState(false);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
 
   // Typing indicator state
   const [typingUsers, setTypingUsers] = useState([]);
@@ -385,8 +387,10 @@ const ChatPage = () => {
       setMessages((prevMessages) => [...prevMessages, { ...messagePayload, created_at: new Date().toISOString(), _id: `temp-${Date.now()}` }]);
     } else {
       try {
-        await axios.post(`${API}/chat/messages`, messagePayload);
+        const res = await axios.post(`${API}/chat/messages`, messagePayload);
         setNewMessage('');
+        // Aggiungi immediatamente il messaggio alla lista
+        setMessages((prevMessages) => [...prevMessages, res.data]);
       } catch (err) {
         toast.error(t('error'));
         console.error('HTTP POST message error:', err);
@@ -941,9 +945,36 @@ const ChatPage = () => {
                 ) : (
                   /* Normal Input UI */
                   <>
-                    <Button size="icon" variant="ghost" className="rounded-full flex-shrink-0">
-                      <Smile className="w-6 h-6 text-slate-500" />
-                    </Button>
+                    {/* Emoji Picker */}
+                    <div className="relative">
+                      <Button 
+                        size="icon" 
+                        variant="ghost" 
+                        className="rounded-full flex-shrink-0"
+                        onClick={() => {
+                          setShowEmojiPicker(!showEmojiPicker);
+                          setShowAttachMenu(false);
+                        }}
+                      >
+                        <Smile className="w-6 h-6 text-slate-500" />
+                      </Button>
+                      {showEmojiPicker && (
+                        <div className="absolute bottom-12 left-0 z-50">
+                          <EmojiPicker
+                            onEmojiClick={(emojiData) => {
+                              setNewMessage(prev => prev + emojiData.emoji);
+                              setShowEmojiPicker(false);
+                            }}
+                            width={320}
+                            height={400}
+                            searchPlaceholder="Cerca emoji..."
+                            previewConfig={{ showPreview: false }}
+                            skinTonesDisabled
+                            lazyLoadEmojis
+                          />
+                        </div>
+                      )}
+                    </div>
                     
                     {/* Attachment Menu */}
                     <div className="relative">
@@ -1001,7 +1032,10 @@ const ChatPage = () => {
                         placeholder={t('type_message') || 'Scrivi un messaggio'}
                         className="flex-1 rounded-full bg-white dark:bg-slate-800 border-0"
                         data-testid="chat-message-input"
-                        onFocus={() => setShowAttachMenu(false)}
+                        onFocus={() => {
+                          setShowAttachMenu(false);
+                          setShowEmojiPicker(false);
+                        }}
                       />
                       {newMessage.trim() ? (
                         <Button type="submit" size="icon" className="rounded-full bg-emerald-500 hover:bg-emerald-600 flex-shrink-0" data-testid="send-message-btn">
