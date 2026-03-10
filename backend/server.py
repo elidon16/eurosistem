@@ -470,6 +470,8 @@ class FatturaLineItem(BaseModel):
     quantity: float
     unit_price: float
     unit: str = "pz"
+    code: Optional[str] = None  # Codice prodotto
+    item_type: str = "FV"  # FV = Fornitura, V = Vendita
     material_id: Optional[str] = None  # Link al materiale ricevuto se presente
 
 class FatturaCreate(BaseModel):

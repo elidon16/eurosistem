@@ -74,6 +74,23 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 
 ## Changelog
 
+### v3.6 (Data: 2026-03-10)
+- ✅ **Formato Fatture PDF Professionale**:
+  - Template PDF con struttura: Header azienda/cliente, tabella articoli, totali EUR/LEK, coordinate bancarie, firme
+  - Colonne tabella: Nr, FV/V (nuovo), Codice, Descrizione, U.M., Qtà, Prezzo, Totale
+  - Pulsanti "PDF" e "Anteprima" nella vista fattura
+- ✅ **Colonna FV/V nel form fatture**:
+  - Dropdown per ogni articolo con valori "FV" (Fornitura) o "V" (Vendita)
+  - Default "FV" per tutti gli articoli
+- ✅ **Auto-aggiunta Prodotti al Catalogo**:
+  - Quando si crea una fattura acquisto, gli articoli con codice vengono aggiunti automaticamente al catalogo Prodotti
+  - Aggiornamento automatico del prezzo se cambiato
+- ✅ **Generazione Bozza Fattura da Cantiere**:
+  - Pulsante "Genera Bozza Fattura" nella tab Ricevuti del cantiere
+  - Include automaticamente tutti i materiali non ancora fatturati
+  - Dialog con riepilogo materiali, dati cliente, opzione SAL
+  - Materiali segnati come "Fatturato" dopo generazione
+
 ### v3.5 (Data: 2026-03-10)
 - ✅ **Pagina Dettaglio Fornitore**:
   - Click su fornitore apre pagina dettaglio con tutte le fatture acquisto

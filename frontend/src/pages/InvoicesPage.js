@@ -14,9 +14,10 @@ import { ScrollArea } from '../components/ui/scroll-area';
 import { 
   FileText, Plus, Building2, Euro, Calendar, Download,
   Send, CheckCircle, Clock, Trash2, RefreshCw, AlertCircle,
-  Eye, Edit, X, FileSpreadsheet
+  Eye, Edit, X, FileSpreadsheet, Printer
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { downloadInvoicePDF, previewInvoicePDF } from '../components/InvoicePDF';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -49,7 +50,7 @@ const InvoicesPage = () => {
     labor_hours: 0,
     labor_rate: 25,
     is_situazione: false, // SAL - Stato Avanzamento Lavori
-    items: [{ description: '', quantity: 1, unit_price: 0, unit: 'pz' }]
+    items: [{ description: '', quantity: 1, unit_price: 0, unit: 'pz', code: '', item_type: 'FV' }]
   });
 
   useEffect(() => {
@@ -190,7 +191,7 @@ const InvoicesPage = () => {
   const addItem = () => {
     setFormData({
       ...formData,
-      items: [...formData.items, { description: '', quantity: 1, unit_price: 0, unit: 'pz' }]
+      items: [...formData.items, { description: '', quantity: 1, unit_price: 0, unit: 'pz', code: '', item_type: 'FV' }]
     });
   };
 
@@ -494,7 +495,33 @@ const InvoicesPage = () => {
         
         {formData.items.map((item, index) => (
           <div key={index} className="grid grid-cols-12 gap-2 items-end p-3 bg-slate-50 dark:bg-slate-800 rounded-sm">
-            <div className="col-span-5">
+            {/* FV/V Type */}
+            <div className="col-span-1">
+              <Label className="text-xs">FV/V</Label>
+              <Select
+                value={item.item_type || 'FV'}
+                onValueChange={(value) => updateItem(index, 'item_type', value)}
+              >
+                <SelectTrigger className="h-10">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="FV">FV</SelectItem>
+                  <SelectItem value="V">V</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {/* Code */}
+            <div className="col-span-2">
+              <Label className="text-xs">{t('code') || 'Codice'}</Label>
+              <Input
+                value={item.code || ''}
+                onChange={(e) => updateItem(index, 'code', e.target.value)}
+                placeholder="Cod."
+              />
+            </div>
+            {/* Description */}
+            <div className="col-span-3">
               <Label className="text-xs">{t('description')}</Label>
               <Input
                 value={item.description}
@@ -502,6 +529,7 @@ const InvoicesPage = () => {
                 placeholder={t('description')}
               />
             </div>
+            {/* Quantity */}
             <div className="col-span-2">
               <Label className="text-xs">{t('quantity')}</Label>
               <Input
@@ -510,6 +538,7 @@ const InvoicesPage = () => {
                 onChange={(e) => updateItem(index, 'quantity', parseFloat(e.target.value) || 0)}
               />
             </div>
+            {/* Unit Price */}
             <div className="col-span-2">
               <Label className="text-xs">{t('unit_price_short')}</Label>
               <Input
@@ -519,12 +548,14 @@ const InvoicesPage = () => {
                 onChange={(e) => updateItem(index, 'unit_price', parseFloat(e.target.value) || 0)}
               />
             </div>
-            <div className="col-span-2">
+            {/* Total */}
+            <div className="col-span-1">
               <Label className="text-xs">{t('total_line')}</Label>
               <div className="h-10 flex items-center font-mono text-sm">
                 €{(item.quantity * item.unit_price).toFixed(2)}
               </div>
             </div>
+            {/* Delete */}
             <div className="col-span-1">
               <Button type="button" variant="ghost" size="sm" onClick={() => removeItem(index)} className="text-red-500">
                 <Trash2 className="w-4 h-4" />
@@ -884,13 +915,47 @@ const InvoicesPage = () => {
               {/* Actions */}
               <div className="flex justify-between pt-4 border-t">
                 <div className="flex gap-2">
-                  <Button variant="outline" onClick={() => exportPDF(selectedFattura.id)}>
+                  <Button variant="outline" onClick={() => {
+                    const pdfData = {
+                      number: selectedFattura.number,
+                      date: new Date(selectedFattura.created_at).toLocaleDateString('it-IT'),
+                      client_name: selectedFattura.client_name,
+                      client_address: selectedFattura.client_address,
+                      client_vat: selectedFattura.client_vat,
+                      cantiere_name: selectedFattura.cantiere_name,
+                      items: selectedFattura.items,
+                      subtotal: selectedFattura.subtotal,
+                      tax_rate: selectedFattura.tax_rate,
+                      tax_amount: selectedFattura.tax_amount,
+                      total: selectedFattura.total,
+                      notes: selectedFattura.notes
+                    };
+                    const type = selectedFattura.status === 'draft' ? 'draft' : 'invoice';
+                    downloadInvoicePDF(pdfData, type);
+                  }}>
                     <Download className="w-4 h-4 mr-2" />
                     PDF
                   </Button>
-                  <Button variant="outline" onClick={() => exportExcel(selectedFattura.id)}>
-                    <FileSpreadsheet className="w-4 h-4 mr-2" />
-                    Excel
+                  <Button variant="outline" onClick={() => {
+                    const pdfData = {
+                      number: selectedFattura.number,
+                      date: new Date(selectedFattura.created_at).toLocaleDateString('it-IT'),
+                      client_name: selectedFattura.client_name,
+                      client_address: selectedFattura.client_address,
+                      client_vat: selectedFattura.client_vat,
+                      cantiere_name: selectedFattura.cantiere_name,
+                      items: selectedFattura.items,
+                      subtotal: selectedFattura.subtotal,
+                      tax_rate: selectedFattura.tax_rate,
+                      tax_amount: selectedFattura.tax_amount,
+                      total: selectedFattura.total,
+                      notes: selectedFattura.notes
+                    };
+                    const type = selectedFattura.status === 'draft' ? 'draft' : 'invoice';
+                    previewInvoicePDF(pdfData, type);
+                  }}>
+                    <Printer className="w-4 h-4 mr-2" />
+                    {t('preview') || 'Anteprima'}
                   </Button>
                 </div>
                 {canEditFinances && (
