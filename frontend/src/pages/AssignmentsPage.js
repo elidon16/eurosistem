@@ -12,10 +12,10 @@ import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popove
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
 import { 
   CalendarDays, Plus, Building2, User, MapPin, Clock,
-  Trash2, ChevronLeft, ChevronRight, Users, AlertCircle
+  Trash2, ChevronLeft, ChevronRight, Users, AlertCircle, Edit
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { format, addDays, startOfWeek, endOfWeek } from 'date-fns';
+import { format, addDays, startOfWeek, endOfWeek, parseISO } from 'date-fns';
 import { it } from 'date-fns/locale';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -28,6 +28,8 @@ const AssignmentsPage = () => {
   const [loading, setLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [showNewDialog, setShowNewDialog] = useState(false);
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  const [editingAssignment, setEditingAssignment] = useState(null);
   
   // Form state - supporto selezione multipla
   const [formCantiere, setFormCantiere] = useState('');
@@ -36,6 +38,13 @@ const AssignmentsPage = () => {
   const [formHoursWorked, setFormHoursWorked] = useState(8);
   const [formNotes, setFormNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  
+  // Edit form state (single assignment)
+  const [editCantiere, setEditCantiere] = useState('');
+  const [editOperaio, setEditOperaio] = useState('');
+  const [editDate, setEditDate] = useState(new Date());
+  const [editHours, setEditHours] = useState(8);
+  const [editNotes, setEditNotes] = useState('');
 
   useEffect(() => {
     fetchData();
@@ -173,6 +182,42 @@ const AssignmentsPage = () => {
       fetchAssegnazioni();
     } catch (err) {
       toast.error(t('error'));
+    }
+  };
+
+  // Open edit dialog
+  const openEditDialog = (assignment) => {
+    setEditingAssignment(assignment);
+    setEditCantiere(assignment.cantiere_id);
+    setEditOperaio(assignment.operaio_id);
+    setEditDate(parseISO(assignment.date));
+    setEditHours(assignment.hours_worked || 8);
+    setEditNotes(assignment.notes || '');
+    setShowEditDialog(true);
+  };
+
+  // Handle edit submit
+  const handleEditSubmit = async (e) => {
+    e.preventDefault();
+    if (!editingAssignment) return;
+
+    setSubmitting(true);
+    try {
+      await axios.put(`${API}/assegnazioni/${editingAssignment.id}`, {
+        cantiere_id: editCantiere,
+        operaio_id: editOperaio,
+        date: format(editDate, 'yyyy-MM-dd'),
+        hours_worked: editHours,
+        notes: editNotes
+      });
+      toast.success(t('assignment_updated'));
+      setShowEditDialog(false);
+      setEditingAssignment(null);
+      fetchAssegnazioni();
+    } catch (err) {
+      toast.error(err.response?.data?.detail || t('error'));
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -465,15 +510,26 @@ const AssignmentsPage = () => {
                           <span>{a.hours_worked}h</span>
                         </div>
                       )}
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 h-6 w-6 p-0"
-                        onClick={() => deleteAssegnazione(a.id)}
-                        data-testid={`delete-assignment-${a.id}`}
-                      >
-                        <Trash2 className="w-3 h-3 text-red-500" />
-                      </Button>
+                      <div className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 flex gap-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-6 w-6 p-0"
+                          onClick={() => openEditDialog(a)}
+                          data-testid={`edit-assignment-${a.id}`}
+                        >
+                          <Edit className="w-3 h-3 text-brand-blue" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-6 w-6 p-0"
+                          onClick={() => deleteAssegnazione(a.id)}
+                          data-testid={`delete-assignment-${a.id}`}
+                        >
+                          <Trash2 className="w-3 h-3 text-red-500" />
+                        </Button>
+                      </div>
                     </div>
                   ))
                 ) : (
@@ -541,6 +597,119 @@ const AssignmentsPage = () => {
           </div>
         </CardContent>
       </Card>
+
+      {/* Edit Assignment Dialog */}
+      <Dialog open={showEditDialog} onOpenChange={(open) => {
+        setShowEditDialog(open);
+        if (!open) setEditingAssignment(null);
+      }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-barlow uppercase flex items-center gap-2">
+              <Edit className="w-5 h-5 text-brand-blue" />
+              {t('edit_assignment')}
+            </DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleEditSubmit} className="space-y-4 pt-4">
+            <div>
+              <Label>{t('cantieri')} *</Label>
+              <Select value={editCantiere} onValueChange={setEditCantiere}>
+                <SelectTrigger>
+                  <SelectValue placeholder={t('select_cantiere')} />
+                </SelectTrigger>
+                <SelectContent>
+                  {cantieri.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      <div className="flex items-center gap-2">
+                        <Building2 className="w-4 h-4 text-brand-orange" />
+                        {c.name}
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <Label>{t('worker')} *</Label>
+              <Select value={editOperaio} onValueChange={setEditOperaio}>
+                <SelectTrigger>
+                  <SelectValue placeholder={t('select')} />
+                </SelectTrigger>
+                <SelectContent>
+                  {operai.map((o) => (
+                    <SelectItem key={o.id} value={o.id}>
+                      <div className="flex items-center gap-2">
+                        <User className="w-4 h-4 text-brand-blue" />
+                        {o.full_name}
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>{t('date')} *</Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" className="w-full justify-start text-left font-normal mt-1">
+                      <CalendarDays className="mr-2 h-4 w-4 text-brand-blue" />
+                      {format(editDate, 'PPP', { locale: it })}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0">
+                    <Calendar
+                      mode="single"
+                      selected={editDate}
+                      onSelect={(date) => date && setEditDate(date)}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
+              <div>
+                <Label>{t('hours_worked')} *</Label>
+                <div className="flex items-center gap-2 mt-1">
+                  <Clock className="w-4 h-4 text-brand-blue" />
+                  <Input
+                    type="number"
+                    min="0.5"
+                    max="24"
+                    step="0.5"
+                    value={editHours}
+                    onChange={(e) => setEditHours(parseFloat(e.target.value) || 8)}
+                    className="w-24"
+                  />
+                  <span className="text-slate-500 text-sm">ore</span>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <Label>{t('notes')}</Label>
+              <Input
+                value={editNotes}
+                onChange={(e) => setEditNotes(e.target.value)}
+                placeholder={t('optional_notes')}
+              />
+            </div>
+
+            <div className="flex justify-end gap-3 pt-4 border-t">
+              <Button type="button" variant="outline" onClick={() => setShowEditDialog(false)}>
+                {t('cancel')}
+              </Button>
+              <Button type="submit" className="bg-brand-blue hover:bg-brand-blue/90" disabled={submitting}>
+                {submitting ? (
+                  <div className="animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full mr-2" />
+                ) : null}
+                {t('save')}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

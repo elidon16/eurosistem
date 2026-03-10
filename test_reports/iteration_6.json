@@ -1,0 +1,91 @@
+{
+  "summary": "End-to-end testing of new features: Costi Fissi (categories, supplier, invoice info), Buste Paga (salary config, payslip generation), Assegnazioni (edit feature), Fatture (F/FV type with labor section). Fixed invoice_type and labor fields not being saved to DB.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [],
+    "fixed": [
+      {
+        "endpoint": "POST /api/fatture",
+        "issue": "invoice_type, labor_hours, labor_rate, labor_total fields were NOT being saved to database",
+        "fix_applied": "Updated create_fattura endpoint to save all FV-related fields",
+        "priority": "HIGH"
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "screen": "Dialogs",
+        "issues": ["Minor: Missing aria-describedby for DialogContent components (accessibility warning in console)"]
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_new_features.py",
+    "/app/test_reports/pytest/pytest_new_features_final.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [],
+  "updated_files": [
+    "/app/backend/server.py",
+    "/app/backend/tests/test_new_features.py"
+  ],
+  "success_rate": {
+    "backend": "100% (27 passed, 1 skipped)",
+    "frontend": "100%"
+  },
+  "test_credentials": {
+    "username": "dirigente",
+    "password": "dirigente123"
+  },
+  "features_tested": {
+    "costi_fissi": {
+      "status": "PASSED",
+      "tests": [
+        "Get cost categories",
+        "Add custom category",
+        "Delete custom category",
+        "Create fixed cost with supplier info",
+        "Update fixed cost",
+        "Delete fixed cost"
+      ]
+    },
+    "buste_paga": {
+      "status": "PASSED",
+      "tests": [
+        "Get employee salaries config",
+        "Create hourly salary config",
+        "Update to monthly salary config",
+        "Get payslips by month",
+        "Generate payslips",
+        "Update payslip status",
+        "Export payslip PDF"
+      ]
+    },
+    "assegnazioni": {
+      "status": "PASSED",
+      "tests": [
+        "Get assignments",
+        "Create assignment",
+        "Update assignment (hours, cantiere, date)",
+        "Date conflict validation on update"
+      ]
+    },
+    "fatture": {
+      "status": "PASSED (after fix)",
+      "tests": [
+        "Get invoices",
+        "Create invoice type F (supply only)",
+        "Create invoice type FV (supply + labor)",
+        "Update invoice",
+        "Total calculation with labor included"
+      ]
+    }
+  },
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "All new features are working correctly. Backend fix applied for invoice_type and labor fields. Test file test_new_features.py covers all CRUD operations for the new features.",
+  "rca_of_the_issue": "Invoice type F.V and labor fields (labor_hours, labor_rate, labor_total) were not being saved to MongoDB because the create_fattura endpoint was missing these fields in the document creation. Fixed by adding invoice_type, labor_hours, labor_rate, labor_total fields to the new_fattura dict."
+}

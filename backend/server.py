@@ -245,7 +245,10 @@ class FatturaCreate(BaseModel):
     client_name: str
     client_address: Optional[str] = None
     client_vat: Optional[str] = None
+    invoice_type: str = "F"  # F = Fornitura, FV = Fornitura + Manodopera
     items: List[FatturaLineItem]
+    labor_hours: Optional[float] = None  # Ore manodopera per FV
+    labor_rate: Optional[float] = None   # Tariffa oraria manodopera
     notes: Optional[str] = None
     due_date: Optional[str] = None
 
@@ -257,7 +260,11 @@ class FatturaResponse(BaseModel):
     client_name: str
     client_address: Optional[str] = None
     client_vat: Optional[str] = None
+    invoice_type: str = "F"
     items: List[dict]
+    labor_hours: Optional[float] = None
+    labor_rate: Optional[float] = None
+    labor_total: Optional[float] = None
     subtotal: float
     tax_rate: float = 22.0
     tax_amount: float
@@ -783,6 +790,299 @@ async def delete_assegnazione(assegnazione_id: str, user: dict = Depends(require
         raise HTTPException(status_code=404, detail="Assegnazione non trovata")
     return {"message": "Assegnazione eliminata"}
 
+@api_router.put("/assegnazioni/{assegnazione_id}", response_model=AssegnazioneResponse)
+async def update_assegnazione(assegnazione_id: str, data: AssegnazioneCreate, user: dict = Depends(require_role("dirigente", "supervisor", "capo_cantiere"))):
+    """Update an existing assignment"""
+    existing = await db.assegnazioni.find_one({"id": assegnazione_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Assegnazione non trovata")
+    
+    cantiere = await db.cantieri.find_one({"id": data.cantiere_id}, {"_id": 0})
+    operaio = await db.users.find_one({"id": data.operaio_id}, {"_id": 0})
+    
+    if not cantiere:
+        raise HTTPException(status_code=404, detail="Cantiere non trovato")
+    if not operaio:
+        raise HTTPException(status_code=404, detail="Operaio non trovato")
+    
+    # Check for conflicts (excluding this assignment)
+    if data.date != existing.get("date") or data.operaio_id != existing.get("operaio_id"):
+        conflict = await db.assegnazioni.find_one({
+            "operaio_id": data.operaio_id,
+            "date": data.date,
+            "id": {"$ne": assegnazione_id}
+        })
+        if conflict:
+            raise HTTPException(status_code=400, detail="Operaio già assegnato per questa data")
+    
+    update_data = {
+        "cantiere_id": data.cantiere_id,
+        "cantiere_name": cantiere["name"],
+        "cantiere_address": cantiere["address"],
+        "operaio_id": data.operaio_id,
+        "operaio_name": operaio["full_name"],
+        "date": data.date,
+        "hours_worked": data.hours_worked or 8.0,
+        "notes": data.notes
+    }
+    
+    await db.assegnazioni.update_one({"id": assegnazione_id}, {"$set": update_data})
+    updated = await db.assegnazioni.find_one({"id": assegnazione_id}, {"_id": 0})
+    return AssegnazioneResponse(**updated)
+
+# ============ EMPLOYEE SALARY CONFIG ============
+
+class EmployeeSalaryConfig(BaseModel):
+    user_id: str
+    salary_type: str  # "hourly" or "monthly"
+    hourly_rate: Optional[float] = None
+    monthly_salary: Optional[float] = None
+    tax_percentage: float = 30.0
+    notes: Optional[str] = None
+
+class EmployeeSalaryResponse(BaseModel):
+    id: str
+    user_id: str
+    user_name: str
+    role: str
+    salary_type: str
+    hourly_rate: Optional[float] = None
+    monthly_salary: Optional[float] = None
+    tax_percentage: float = 30.0
+    notes: Optional[str] = None
+    created_at: str
+
+@api_router.get("/employee-salaries")
+async def get_employee_salaries(user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Get all employee salary configurations"""
+    configs = await db.employee_salaries.find({}, {"_id": 0}).to_list(500)
+    # Enrich with user info
+    result = []
+    for c in configs:
+        emp = await db.users.find_one({"id": c["user_id"]}, {"_id": 0})
+        if emp:
+            c["user_name"] = emp.get("full_name", "")
+            c["role"] = emp.get("role", "")
+        result.append(c)
+    return result
+
+@api_router.post("/employee-salaries")
+async def create_employee_salary(data: EmployeeSalaryConfig, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Create or update employee salary config"""
+    emp = await db.users.find_one({"id": data.user_id}, {"_id": 0})
+    if not emp:
+        raise HTTPException(status_code=404, detail="Dipendente non trovato")
+    
+    # Upsert
+    existing = await db.employee_salaries.find_one({"user_id": data.user_id})
+    
+    salary_data = {
+        "user_id": data.user_id,
+        "user_name": emp.get("full_name", ""),
+        "role": emp.get("role", ""),
+        "salary_type": data.salary_type,
+        "hourly_rate": data.hourly_rate if data.salary_type == "hourly" else None,
+        "monthly_salary": data.monthly_salary if data.salary_type == "monthly" else None,
+        "tax_percentage": data.tax_percentage,
+        "notes": data.notes,
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    if existing:
+        await db.employee_salaries.update_one({"user_id": data.user_id}, {"$set": salary_data})
+        return {"message": "Configurazione aggiornata"}
+    else:
+        salary_data["id"] = str(uuid.uuid4())
+        salary_data["created_at"] = datetime.now(timezone.utc).isoformat()
+        await db.employee_salaries.insert_one(salary_data)
+        return {"message": "Configurazione creata"}
+
+@api_router.delete("/employee-salaries/{user_id}")
+async def delete_employee_salary(user_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    result = await db.employee_salaries.delete_one({"user_id": user_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Configurazione non trovata")
+    return {"message": "Eliminata"}
+
+# ============ PAYSLIPS / BUSTE PAGA ============
+
+@api_router.get("/payslips")
+async def get_payslips(month: int, year: int, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Get all payslips for a given month"""
+    payslips = await db.payslips.find({
+        "month": month,
+        "year": year
+    }, {"_id": 0}).to_list(500)
+    return payslips
+
+@api_router.post("/payslips/generate")
+async def generate_payslips(data: dict, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Generate payslips for all employees for a given month"""
+    month = data.get("month")
+    year = data.get("year")
+    
+    if not month or not year:
+        raise HTTPException(status_code=400, detail="Mese e anno richiesti")
+    
+    # Get all employees with salary config
+    salary_configs = await db.employee_salaries.find({}, {"_id": 0}).to_list(500)
+    
+    # Get presenze for the month
+    start_date = f"{year}-{str(month).zfill(2)}-01"
+    if month == 12:
+        end_date = f"{year + 1}-01-01"
+    else:
+        end_date = f"{year}-{str(month + 1).zfill(2)}-01"
+    
+    generated = []
+    
+    for config in salary_configs:
+        user_id = config["user_id"]
+        
+        # Check if payslip already exists
+        existing = await db.payslips.find_one({
+            "user_id": user_id,
+            "month": month,
+            "year": year
+        })
+        if existing:
+            continue
+        
+        # Calculate based on salary type
+        if config["salary_type"] == "monthly":
+            gross_salary = config.get("monthly_salary", 0)
+            hours_worked = None
+        else:
+            # Get hours from presenze or assegnazioni
+            presenze = await db.presenze.find({
+                "operaio_id": user_id,
+                "date": {"$gte": start_date, "$lt": end_date}
+            }, {"_id": 0}).to_list(100)
+            
+            assegnazioni = await db.assegnazioni.find({
+                "operaio_id": user_id,
+                "date": {"$gte": start_date, "$lt": end_date}
+            }, {"_id": 0}).to_list(100)
+            
+            hours_worked = sum(p.get("hours_worked", 0) for p in presenze)
+            hours_worked += sum(a.get("hours_worked", 0) for a in assegnazioni)
+            
+            gross_salary = hours_worked * config.get("hourly_rate", 0)
+        
+        tax_pct = config.get("tax_percentage", 30)
+        tax_amount = gross_salary * (tax_pct / 100)
+        net_salary = gross_salary - tax_amount
+        
+        payslip = {
+            "id": str(uuid.uuid4()),
+            "user_id": user_id,
+            "user_name": config.get("user_name", ""),
+            "role": config.get("role", ""),
+            "month": month,
+            "year": year,
+            "salary_type": config["salary_type"],
+            "hourly_rate": config.get("hourly_rate"),
+            "monthly_salary": config.get("monthly_salary"),
+            "hours_worked": hours_worked,
+            "gross_salary": gross_salary,
+            "tax_percentage": tax_pct,
+            "tax_amount": tax_amount,
+            "net_salary": net_salary,
+            "status": "draft",
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        
+        await db.payslips.insert_one(payslip)
+        generated.append(payslip)
+    
+    return {"generated": len(generated), "payslips": generated}
+
+@api_router.put("/payslips/{payslip_id}/status")
+async def update_payslip_status(payslip_id: str, status: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Update payslip status (draft, approved, paid)"""
+    result = await db.payslips.update_one(
+        {"id": payslip_id},
+        {"$set": {"status": status, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Busta paga non trovata")
+    return {"message": "Stato aggiornato"}
+
+@api_router.get("/payslips/{payslip_id}/export/pdf")
+async def export_payslip_pdf(payslip_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Export payslip as PDF"""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib import colors
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+    from reportlab.lib.units import cm
+    
+    payslip = await db.payslips.find_one({"id": payslip_id}, {"_id": 0})
+    if not payslip:
+        raise HTTPException(status_code=404, detail="Busta paga non trovata")
+    
+    company_config = await db.config.find_one({"key": "company"}, {"_id": 0})
+    company = company_config.get("data", {}) if company_config else {}
+    company_name = company.get("name", "EURO SISTEM SHPK")
+    
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=2*cm, rightMargin=2*cm, topMargin=2*cm, bottomMargin=2*cm)
+    
+    styles = getSampleStyleSheet()
+    elements = []
+    
+    title_style = ParagraphStyle('Title', parent=styles['Heading1'], fontSize=18, textColor=colors.HexColor('#F57B00'))
+    
+    # Header
+    elements.append(Paragraph(f"<b>{company_name}</b>", styles['Heading2']))
+    elements.append(Paragraph(f"BUSTA PAGA - {payslip['month']}/{payslip['year']}", title_style))
+    elements.append(Spacer(1, 1*cm))
+    
+    # Employee info
+    elements.append(Paragraph(f"<b>Dipendente:</b> {payslip.get('user_name', '')}", styles['Normal']))
+    elements.append(Paragraph(f"<b>Ruolo:</b> {payslip.get('role', '')}", styles['Normal']))
+    elements.append(Spacer(1, 0.5*cm))
+    
+    # Details table
+    data = [
+        ['Descrizione', 'Valore'],
+        ['Tipo Retribuzione', 'Mensile' if payslip.get('salary_type') == 'monthly' else 'Oraria'],
+    ]
+    
+    if payslip.get('salary_type') == 'hourly':
+        data.append(['Ore Lavorate', str(payslip.get('hours_worked', 0))])
+        data.append(['Tariffa Oraria', f"€ {payslip.get('hourly_rate', 0):.2f}"])
+    else:
+        data.append(['Stipendio Mensile', f"€ {payslip.get('monthly_salary', 0):.2f}"])
+    
+    data.append(['Lordo', f"€ {payslip.get('gross_salary', 0):.2f}"])
+    data.append([f"Ritenute ({payslip.get('tax_percentage', 0)}%)", f"€ {payslip.get('tax_amount', 0):.2f}"])
+    data.append(['NETTO', f"€ {payslip.get('net_salary', 0):.2f}"])
+    
+    table = Table(data, colWidths=[10*cm, 6*cm])
+    table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#F57B00')),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+        ('ALIGN', (1, 0), (-1, -1), 'RIGHT'),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, -1), 10),
+        ('BOTTOMPADDING', (0, 0), (-1, 0), 10),
+        ('TOPPADDING', (0, 0), (-1, 0), 10),
+        ('GRID', (0, 0), (-1, -1), 0.5, colors.gray),
+        ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#FFF5EB')),
+        ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+    ]))
+    elements.append(table)
+    
+    doc.build(elements)
+    buffer.seek(0)
+    
+    return StreamingResponse(
+        buffer,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename=BustaPaga_{payslip.get('user_name', '')}_{payslip['month']}_{payslip['year']}.pdf"}
+    )
+
 # ============ OPERAIO SELF-SERVICE ============
 
 @api_router.post("/operaio/presenza", response_model=PresenzaResponse)
@@ -916,9 +1216,17 @@ async def create_fattura(data: FatturaCreate, user: dict = Depends(require_role(
     # Calculate totals
     items = [item.model_dump() for item in data.items]
     subtotal = sum(item["quantity"] * item["unit_price"] for item in items)
+    
+    # Calculate labor total for FV invoices
+    labor_total = None
+    if data.invoice_type == "FV" and data.labor_hours and data.labor_rate:
+        labor_total = data.labor_hours * data.labor_rate
+    
+    # Calculate tax on materials + labor
+    base_for_tax = subtotal + (labor_total or 0)
     tax_rate = 22.0
-    tax_amount = subtotal * (tax_rate / 100)
-    total = subtotal + tax_amount
+    tax_amount = base_for_tax * (tax_rate / 100)
+    total = base_for_tax + tax_amount
     
     new_fattura = {
         "id": str(uuid.uuid4()),
@@ -928,7 +1236,11 @@ async def create_fattura(data: FatturaCreate, user: dict = Depends(require_role(
         "client_name": data.client_name,
         "client_address": data.client_address,
         "client_vat": data.client_vat,
+        "invoice_type": data.invoice_type,
         "items": items,
+        "labor_hours": data.labor_hours if data.invoice_type == "FV" else None,
+        "labor_rate": data.labor_rate if data.invoice_type == "FV" else None,
+        "labor_total": labor_total,
         "subtotal": subtotal,
         "tax_rate": tax_rate,
         "tax_amount": tax_amount,
@@ -1456,9 +1768,15 @@ async def set_company_config(data: dict, user: dict = Depends(require_role("diri
 
 class FixedCostCreate(BaseModel):
     name: str
-    category: str  # rent, utilities, insurance, leasing, admin_salaries, other_costs
+    category: str  # rent, utilities, insurance, leasing, admin_salaries, other_costs, or custom
     monthly_amount: float
     currency: str = "EUR"
+    supplier_name: Optional[str] = None
+    supplier_vat: Optional[str] = None
+    invoice_number: Optional[str] = None
+    invoice_date: Optional[str] = None
+    invoice_due_date: Optional[str] = None
+    invoice_file_url: Optional[str] = None
     notes: Optional[str] = None
 
 class FixedCostResponse(BaseModel):
@@ -1467,8 +1785,50 @@ class FixedCostResponse(BaseModel):
     category: str
     monthly_amount: float
     currency: str
+    supplier_name: Optional[str] = None
+    supplier_vat: Optional[str] = None
+    invoice_number: Optional[str] = None
+    invoice_date: Optional[str] = None
+    invoice_due_date: Optional[str] = None
+    invoice_file_url: Optional[str] = None
     notes: Optional[str] = None
     created_at: str
+
+# ============ COST CATEGORIES ============
+
+@api_router.get("/cost-categories")
+async def get_cost_categories(user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Get all cost categories including custom ones"""
+    default_categories = ["rent", "utilities", "insurance", "leasing", "admin_salaries", "other_costs"]
+    custom = await db.cost_categories.find({}, {"_id": 0}).to_list(100)
+    custom_names = [c["name"] for c in custom]
+    return {"default": default_categories, "custom": custom_names}
+
+@api_router.post("/cost-categories")
+async def create_cost_category(data: dict, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Create a custom cost category"""
+    name = data.get("name", "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Nome categoria richiesto")
+    
+    existing = await db.cost_categories.find_one({"name": name})
+    if existing:
+        raise HTTPException(status_code=400, detail="Categoria già esistente")
+    
+    new_cat = {
+        "id": str(uuid.uuid4()),
+        "name": name,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.cost_categories.insert_one(new_cat)
+    return {"message": "Categoria creata", "name": name}
+
+@api_router.delete("/cost-categories/{name}")
+async def delete_cost_category(name: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    result = await db.cost_categories.delete_one({"name": name})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Categoria non trovata")
+    return {"message": "Eliminata"}
 
 @api_router.get("/fixed-costs", response_model=List[FixedCostResponse])
 async def get_fixed_costs(user: dict = Depends(require_role("dirigente", "finanze"))):
@@ -1483,11 +1843,38 @@ async def create_fixed_cost(data: FixedCostCreate, user: dict = Depends(require_
         "category": data.category,
         "monthly_amount": data.monthly_amount,
         "currency": data.currency,
+        "supplier_name": data.supplier_name,
+        "supplier_vat": data.supplier_vat,
+        "invoice_number": data.invoice_number,
+        "invoice_date": data.invoice_date,
+        "invoice_due_date": data.invoice_due_date,
+        "invoice_file_url": data.invoice_file_url,
         "notes": data.notes,
         "created_at": datetime.now(timezone.utc).isoformat()
     }
     await db.fixed_costs.insert_one(new_cost)
     return FixedCostResponse(**new_cost)
+
+@api_router.put("/fixed-costs/{cost_id}", response_model=FixedCostResponse)
+async def update_fixed_cost(cost_id: str, data: FixedCostCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    update_data = {
+        "name": data.name,
+        "category": data.category,
+        "monthly_amount": data.monthly_amount,
+        "currency": data.currency,
+        "supplier_name": data.supplier_name,
+        "supplier_vat": data.supplier_vat,
+        "invoice_number": data.invoice_number,
+        "invoice_date": data.invoice_date,
+        "invoice_due_date": data.invoice_due_date,
+        "invoice_file_url": data.invoice_file_url,
+        "notes": data.notes
+    }
+    result = await db.fixed_costs.update_one({"id": cost_id}, {"$set": update_data})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Costo non trovato")
+    updated = await db.fixed_costs.find_one({"id": cost_id}, {"_id": 0})
+    return FixedCostResponse(**updated)
 
 @api_router.delete("/fixed-costs/{cost_id}")
 async def delete_fixed_cost(cost_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):

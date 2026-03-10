@@ -389,6 +389,51 @@ const translations = {
     month: "Mese",
     deleted: "Eliminato",
     delete_confirm: "Sei sicuro di voler eliminare?",
+    
+    // New: Cost Categories
+    manage_categories: "Gestisci Categorie",
+    cost_categories: "Categorie Costi",
+    new_category_name: "Nome nuova categoria",
+    default_categories: "Categorie Predefinite",
+    custom_categories: "Categorie Personalizzate",
+    select_category: "Seleziona categoria",
+    supplier_info: "Informazioni Fornitore",
+    supplier_name: "Nome Fornitore",
+    supplier: "Fornitore",
+    invoice_info: "Informazioni Fattura",
+    invoice_date: "Data Fattura",
+    total_costs: "Costi Totali",
+    yearly: "Annuale",
+    
+    // New: Payroll
+    payroll: "Buste Paga",
+    employee_salary_management: "Gestione Stipendi Dipendenti",
+    salary_config: "Configurazione Paghe",
+    payslips: "Buste Paga",
+    configure_salary: "Configura Stipendio",
+    select_employee: "Seleziona Dipendente",
+    salary_type: "Tipo Retribuzione",
+    monthly_salary: "Stipendio Mensile",
+    not_configured: "Non Configurato",
+    generate_payslips: "Genera Buste Paga",
+    payslips_generated: "buste paga generate",
+    no_payslips: "Nessuna busta paga",
+    generate_payslips_hint: "Clicca 'Genera Buste Paga' per creare le buste del mese",
+    net_salary: "Stipendio Netto",
+    gross_salary: "Stipendio Lordo",
+    approved: "Approvato",
+    
+    // New: Invoice Types
+    invoice_type: "Tipo Fattura",
+    supply_only: "Fornitura (F)",
+    supply_and_labor: "Fornitura + Manodopera (F.V)",
+    labor_hours: "Ore Manodopera",
+    labor_rate: "Tariffa Oraria",
+    labor_total: "Totale Manodopera",
+    
+    // New: Assignment Edit
+    edit_assignment: "Modifica Assegnazione",
+    assignment_updated: "Assegnazione aggiornata",
   },
   
   al: {
@@ -779,6 +824,50 @@ const translations = {
     month: "Muaj",
     deleted: "U fshi",
     delete_confirm: "Jeni të sigurt që dëshironi të fshini?",
+    
+    // New: Cost Categories
+    manage_categories: "Menaxho Kategoritë",
+    cost_categories: "Kategoritë e Kostove",
+    new_category_name: "Emri i kategorisë së re",
+    default_categories: "Kategoritë e Paracaktuara",
+    custom_categories: "Kategori të Personalizuara",
+    select_category: "Zgjidh kategorinë",
+    supplier_info: "Informacione mbi Furnitorin",
+    supplier_name: "Emri i Furnitorit",
+    supplier: "Furnitori",
+    invoice_info: "Informacione mbi Faturën",
+    invoice_date: "Data e Faturës",
+    yearly: "Vjetore",
+    
+    // New: Payroll
+    payroll: "Listat e Pagave",
+    employee_salary_management: "Menaxhimi i Pagave të Punonjësve",
+    salary_config: "Konfigurimi i Pagave",
+    payslips: "Listat e Pagave",
+    configure_salary: "Konfiguro Pagën",
+    select_employee: "Zgjidh Punonjësin",
+    salary_type: "Lloji i Pagës",
+    monthly_salary: "Paga Mujore",
+    not_configured: "Jo e Konfiguruar",
+    generate_payslips: "Gjenero Listat e Pagave",
+    payslips_generated: "lista pagash të gjeneruara",
+    no_payslips: "Nuk ka lista pagash",
+    generate_payslips_hint: "Kliko 'Gjenero Listat e Pagave' për të krijuar listat e muajit",
+    net_salary: "Paga Neto",
+    gross_salary: "Paga Bruto",
+    approved: "Miratuar",
+    
+    // New: Invoice Types
+    invoice_type: "Lloji i Faturës",
+    supply_only: "Furnizim (F)",
+    supply_and_labor: "Furnizim + Punë Dore (F.V)",
+    labor_hours: "Orët e Punës",
+    labor_rate: "Tarifa Orare",
+    labor_total: "Totali i Punës",
+    
+    // New: Assignment Edit
+    edit_assignment: "Ndrysho Caktimin",
+    assignment_updated: "Caktimi u përditësua",
   },
   
   en: {
@@ -1169,6 +1258,50 @@ const translations = {
     month: "Month",
     deleted: "Deleted",
     delete_confirm: "Are you sure you want to delete?",
+    
+    // New: Cost Categories
+    manage_categories: "Manage Categories",
+    cost_categories: "Cost Categories",
+    new_category_name: "New category name",
+    default_categories: "Default Categories",
+    custom_categories: "Custom Categories",
+    select_category: "Select category",
+    supplier_info: "Supplier Information",
+    supplier_name: "Supplier Name",
+    supplier: "Supplier",
+    invoice_info: "Invoice Information",
+    invoice_date: "Invoice Date",
+    yearly: "Yearly",
+    
+    // New: Payroll
+    payroll: "Payroll",
+    employee_salary_management: "Employee Salary Management",
+    salary_config: "Salary Configuration",
+    payslips: "Payslips",
+    configure_salary: "Configure Salary",
+    select_employee: "Select Employee",
+    salary_type: "Salary Type",
+    monthly_salary: "Monthly Salary",
+    not_configured: "Not Configured",
+    generate_payslips: "Generate Payslips",
+    payslips_generated: "payslips generated",
+    no_payslips: "No payslips",
+    generate_payslips_hint: "Click 'Generate Payslips' to create payslips for the month",
+    net_salary: "Net Salary",
+    gross_salary: "Gross Salary",
+    approved: "Approved",
+    
+    // New: Invoice Types
+    invoice_type: "Invoice Type",
+    supply_only: "Supply (F)",
+    supply_and_labor: "Supply + Labor (F.V)",
+    labor_hours: "Labor Hours",
+    labor_rate: "Hourly Rate",
+    labor_total: "Labor Total",
+    
+    // New: Assignment Edit
+    edit_assignment: "Edit Assignment",
+    assignment_updated: "Assignment updated",
   }
 };
 

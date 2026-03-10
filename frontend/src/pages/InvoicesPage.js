@@ -45,6 +45,9 @@ const InvoicesPage = () => {
     admin_costs_enabled: false,
     admin_costs_rate: 5,
     currency: 'EUR',
+    invoice_type: 'F', // F = Fornitura, FV = Fornitura + Manodopera
+    labor_hours: 0,
+    labor_rate: 25,
     items: [{ description: '', quantity: 1, unit_price: 0, unit: 'pz' }]
   });
 
@@ -83,12 +86,16 @@ const InvoicesPage = () => {
     const subtotal = formData.items.reduce((sum, item) => 
       sum + (item.quantity * item.unit_price), 0
     );
-    const ivaRate = formData.iva_rate || 20;
-    const tax = subtotal * (ivaRate / 100);
-    const adminCosts = formData.admin_costs_enabled 
-      ? subtotal * ((formData.admin_costs_rate || 0) / 100)
+    const laborTotal = formData.invoice_type === 'FV' 
+      ? (formData.labor_hours || 0) * (formData.labor_rate || 0)
       : 0;
-    return { subtotal, tax, adminCosts, total: subtotal + tax + adminCosts, ivaRate };
+    const baseTotal = subtotal + laborTotal;
+    const ivaRate = formData.iva_rate || 20;
+    const tax = baseTotal * (ivaRate / 100);
+    const adminCosts = formData.admin_costs_enabled 
+      ? baseTotal * ((formData.admin_costs_rate || 0) / 100)
+      : 0;
+    return { subtotal, laborTotal, tax, adminCosts, total: baseTotal + tax + adminCosts, ivaRate };
   };
 
   const handleSubmit = async (e) => {
@@ -99,6 +106,9 @@ const InvoicesPage = () => {
       await axios.post(`${API}/fatture`, {
         ...formData,
         subtotal: totals.subtotal,
+        labor_hours: formData.invoice_type === 'FV' ? formData.labor_hours : null,
+        labor_rate: formData.invoice_type === 'FV' ? formData.labor_rate : null,
+        labor_total: totals.laborTotal || null,
         tax_rate: totals.ivaRate,
         tax_amount: totals.tax,
         admin_costs_amount: totals.adminCosts,
@@ -402,7 +412,54 @@ const InvoicesPage = () => {
             </SelectContent>
           </Select>
         </div>
+        <div>
+          <Label>{t('invoice_type')}</Label>
+          <Select value={formData.invoice_type} onValueChange={(v) => setFormData({...formData, invoice_type: v})}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="F">{t('supply_only')}</SelectItem>
+              <SelectItem value="FV">{t('supply_and_labor')}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
+
+      {/* Labor Section (only for FV type) */}
+      {formData.invoice_type === 'FV' && (
+        <div className="p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-sm">
+          <h3 className="font-semibold text-blue-700 dark:text-blue-400 mb-3">{t('labor_total')}</h3>
+          <div className="grid grid-cols-3 gap-4">
+            <div>
+              <Label>{t('labor_hours')}</Label>
+              <Input
+                type="number"
+                min="0"
+                step="0.5"
+                value={formData.labor_hours}
+                onChange={(e) => setFormData({...formData, labor_hours: parseFloat(e.target.value) || 0})}
+              />
+            </div>
+            <div>
+              <Label>{t('labor_rate')} (€/h)</Label>
+              <Input
+                type="number"
+                min="0"
+                step="0.5"
+                value={formData.labor_rate}
+                onChange={(e) => setFormData({...formData, labor_rate: parseFloat(e.target.value) || 0})}
+              />
+            </div>
+            <div>
+              <Label>{t('labor_total')}</Label>
+              <div className="h-10 flex items-center font-mono font-bold text-blue-600">
+                €{(formData.labor_hours * formData.labor_rate).toFixed(2)}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Items */}
       <div className="space-y-4">
@@ -458,9 +515,15 @@ const InvoicesPage = () => {
       {/* Totals */}
       <div className="border-t pt-4 space-y-3">
         <div className="flex justify-between text-sm">
-          <span>{t('subtotal')}</span>
+          <span>{t('subtotal')} ({t('materials')})</span>
           <span className="font-mono">{formatCurrency(totals.subtotal)}</span>
         </div>
+        {formData.invoice_type === 'FV' && totals.laborTotal > 0 && (
+          <div className="flex justify-between text-sm text-blue-600">
+            <span>{t('labor_total')} ({formData.labor_hours}h x €{formData.labor_rate})</span>
+            <span className="font-mono">{formatCurrency(totals.laborTotal)}</span>
+          </div>
+        )}
         <div className="flex items-center justify-between text-sm">
           <div className="flex items-center gap-2">
             <span>{t('iva_percentage')}</span>
