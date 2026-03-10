@@ -8,22 +8,29 @@ import { Progress } from '../components/ui/progress';
 import { Badge } from '../components/ui/badge';
 import { 
   Building2, Users, Package, MessageSquare, TrendingUp, 
-  AlertTriangle, Clock, Euro, ChevronRight, Plus
+  AlertTriangle, Clock, Euro, ChevronRight, Plus, Warehouse,
+  ShoppingCart, DollarSign
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import { 
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
+  PieChart, Pie, Cell, LineChart, Line, Legend, Area, AreaChart
+} from 'recharts';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const SupervisorDashboard = () => {
   const { t } = useLanguage();
-  const { user } = useAuth();
+  const { user, isDirigente, isFinanze } = useAuth();
   const navigate = useNavigate();
   const [stats, setStats] = useState(null);
+  const [financialStats, setFinancialStats] = useState(null);
   const [cantieri, setCantieri] = useState([]);
   const [materialiPending, setMaterialiPending] = useState([]);
   const [recentFeedback, setRecentFeedback] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  const canViewFinancials = isDirigente || isFinanze;
 
   useEffect(() => {
     fetchData();
@@ -31,17 +38,28 @@ const SupervisorDashboard = () => {
 
   const fetchData = async () => {
     try {
-      const [statsRes, cantieriRes, materialiRes, feedbackRes] = await Promise.all([
+      const requests = [
         axios.get(`${API}/stats/dashboard`),
         axios.get(`${API}/cantieri?status=attivo`),
         axios.get(`${API}/materiali?is_missing=true`),
         axios.get(`${API}/feedback`)
-      ]);
+      ];
       
-      setStats(statsRes.data);
-      setCantieri(cantieriRes.data);
-      setMaterialiPending(materialiRes.data.filter(m => m.status === 'pending').slice(0, 5));
-      setRecentFeedback(feedbackRes.data.slice(0, 5));
+      // Add financial stats request for dirigente/finanze
+      if (canViewFinancials) {
+        requests.push(axios.get(`${API}/stats/financial-dashboard`));
+      }
+      
+      const results = await Promise.all(requests);
+      
+      setStats(results[0].data);
+      setCantieri(results[1].data);
+      setMaterialiPending(results[2].data.filter(m => m.status === 'pending').slice(0, 5));
+      setRecentFeedback(results[3].data.slice(0, 5));
+      
+      if (canViewFinancials && results[4]) {
+        setFinancialStats(results[4].data);
+      }
     } catch (err) {
       console.error('Error fetching dashboard data:', err);
     } finally {
@@ -49,7 +67,8 @@ const SupervisorDashboard = () => {
     }
   };
 
-  const COLORS = ['#0066FF', '#FF5722', '#10B981', '#F59E0B'];
+  const COLORS = ['#0066FF', '#FF5722', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899'];
+  const STOCK_COLORS = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6'];
 
   const progressData = cantieri.map(c => ({
     name: c.name.substring(0, 15),
@@ -277,6 +296,159 @@ const SupervisorDashboard = () => {
           </CardContent>
         </Card>
       </div>
+
+      {/* Financial Charts Row - Only for Dirigente/Finanze */}
+      {canViewFinancials && financialStats && (
+        <div className="space-y-4">
+          {/* Financial Summary Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <Card className="bg-gradient-to-br from-blue-500 to-blue-600 text-white rounded-sm">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-medium opacity-80 uppercase">{t('stock_value') || 'Valore Stock'}</p>
+                    <p className="text-2xl font-bold mt-1">€{financialStats.totals?.stock_value?.toLocaleString()}</p>
+                  </div>
+                  <Warehouse className="w-8 h-8 opacity-80" />
+                </div>
+              </CardContent>
+            </Card>
+            
+            <Card className="bg-gradient-to-br from-emerald-500 to-emerald-600 text-white rounded-sm">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-medium opacity-80 uppercase">{t('sales_6m') || 'Vendite 6 Mesi'}</p>
+                    <p className="text-2xl font-bold mt-1">€{financialStats.totals?.vendite_6m?.toLocaleString()}</p>
+                  </div>
+                  <Euro className="w-8 h-8 opacity-80" />
+                </div>
+              </CardContent>
+            </Card>
+            
+            <Card className="bg-gradient-to-br from-orange-500 to-orange-600 text-white rounded-sm">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-medium opacity-80 uppercase">{t('purchases_6m') || 'Acquisti 6 Mesi'}</p>
+                    <p className="text-2xl font-bold mt-1">€{financialStats.totals?.acquisti_6m?.toLocaleString()}</p>
+                  </div>
+                  <ShoppingCart className="w-8 h-8 opacity-80" />
+                </div>
+              </CardContent>
+            </Card>
+            
+            <Card className={`bg-gradient-to-br ${financialStats.totals?.margine_6m >= 0 ? 'from-green-500 to-green-600' : 'from-red-500 to-red-600'} text-white rounded-sm`}>
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-medium opacity-80 uppercase">{t('margin_6m') || 'Margine 6 Mesi'}</p>
+                    <p className="text-2xl font-bold mt-1">€{financialStats.totals?.margine_6m?.toLocaleString()}</p>
+                  </div>
+                  <DollarSign className="w-8 h-8 opacity-80" />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+          
+          {/* Financial Charts */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* Stock per Magazzino */}
+            <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+              <CardHeader className="pb-2">
+                <CardTitle className="font-barlow text-lg font-bold text-slate-800 dark:text-white uppercase tracking-tight flex items-center gap-2">
+                  <Warehouse className="w-5 h-5 text-blue-500" />
+                  {t('stock_per_warehouse') || 'Stock per Magazzino'}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {financialStats.stock_per_magazzino?.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={200}>
+                    <PieChart>
+                      <Pie
+                        data={financialStats.stock_per_magazzino}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={40}
+                        outerRadius={70}
+                        paddingAngle={5}
+                        dataKey="value"
+                        label={({ name, value }) => `${name}: €${value}`}
+                        labelLine={false}
+                      >
+                        {financialStats.stock_per_magazzino.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={STOCK_COLORS[index % STOCK_COLORS.length]} />
+                        ))}
+                      </Pie>
+                      <Tooltip formatter={(value) => `€${value.toLocaleString()}`} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="h-[200px] flex items-center justify-center text-slate-500">
+                    {t('no_stock') || 'Nessun stock'}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Acquisti per Fornitore */}
+            <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+              <CardHeader className="pb-2">
+                <CardTitle className="font-barlow text-lg font-bold text-slate-800 dark:text-white uppercase tracking-tight flex items-center gap-2">
+                  <ShoppingCart className="w-5 h-5 text-orange-500" />
+                  {t('purchases_per_supplier') || 'Acquisti per Fornitore'}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {financialStats.acquisti_per_fornitore?.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={200}>
+                    <BarChart data={financialStats.acquisti_per_fornitore} layout="vertical">
+                      <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+                      <XAxis type="number" tick={{ fill: '#64748b', fontSize: 10 }} />
+                      <YAxis dataKey="name" type="category" tick={{ fill: '#64748b', fontSize: 10 }} width={80} />
+                      <Tooltip formatter={(value) => `€${value.toLocaleString()}`} />
+                      <Bar dataKey="value" fill="#F59E0B" radius={[0, 4, 4, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="h-[200px] flex items-center justify-center text-slate-500">
+                    {t('no_data') || 'Nessun dato'}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Trend Vendite vs Acquisti */}
+            <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+              <CardHeader className="pb-2">
+                <CardTitle className="font-barlow text-lg font-bold text-slate-800 dark:text-white uppercase tracking-tight flex items-center gap-2">
+                  <TrendingUp className="w-5 h-5 text-emerald-500" />
+                  {t('sales_vs_purchases') || 'Vendite vs Acquisti'}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {financialStats.trend_vendite_acquisti?.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={200}>
+                    <AreaChart data={financialStats.trend_vendite_acquisti}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+                      <XAxis dataKey="month" tick={{ fill: '#64748b', fontSize: 10 }} />
+                      <YAxis tick={{ fill: '#64748b', fontSize: 10 }} />
+                      <Tooltip formatter={(value) => `€${value.toLocaleString()}`} />
+                      <Legend />
+                      <Area type="monotone" dataKey="vendite" stackId="1" stroke="#10B981" fill="#10B981" fillOpacity={0.6} name={t('sales') || 'Vendite'} />
+                      <Area type="monotone" dataKey="acquisti" stackId="2" stroke="#F59E0B" fill="#F59E0B" fillOpacity={0.6} name={t('purchases') || 'Acquisti'} />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="h-[200px] flex items-center justify-center text-slate-500">
+                    {t('no_data') || 'Nessun dato'}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      )}
 
       {/* Bottom Row - Lists */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

@@ -3294,6 +3294,86 @@ async def get_dashboard_stats(user: dict = Depends(get_current_user)):
             "unread_messages": unread_messages
         }
 
+@api_router.get("/stats/financial-dashboard")
+async def get_financial_dashboard_stats(user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Get financial dashboard statistics for charts"""
+    
+    # 1. Stock per magazzino
+    magazzini = await db.magazzini.find({}, {"_id": 0, "id": 1, "name": 1}).to_list(100)
+    stock_per_magazzino = []
+    for m in magazzini:
+        stock_items = await db.stock.find({"magazzino_id": m["id"]}, {"_id": 0}).to_list(1000)
+        total_value = sum(item.get("quantity", 0) * item.get("unit_price", 0) for item in stock_items)
+        total_items = len(stock_items)
+        stock_per_magazzino.append({
+            "name": m["name"],
+            "value": round(total_value, 2),
+            "items": total_items
+        })
+    
+    # 2. Acquisti mensili per fornitore (ultimi 6 mesi)
+    six_months_ago = (datetime.now(timezone.utc) - timedelta(days=180)).isoformat()
+    fatture_acquisto = await db.fatture_acquisto.find(
+        {"created_at": {"$gte": six_months_ago}},
+        {"_id": 0, "fornitore_id": 1, "fornitore_name": 1, "subtotal": 1, "created_at": 1}
+    ).to_list(1000)
+    
+    acquisti_per_fornitore = {}
+    for fa in fatture_acquisto:
+        fornitore = fa.get("fornitore_name", "N/A")
+        if fornitore not in acquisti_per_fornitore:
+            acquisti_per_fornitore[fornitore] = 0
+        acquisti_per_fornitore[fornitore] += fa.get("subtotal", 0)
+    
+    acquisti_chart = [
+        {"name": k, "value": round(v, 2)} 
+        for k, v in sorted(acquisti_per_fornitore.items(), key=lambda x: -x[1])[:10]
+    ]
+    
+    # 3. Trend costi acquisto vs vendite (ultimi 6 mesi)
+    trend_data = []
+    for i in range(6):
+        month_date = datetime.now(timezone.utc) - timedelta(days=30 * (5-i))
+        month_start = month_date.replace(day=1).strftime("%Y-%m")
+        month_label = month_date.strftime("%b %Y")
+        
+        # Fatture vendita del mese
+        vendite = await db.fatture.find({
+            "created_at": {"$regex": f"^{month_start}"},
+            "status": {"$ne": "cancelled"}
+        }, {"_id": 0, "total": 1}).to_list(1000)
+        totale_vendite = sum(f.get("total", 0) for f in vendite)
+        
+        # Fatture acquisto del mese
+        acquisti = await db.fatture_acquisto.find({
+            "created_at": {"$regex": f"^{month_start}"}
+        }, {"_id": 0, "subtotal": 1}).to_list(1000)
+        totale_acquisti = sum(f.get("subtotal", 0) for f in acquisti)
+        
+        trend_data.append({
+            "month": month_label,
+            "vendite": round(totale_vendite, 2),
+            "acquisti": round(totale_acquisti, 2),
+            "margine": round(totale_vendite - totale_acquisti, 2)
+        })
+    
+    # 4. Summary totals
+    totale_stock = sum(s["value"] for s in stock_per_magazzino)
+    totale_vendite_6m = sum(t["vendite"] for t in trend_data)
+    totale_acquisti_6m = sum(t["acquisti"] for t in trend_data)
+    
+    return {
+        "stock_per_magazzino": stock_per_magazzino,
+        "acquisti_per_fornitore": acquisti_chart,
+        "trend_vendite_acquisti": trend_data,
+        "totals": {
+            "stock_value": round(totale_stock, 2),
+            "vendite_6m": round(totale_vendite_6m, 2),
+            "acquisti_6m": round(totale_acquisti_6m, 2),
+            "margine_6m": round(totale_vendite_6m - totale_acquisti_6m, 2)
+        }
+    }
+
 # ============ SEED DATA ============
 
 @api_router.post("/seed")

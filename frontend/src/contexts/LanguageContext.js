@@ -532,6 +532,17 @@ const translations = {
     upload_error: "Errore upload",
     file: "File",
     item: "Articolo",
+    
+    // Dashboard Financial Charts
+    stock_value: "Valore Stock",
+    sales_6m: "Vendite 6 Mesi",
+    purchases_6m: "Acquisti 6 Mesi",
+    margin_6m: "Margine 6 Mesi",
+    stock_per_warehouse: "Stock per Magazzino",
+    purchases_per_supplier: "Acquisti per Fornitore",
+    sales_vs_purchases: "Vendite vs Acquisti",
+    sales: "Vendite",
+    purchases: "Acquisti",
   },
   
   al: {
@@ -1062,6 +1073,17 @@ const translations = {
     upload_error: "Gabim në ngarkim",
     file: "Skedari",
     item: "Artikulli",
+    
+    // Dashboard Financial Charts
+    stock_value: "Vlera e Stokut",
+    sales_6m: "Shitjet 6 Muaj",
+    purchases_6m: "Blerjet 6 Muaj",
+    margin_6m: "Marzhi 6 Muaj",
+    stock_per_warehouse: "Stoku për Magazinë",
+    purchases_per_supplier: "Blerjet për Furnitor",
+    sales_vs_purchases: "Shitjet vs Blerjet",
+    sales: "Shitjet",
+    purchases: "Blerjet",
   },
   
   en: {
@@ -1592,6 +1614,17 @@ const translations = {
     upload_error: "Upload error",
     file: "File",
     item: "Item",
+    
+    // Dashboard Financial Charts
+    stock_value: "Stock Value",
+    sales_6m: "Sales 6 Months",
+    purchases_6m: "Purchases 6 Months",
+    margin_6m: "Margin 6 Months",
+    stock_per_warehouse: "Stock per Warehouse",
+    purchases_per_supplier: "Purchases per Supplier",
+    sales_vs_purchases: "Sales vs Purchases",
+    sales: "Sales",
+    purchases: "Purchases",
   }
 };
 

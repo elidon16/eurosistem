@@ -96,6 +96,11 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
   - Trasferimento stock da magazzino a cantiere o altro magazzino
   - Tracciamento movimenti stock
   - Blocco eliminazione magazzini con stock presente
+- ✅ **Dashboard Finanziaria con Grafici**:
+  - 4 Card riepilogative: Valore Stock, Vendite 6M, Acquisti 6M, Margine 6M
+  - Grafico Donut: Stock per Magazzino
+  - Grafico Bar: Acquisti per Fornitore (top 10)
+  - Grafico Area: Trend Vendite vs Acquisti (6 mesi)
 
 ### v3.2 (Data: 2026-03-10)
 - ✅ **Costi Fissi Potenziati**:
