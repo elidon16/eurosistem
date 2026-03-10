@@ -919,7 +919,8 @@ async def upload_photo(file: UploadFile = File(...), user: dict = Depends(requir
 # ============ MATERIALI ============
 
 @api_router.post("/materiali", response_model=MaterialeResponse)
-async def create_materiale_request(data: MaterialeRequest, user: dict = Depends(require_role("dirigente", "supervisor", "capo_cantiere"))):
+async def create_materiale_request(data: MaterialeRequest, user: dict = Depends(get_current_user)):
+    """Tutti i dipendenti possono segnalare materiale mancante"""
     cantiere = await db.cantieri.find_one({"id": data.cantiere_id}, {"_id": 0})
     if not cantiere:
         raise HTTPException(status_code=404, detail="Cantiere non trovato")
@@ -943,9 +944,9 @@ async def create_materiale_request(data: MaterialeRequest, user: dict = Depends(
     
     # Create notification for supervisors and dirigenti
     await create_notification_for_roles(
-        ["dirigente", "supervisor"],
+        ["dirigente", "supervisor", "finanze"],
         "Richiesta Materiale",
-        f"Nuovo materiale richiesto per {cantiere['name']}: {data.product_name}",
+        f"Nuovo materiale richiesto per {cantiere['name']}: {data.product_name} (da {user['full_name']})",
         "materiale"
     )
     

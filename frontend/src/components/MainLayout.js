@@ -11,7 +11,7 @@ import {
   FileText, Settings, LogOut, Menu, X, Bell, Zap,
   MessageSquare, ChevronDown, AlertTriangle, CalendarDays,
   Euro, DollarSign, TrendingUp, Wallet, ClipboardList,
-  Truck, Warehouse, ShoppingCart, Bot
+  Truck, Warehouse, ShoppingCart, Bot, PackageSearch
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -97,6 +97,9 @@ const MainLayout = ({ children }) => {
 
     // Chat for everyone
     links.push({ to: '/chat', icon: MessageSquare, label: t('chat') });
+    
+    // Missing materials for everyone
+    links.push({ to: '/missing-materials', icon: PackageSearch, label: t('missing_materials') });
     
     // Notifications for everyone
     links.push({ to: '/notifications', icon: Bell, label: t('notifications'), badge: unreadNotifications });
