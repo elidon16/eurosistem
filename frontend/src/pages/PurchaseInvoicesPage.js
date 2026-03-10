@@ -536,7 +536,7 @@ const PurchaseInvoicesPage = () => {
                       <div key={index} className="p-3 border rounded-lg bg-slate-50 dark:bg-slate-800 space-y-3">
                         {/* Item Header */}
                         <div className="grid grid-cols-12 gap-2 items-end">
-                          <div className="col-span-5">
+                          <div className="col-span-4">
                             <Label className="text-xs">{t('description') || 'Descrizione'}</Label>
                             <Input
                               value={item.description}
@@ -547,33 +547,37 @@ const PurchaseInvoicesPage = () => {
                           <div className="col-span-2">
                             <Label className="text-xs">{t('quantity') || 'Qtà Tot.'}</Label>
                             <Input
-                              type="number"
-                              min="0"
-                              step="0.01"
+                              type="text"
+                              inputMode="decimal"
                               value={item.original_quantity}
-                              onChange={(e) => updateItem(index, 'quantity', parseFloat(e.target.value) || 0)}
+                              onChange={(e) => {
+                                const val = e.target.value.replace(',', '.');
+                                updateItem(index, 'quantity', parseFloat(val) || 0);
+                              }}
                             />
                           </div>
                           <div className="col-span-1">
                             <Label className="text-xs">{t('unit') || 'Unità'}</Label>
                             <Input
-                              value={item.unit}
+                              value={item.unit || 'pz'}
                               onChange={(e) => updateItem(index, 'unit', e.target.value)}
                               placeholder="pz"
-                              className="text-xs"
+                              className="text-xs px-1"
                             />
                           </div>
                           <div className="col-span-2">
                             <Label className="text-xs">{t('unit_price') || 'Prezzo'}</Label>
                             <Input
-                              type="number"
-                              min="0"
-                              step="0.01"
+                              type="text"
+                              inputMode="decimal"
                               value={item.unit_price}
-                              onChange={(e) => updateItem(index, 'unit_price', parseFloat(e.target.value) || 0)}
+                              onChange={(e) => {
+                                const val = e.target.value.replace(',', '.');
+                                updateItem(index, 'unit_price', parseFloat(val) || 0);
+                              }}
                             />
                           </div>
-                          <div className="col-span-2 flex gap-1">
+                          <div className="col-span-3 flex gap-1">
                             <div className="flex-1">
                               <Label className="text-xs">{t('total') || 'Totale'}</Label>
                               <Input
@@ -622,11 +626,13 @@ const PurchaseInvoicesPage = () => {
                             <div key={destIndex} className="grid grid-cols-12 gap-2 items-center mb-2">
                               <div className="col-span-2">
                                 <Input
-                                  type="number"
-                                  min="0"
-                                  step="0.01"
+                                  type="text"
+                                  inputMode="decimal"
                                   value={dest.quantity}
-                                  onChange={(e) => updateDestination(index, destIndex, 'quantity', parseFloat(e.target.value) || 0)}
+                                  onChange={(e) => {
+                                    const val = e.target.value.replace(',', '.');
+                                    updateDestination(index, destIndex, 'quantity', parseFloat(val) || 0);
+                                  }}
                                   className="text-sm"
                                   placeholder="Qtà"
                                 />
