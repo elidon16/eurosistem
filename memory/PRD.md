@@ -256,13 +256,27 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 - [ ] GPS tracking operai
 
 ## Known Issues (da verificare)
-- [ ] Pagina Assegnazioni: L'utente ha segnalato problemi con la selezione della data (problema ricorrente, necessita verifica)
-- [ ] Pulsante "+" Costi Fissi: Non apre il dialogo per aggiungere categoria (P0, non ancora risolto)
+- [ ] Pagina Assegnazioni: Testato - funziona correttamente (data 2026-03-10)
+- [ ] Pulsante "+" Costi Fissi: Testato - funziona correttamente (data 2026-03-10)
 
 ## Technical Debt
-- [ ] Refactoring `server.py` (4800+ righe) in moduli separati con APIRouter
-  - Proposta: routers/auth.py, routers/cantieri.py, routers/fatture.py, routers/payroll.py, routers/fornitori.py, routers/magazzini.py
+- [ ] Refactoring `server.py` (5500+ righe) in moduli separati con APIRouter
+  - Proposta: routers/auth.py, routers/cantieri.py, routers/fatture.py, routers/payroll.py, routers/fornitori.py, routers/magazzini.py, routers/cassa.py
   - models.py per i modelli Pydantic
   - schemas.py per le response
 - [ ] Cleanup file obsoleto: `/app/frontend/src/pages/MissingMaterialsPage.js`
-- [ ] CantiereDetailPage.js supera 1300 righe - scomporre in componenti
+- [ ] CantiereDetailPage.js supera 1500 righe - scomporre in componenti
+- [ ] CassaPage.js supera 700 righe - considerare scomposizione
+
+## Database Collections
+- `users` - Utenti e credenziali
+- `cantieri` - Cantieri/progetti
+- `fatture` - Fatture di vendita
+- `fatture_acquisto` - Fatture di acquisto
+- `fornitori` - Fornitori
+- `prodotti` - Catalogo prodotti
+- `magazzini` - Magazzini e stock
+- `preventivi` - Preventivi
+- `clienti` - Clienti
+- `cassa_movimenti` - Movimenti cassa (EUR/LEK, contanti/banca)
+- `permute` - Permute/Klering con proprietà
