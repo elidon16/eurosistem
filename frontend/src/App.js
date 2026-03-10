@@ -32,6 +32,7 @@ import PurchaseInvoicesPage from "./pages/PurchaseInvoicesPage";
 import PurchaseInvoiceDetailPage from "./pages/PurchaseInvoiceDetailPage";
 import PreventiviPage from "./pages/PreventiviPage";
 import AIAssistantPage from "./pages/AIAssistantPage";
+import CassaPage from "./pages/CassaPage";
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
   const { isAuthenticated, user, loading } = useAuth();
@@ -142,6 +143,12 @@ function AppRoutes() {
       <Route path="/fixed-costs" element={
         <ProtectedRoute allowedRoles={['dirigente', 'finanze']}>
           <FixedCostsPage />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/cassa" element={
+        <ProtectedRoute allowedRoles={['dirigente', 'finanze']}>
+          <CassaPage />
         </ProtectedRoute>
       } />
       

@@ -492,6 +492,7 @@ class FatturaCreate(BaseModel):
     notes: Optional[str] = None
     due_date: Optional[str] = None
     is_situazione: bool = False  # Se attivo, genera numero situazione
+    payment_method: str = "contanti"  # 'contanti' o 'banca'
 
 class FatturaResponse(BaseModel):
     id: str
@@ -515,6 +516,7 @@ class FatturaResponse(BaseModel):
     status: str = "draft"
     due_date: Optional[str] = None
     is_situazione: bool = False
+    payment_method: str = "contanti"  # 'contanti' o 'banca'
     created_at: str
 
 # ============ CHAT MODELS ============
@@ -733,6 +735,93 @@ class PreventivoCreate(BaseModel):
     tax_rate: float = 20
     tax_amount: float
     total: float
+
+# ============ CASSA (CASH MANAGEMENT) MODELS ============
+
+class CassaMovimentoCreate(BaseModel):
+    tipo: str  # 'entrata' o 'uscita'
+    importo: float
+    valuta: str  # 'EUR', 'LEK'
+    metodo: str  # 'contanti', 'banca'
+    descrizione: str
+    categoria: Optional[str] = None  # es: 'fattura', 'spesa', 'stipendio', 'altro'
+    riferimento_id: Optional[str] = None  # ID fattura, cantiere, etc
+    riferimento_tipo: Optional[str] = None  # 'fattura', 'cantiere', 'fornitore'
+    data_movimento: Optional[str] = None
+    notes: Optional[str] = None
+
+class CassaMovimentoResponse(BaseModel):
+    id: str
+    tipo: str
+    importo: float
+    valuta: str
+    metodo: str
+    descrizione: str
+    categoria: Optional[str] = None
+    riferimento_id: Optional[str] = None
+    riferimento_tipo: Optional[str] = None
+    data_movimento: str
+    notes: Optional[str] = None
+    created_by: str
+    created_by_name: Optional[str] = None
+    created_at: str
+
+class PermutaProprietaCreate(BaseModel):
+    tipo: str  # 'proprieta' o 'materiale'
+    descrizione: str
+    mq: Optional[float] = None
+    prezzo_mq: Optional[float] = None
+    totale: float
+    valore_stimato: Optional[float] = None
+    indirizzo: Optional[str] = None
+    notes: Optional[str] = None
+
+class PermutaPagamentoCreate(BaseModel):
+    data_pagamento: str
+    importo: float
+    importo_contanti: float = 0
+    importo_banca: float = 0
+    notes: Optional[str] = None
+
+class PermutaCreate(BaseModel):
+    cantiere_id: Optional[str] = None
+    cliente_id: Optional[str] = None
+    cliente_nome: str
+    descrizione: str
+    valore_totale: float  # Valore totale della permuta
+    proprieta: List[PermutaProprietaCreate]
+    notes: Optional[str] = None
+
+class PermutaProprietaResponse(BaseModel):
+    id: str
+    tipo: str
+    descrizione: str
+    mq: Optional[float] = None
+    prezzo_mq: Optional[float] = None
+    totale: float
+    valore_stimato: Optional[float] = None
+    indirizzo: Optional[str] = None
+    notes: Optional[str] = None
+    venduto: bool = False
+    data_vendita: Optional[str] = None
+    prezzo_vendita: Optional[float] = None
+    numero_rate: Optional[int] = None
+    pagamenti: List[dict] = []
+
+class PermutaResponse(BaseModel):
+    id: str
+    cantiere_id: Optional[str] = None
+    cantiere_name: Optional[str] = None
+    cliente_id: Optional[str] = None
+    cliente_nome: str
+    descrizione: str
+    valore_totale: float
+    proprieta: List[PermutaProprietaResponse]
+    status: str  # 'attivo', 'completato', 'annullato'
+    notes: Optional[str] = None
+    created_by: str
+    created_by_name: Optional[str] = None
+    created_at: str
 
 # ============ AUTH HELPERS ============
 
@@ -1959,6 +2048,7 @@ async def create_fattura(data: FatturaCreate, user: dict = Depends(require_role(
         "notes": data.notes,
         "status": "draft",
         "due_date": data.due_date,
+        "payment_method": data.payment_method,
         "created_at": datetime.now(timezone.utc).isoformat()
     }
     await db.fatture.insert_one(new_fattura)
@@ -5432,6 +5522,344 @@ async def clear_ai_chat_history(session_id: str, user: dict = Depends(get_curren
     """Clear chat history for a session"""
     await db.ai_chat_history.delete_many({"session_id": session_id})
     return {"message": "Cronologia eliminata"}
+
+# ============ CASSA (CASH MANAGEMENT) ROUTES ============
+
+@api_router.get("/cassa/saldo")
+async def get_saldo_cassa(user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Get current cash balances for EUR and LEK, both cash and bank"""
+    pipeline_eur = [
+        {"$match": {"valuta": "EUR"}},
+        {"$group": {
+            "_id": "$metodo",
+            "entrate": {"$sum": {"$cond": [{"$eq": ["$tipo", "entrata"]}, "$importo", 0]}},
+            "uscite": {"$sum": {"$cond": [{"$eq": ["$tipo", "uscita"]}, "$importo", 0]}}
+        }}
+    ]
+    pipeline_lek = [
+        {"$match": {"valuta": "LEK"}},
+        {"$group": {
+            "_id": "$metodo",
+            "entrate": {"$sum": {"$cond": [{"$eq": ["$tipo", "entrata"]}, "$importo", 0]}},
+            "uscite": {"$sum": {"$cond": [{"$eq": ["$tipo", "uscita"]}, "$importo", 0]}}
+        }}
+    ]
+    
+    eur_results = await db.cassa_movimenti.aggregate(pipeline_eur).to_list(None)
+    lek_results = await db.cassa_movimenti.aggregate(pipeline_lek).to_list(None)
+    
+    saldo = {
+        "EUR": {"contanti": 0, "banca": 0, "totale": 0},
+        "LEK": {"contanti": 0, "banca": 0, "totale": 0}
+    }
+    
+    for r in eur_results:
+        metodo = r["_id"]
+        balance = r["entrate"] - r["uscite"]
+        if metodo == "contanti":
+            saldo["EUR"]["contanti"] = balance
+        elif metodo == "banca":
+            saldo["EUR"]["banca"] = balance
+    saldo["EUR"]["totale"] = saldo["EUR"]["contanti"] + saldo["EUR"]["banca"]
+    
+    for r in lek_results:
+        metodo = r["_id"]
+        balance = r["entrate"] - r["uscite"]
+        if metodo == "contanti":
+            saldo["LEK"]["contanti"] = balance
+        elif metodo == "banca":
+            saldo["LEK"]["banca"] = balance
+    saldo["LEK"]["totale"] = saldo["LEK"]["contanti"] + saldo["LEK"]["banca"]
+    
+    return saldo
+
+@api_router.get("/cassa/movimenti")
+async def get_movimenti_cassa(
+    valuta: Optional[str] = None,
+    metodo: Optional[str] = None,
+    tipo: Optional[str] = None,
+    from_date: Optional[str] = None,
+    to_date: Optional[str] = None,
+    limit: int = 100,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Get cash movements with optional filters"""
+    query = {}
+    if valuta:
+        query["valuta"] = valuta
+    if metodo:
+        query["metodo"] = metodo
+    if tipo:
+        query["tipo"] = tipo
+    if from_date:
+        query["data_movimento"] = {"$gte": from_date}
+    if to_date:
+        if "data_movimento" in query:
+            query["data_movimento"]["$lte"] = to_date
+        else:
+            query["data_movimento"] = {"$lte": to_date}
+    
+    movimenti = await db.cassa_movimenti.find(query, {"_id": 0}).sort("data_movimento", -1).limit(limit).to_list(None)
+    return movimenti
+
+@api_router.post("/cassa/movimenti")
+async def create_movimento_cassa(data: CassaMovimentoCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Create a new cash movement"""
+    movimento = {
+        "id": str(uuid.uuid4()),
+        "tipo": data.tipo,
+        "importo": data.importo,
+        "valuta": data.valuta,
+        "metodo": data.metodo,
+        "descrizione": data.descrizione,
+        "categoria": data.categoria,
+        "riferimento_id": data.riferimento_id,
+        "riferimento_tipo": data.riferimento_tipo,
+        "data_movimento": data.data_movimento or datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+        "notes": data.notes,
+        "created_by": user["id"],
+        "created_by_name": user["full_name"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.cassa_movimenti.insert_one(movimento)
+    movimento.pop("_id", None)
+    return movimento
+
+@api_router.delete("/cassa/movimenti/{movimento_id}")
+async def delete_movimento_cassa(movimento_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Delete a cash movement"""
+    result = await db.cassa_movimenti.delete_one({"id": movimento_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Movimento non trovato")
+    return {"message": "Movimento eliminato"}
+
+# ============ PERMUTE (CLEARING/BARTER) ROUTES ============
+
+@api_router.get("/permute")
+async def get_permute(
+    status: Optional[str] = None,
+    cantiere_id: Optional[str] = None,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Get all barter/clearing agreements"""
+    query = {}
+    if status:
+        query["status"] = status
+    if cantiere_id:
+        query["cantiere_id"] = cantiere_id
+    
+    permute = await db.permute.find(query, {"_id": 0}).sort("created_at", -1).to_list(None)
+    
+    # Enrich with cantiere name
+    for p in permute:
+        if p.get("cantiere_id"):
+            cantiere = await db.cantieri.find_one({"id": p["cantiere_id"]}, {"_id": 0, "name": 1})
+            p["cantiere_name"] = cantiere["name"] if cantiere else None
+    
+    return permute
+
+@api_router.get("/permute/{permuta_id}")
+async def get_permuta(permuta_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Get a specific barter agreement"""
+    permuta = await db.permute.find_one({"id": permuta_id}, {"_id": 0})
+    if not permuta:
+        raise HTTPException(status_code=404, detail="Permuta non trovata")
+    
+    if permuta.get("cantiere_id"):
+        cantiere = await db.cantieri.find_one({"id": permuta["cantiere_id"]}, {"_id": 0, "name": 1})
+        permuta["cantiere_name"] = cantiere["name"] if cantiere else None
+    
+    return permuta
+
+@api_router.post("/permute")
+async def create_permuta(data: PermutaCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Create a new barter/clearing agreement"""
+    # Create properties with IDs
+    proprieta_list = []
+    for prop in data.proprieta:
+        proprieta_list.append({
+            "id": str(uuid.uuid4()),
+            "tipo": prop.tipo,
+            "descrizione": prop.descrizione,
+            "mq": prop.mq,
+            "prezzo_mq": prop.prezzo_mq,
+            "totale": prop.totale,
+            "valore_stimato": prop.valore_stimato,
+            "indirizzo": prop.indirizzo,
+            "notes": prop.notes,
+            "venduto": False,
+            "data_vendita": None,
+            "prezzo_vendita": None,
+            "numero_rate": None,
+            "pagamenti": []
+        })
+    
+    permuta = {
+        "id": str(uuid.uuid4()),
+        "cantiere_id": data.cantiere_id,
+        "cliente_id": data.cliente_id,
+        "cliente_nome": data.cliente_nome,
+        "descrizione": data.descrizione,
+        "valore_totale": data.valore_totale,
+        "proprieta": proprieta_list,
+        "status": "attivo",
+        "notes": data.notes,
+        "created_by": user["id"],
+        "created_by_name": user["full_name"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.permute.insert_one(permuta)
+    permuta.pop("_id", None)
+    return permuta
+
+@api_router.put("/permute/{permuta_id}")
+async def update_permuta(permuta_id: str, data: dict, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Update a barter agreement"""
+    permuta = await db.permute.find_one({"id": permuta_id}, {"_id": 0})
+    if not permuta:
+        raise HTTPException(status_code=404, detail="Permuta non trovata")
+    
+    update_data = {}
+    for key in ["descrizione", "valore_totale", "notes", "status"]:
+        if key in data:
+            update_data[key] = data[key]
+    
+    if update_data:
+        await db.permute.update_one({"id": permuta_id}, {"$set": update_data})
+    
+    return await db.permute.find_one({"id": permuta_id}, {"_id": 0})
+
+@api_router.delete("/permute/{permuta_id}")
+async def delete_permuta(permuta_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Delete a barter agreement"""
+    result = await db.permute.delete_one({"id": permuta_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Permuta non trovata")
+    return {"message": "Permuta eliminata"}
+
+@api_router.put("/permute/{permuta_id}/proprieta/{proprieta_id}/vendita")
+async def registra_vendita_proprieta(
+    permuta_id: str,
+    proprieta_id: str,
+    data: dict,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Register a sale for a property in a barter agreement"""
+    permuta = await db.permute.find_one({"id": permuta_id}, {"_id": 0})
+    if not permuta:
+        raise HTTPException(status_code=404, detail="Permuta non trovata")
+    
+    # Find and update the property
+    for prop in permuta["proprieta"]:
+        if prop["id"] == proprieta_id:
+            prop["venduto"] = True
+            prop["data_vendita"] = data.get("data_vendita", datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+            prop["prezzo_vendita"] = data.get("prezzo_vendita", 0)
+            prop["numero_rate"] = data.get("numero_rate", 1)
+            break
+    else:
+        raise HTTPException(status_code=404, detail="Proprietà non trovata")
+    
+    await db.permute.update_one({"id": permuta_id}, {"$set": {"proprieta": permuta["proprieta"]}})
+    
+    return await db.permute.find_one({"id": permuta_id}, {"_id": 0})
+
+@api_router.post("/permute/{permuta_id}/proprieta/{proprieta_id}/pagamenti")
+async def add_pagamento_proprieta(
+    permuta_id: str,
+    proprieta_id: str,
+    data: PermutaPagamentoCreate,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Add a payment for a sold property"""
+    permuta = await db.permute.find_one({"id": permuta_id}, {"_id": 0})
+    if not permuta:
+        raise HTTPException(status_code=404, detail="Permuta non trovata")
+    
+    # Find the property and add payment
+    for prop in permuta["proprieta"]:
+        if prop["id"] == proprieta_id:
+            if not prop.get("venduto"):
+                raise HTTPException(status_code=400, detail="La proprietà non è stata venduta")
+            
+            pagamento = {
+                "id": str(uuid.uuid4()),
+                "data_pagamento": data.data_pagamento,
+                "importo": data.importo,
+                "importo_contanti": data.importo_contanti,
+                "importo_banca": data.importo_banca,
+                "notes": data.notes,
+                "created_at": datetime.now(timezone.utc).isoformat()
+            }
+            prop["pagamenti"].append(pagamento)
+            
+            # Also create cash movements for this payment
+            if data.importo_contanti > 0:
+                mov_cash = {
+                    "id": str(uuid.uuid4()),
+                    "tipo": "entrata",
+                    "importo": data.importo_contanti,
+                    "valuta": "EUR",
+                    "metodo": "contanti",
+                    "descrizione": f"Pagamento permuta: {prop['descrizione']}",
+                    "categoria": "permuta",
+                    "riferimento_id": permuta_id,
+                    "riferimento_tipo": "permuta",
+                    "data_movimento": data.data_pagamento,
+                    "notes": data.notes,
+                    "created_by": user["id"],
+                    "created_by_name": user["full_name"],
+                    "created_at": datetime.now(timezone.utc).isoformat()
+                }
+                await db.cassa_movimenti.insert_one(mov_cash)
+            
+            if data.importo_banca > 0:
+                mov_bank = {
+                    "id": str(uuid.uuid4()),
+                    "tipo": "entrata",
+                    "importo": data.importo_banca,
+                    "valuta": "EUR",
+                    "metodo": "banca",
+                    "descrizione": f"Pagamento permuta: {prop['descrizione']}",
+                    "categoria": "permuta",
+                    "riferimento_id": permuta_id,
+                    "riferimento_tipo": "permuta",
+                    "data_movimento": data.data_pagamento,
+                    "notes": data.notes,
+                    "created_by": user["id"],
+                    "created_by_name": user["full_name"],
+                    "created_at": datetime.now(timezone.utc).isoformat()
+                }
+                await db.cassa_movimenti.insert_one(mov_bank)
+            
+            break
+    else:
+        raise HTTPException(status_code=404, detail="Proprietà non trovata")
+    
+    await db.permute.update_one({"id": permuta_id}, {"$set": {"proprieta": permuta["proprieta"]}})
+    
+    return await db.permute.find_one({"id": permuta_id}, {"_id": 0})
+
+@api_router.delete("/permute/{permuta_id}/proprieta/{proprieta_id}/pagamenti/{pagamento_id}")
+async def delete_pagamento_proprieta(
+    permuta_id: str,
+    proprieta_id: str,
+    pagamento_id: str,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Delete a payment from a property"""
+    permuta = await db.permute.find_one({"id": permuta_id}, {"_id": 0})
+    if not permuta:
+        raise HTTPException(status_code=404, detail="Permuta non trovata")
+    
+    for prop in permuta["proprieta"]:
+        if prop["id"] == proprieta_id:
+            prop["pagamenti"] = [p for p in prop.get("pagamenti", []) if p["id"] != pagamento_id]
+            break
+    
+    await db.permute.update_one({"id": permuta_id}, {"$set": {"proprieta": permuta["proprieta"]}})
+    
+    return {"message": "Pagamento eliminato"}
 
 # ============ MAIN ============
 

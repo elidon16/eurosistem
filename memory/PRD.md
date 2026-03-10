@@ -74,6 +74,23 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 
 ## Changelog
 
+### v3.8 (Data: 2026-03-10)
+- ✅ **Nuova Sezione Cassa Completa**:
+  - Pagina `/cassa` con gestione finanziaria completa
+  - **4 Card Saldo**: Cassa Euro Contanti, Cassa Euro Banca, Cassa Lek Contanti, Cassa Lek Banca
+  - **Tab Movimenti**: Lista entrate/uscite con filtri, creazione nuovo movimento
+  - **Tab Permute/Klering**: Gestione scambi e baratto
+    - Creazione permuta con proprietà o materiali
+    - Per ogni proprietà: m², prezzo/m², totale, indirizzo
+    - Registrazione vendita con prezzo, numero rate
+    - Tracciamento pagamenti (contanti/banca)
+    - Pagamenti automaticamente registrati come movimenti cassa
+  - Statistiche in tempo reale (totale, venduto, non venduto)
+- ✅ **Metodo Pagamento nelle Fatture**:
+  - Nuovo campo "Metodo Pagamento" nel form fatture
+  - Opzioni: Pagamento Contanti, Bonifico Bancario
+  - Campo salvato e visibile nelle fatture
+
 ### v3.7 (Data: 2026-03-10)
 - ✅ **Sezione Preventivi Completa**:
   - Nuova pagina `/preventivi` con lista, filtri e statistiche

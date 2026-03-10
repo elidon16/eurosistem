@@ -50,6 +50,7 @@ const InvoicesPage = () => {
     labor_hours: 0,
     labor_rate: 25,
     is_situazione: false, // SAL - Stato Avanzamento Lavori
+    payment_method: 'contanti', // 'contanti' o 'banca'
     items: [{ description: '', quantity: 1, unit_price: 0, unit: 'pz', code: '', item_type: 'FV' }]
   });
 
@@ -161,6 +162,7 @@ const InvoicesPage = () => {
       admin_costs_rate: 5,
       currency: 'EUR',
       is_situazione: false,
+      payment_method: 'contanti',
       items: [{ description: '', quantity: 1, unit_price: 0, unit: 'pz' }]
     });
   };
@@ -447,6 +449,20 @@ const InvoicesPage = () => {
             {t('situazione_description') || 'Attiva per generare un numero progressivo separato per questo cantiere (es. SAL 1, SAL 2...)'}
           </p>
         </div>
+      </div>
+
+      {/* Payment Method */}
+      <div>
+        <Label>{t('payment_method')}</Label>
+        <Select value={formData.payment_method} onValueChange={(v) => setFormData({...formData, payment_method: v})}>
+          <SelectTrigger data-testid="payment-method-select">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="contanti">{t('cash_payment') || 'Pagamento Contanti'}</SelectItem>
+            <SelectItem value="banca">{t('bank_payment') || 'Bonifico Bancario'}</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       {/* Labor Section (only for FV type) */}

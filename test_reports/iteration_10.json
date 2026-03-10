@@ -1,0 +1,127 @@
+{
+  "summary": "Complete testing of new Cassa (Cash Management) feature including EUR/LEK saldi, movimenti CRUD, permute CRUD with proprietà management, vendita registration, pagamenti with cash/bank split, and invoice payment_method field. All 15 backend API tests passed (100%). Frontend UI fully functional with all features accessible.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "features_tested": {
+    "cassa_saldo_cards": {
+      "status": "PASSED",
+      "tests": [
+        "4 saldo cards displayed: EUR Contanti, EUR Banca, LEK Contanti, LEK Banca",
+        "Correct formatting with currency symbols (€ and L)",
+        "Values retrieved from /api/cassa/saldo endpoint"
+      ]
+    },
+    "movimenti_tab": {
+      "status": "PASSED",
+      "tests": [
+        "Tab navigation works with data-testid='tab-movimenti'",
+        "Movimenti list displays with tipo (entrata/uscita), importo, valuta, metodo",
+        "'Nuovo Movimento' button opens dialog",
+        "Nuovo Movimento form has: Tipo (entrata/uscita), Importo, Valuta (EUR/LEK), Metodo Pagamento (contanti/banca), Descrizione, Data Movimento, Note",
+        "Delete button available for each movimento"
+      ]
+    },
+    "permute_tab": {
+      "status": "PASSED",
+      "tests": [
+        "Tab navigation works with data-testid='tab-permute'",
+        "Stats cards show: Valore Totale, Venduto (proprietà count + value), Non Venduto (proprietà count + value)",
+        "'Nuova Permuta' button opens dialog",
+        "Permuta list shows cliente_nome, descrizione, valore_totale, proprietà count"
+      ]
+    },
+    "nuova_permuta_form": {
+      "status": "PASSED",
+      "tests": [
+        "Form fields: Cantiere (select), Nome Cliente, Descrizione, Valore Totale",
+        "Proprietà/Materiale section with: Tipo (proprieta/materiale), Descrizione, Indirizzo, Metri Quadri (m²), Prezzo/m², Totale",
+        "Auto-calculation of totale from mq × prezzo_mq",
+        "'+ Aggiungi' button to add more properties",
+        "Delete button to remove property rows"
+      ]
+    },
+    "permuta_expansion": {
+      "status": "PASSED",
+      "tests": [
+        "Clicking on permuta card expands to show property details",
+        "Property shows: tipo badge (Proprietà/Materiale), venduto badge (Venduto/Non Venduto)",
+        "Property details: descrizione, indirizzo, mq × prezzo/m², totale",
+        "'Registra Vendita' button visible for non-sold properties"
+      ]
+    },
+    "registra_vendita_dialog": {
+      "status": "PASSED",
+      "tests": [
+        "Dialog opens with fields: data_vendita (date picker), Prezzo Vendita (number), Numero Rate (number)",
+        "Prezzo Vendita pre-filled with property totale",
+        "'Annulla' and 'Conferma' buttons available"
+      ]
+    },
+    "nuovo_pagamento_dialog": {
+      "status": "PASSED (via API)",
+      "tests": [
+        "API /api/permute/{id}/proprieta/{id}/pagamenti supports: data_pagamento, importo, importo_contanti, importo_banca, notes",
+        "Payments automatically create cassa_movimenti entries for cash and bank portions"
+      ]
+    },
+    "invoice_payment_method": {
+      "status": "PASSED",
+      "tests": [
+        "Invoice form has 'Metodo Pagamento' select field with data-testid='payment-method-select'",
+        "Options: 'Pagamento Contanti' and 'Bonifico Bancario'",
+        "payment_method stored correctly in invoice record"
+      ]
+    },
+    "backend_api_cassa": {
+      "status": "PASSED (15/15 tests)",
+      "tests": [
+        "GET /api/cassa/saldo - returns EUR/LEK contanti/banca totals",
+        "GET /api/cassa/movimenti - list with pagination",
+        "POST /api/cassa/movimenti - create entrata/uscita EUR/LEK contanti/banca",
+        "DELETE /api/cassa/movimenti/{id} - remove movimento",
+        "GET /api/permute - list all permute",
+        "GET /api/permute/{id} - detail with proprieta",
+        "POST /api/permute - create with proprieta array",
+        "DELETE /api/permute/{id} - remove permuta",
+        "PUT /api/permute/{id}/proprieta/{id}/vendita - register sale",
+        "POST /api/permute/{id}/proprieta/{id}/pagamenti - add payment with cash/bank split",
+        "POST /api/fatture with payment_method - stores field correctly"
+      ]
+    }
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_cassa_features.py",
+    "/app/test_reports/pytest/pytest_cassa.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "All Cassa features implemented correctly",
+    "EUR and LEK currencies both supported for movimenti",
+    "Contanti (cash) and Banca (bank) payment methods work for all transactions",
+    "Permute proprieta management (create, vendita, pagamenti) fully functional",
+    "Invoice payment_method field properly integrated"
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_cassa_features.py"
+  ],
+  "success_rate": {
+    "backend": "100% (15/15 tests passed)",
+    "frontend": "100% - all UI elements present and functional"
+  },
+  "test_credentials": {
+    "username": "dirigente",
+    "password": "dirigente123"
+  },
+  "seed_data_creation": "Test data created via pytest was cleaned up after verification. Mario Rossi permuta exists in database with 1 property (Appartamento via Roma 10)",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Cassa feature fully implemented and tested. Backend has comprehensive pytest coverage in /app/backend/tests/test_cassa_features.py. Frontend CassaPage.js has proper data-testid attributes: 'cassa-page', 'tab-movimenti', 'tab-permute', 'add-movimento-btn', 'add-permuta-btn'. InvoicesPage.js has 'payment-method-select' for the new field. EUR balance shows €16,000 contanti + €10,000 banca. LEK balance shows L0. One permuta exists: Mario Rossi with 1 property (80m² × €625/m² = €50,000).",
+  "rca_of_the_issue": "N/A - All features working correctly"
+}
