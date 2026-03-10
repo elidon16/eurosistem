@@ -29,7 +29,6 @@ import SuppliersPage from "./pages/SuppliersPage";
 import WarehousesPage from "./pages/WarehousesPage";
 import PurchaseInvoicesPage from "./pages/PurchaseInvoicesPage";
 import AIAssistantPage from "./pages/AIAssistantPage";
-import MissingMaterialsPage from "./pages/MissingMaterialsPage";
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
   const { isAuthenticated, user, loading } = useAuth();
@@ -96,13 +95,13 @@ function AppRoutes() {
       } />
       
       <Route path="/cantieri" element={
-        <ProtectedRoute allowedRoles={['dirigente', 'supervisor', 'capo_cantiere']}>
+        <ProtectedRoute>
           <CantieriPage />
         </ProtectedRoute>
       } />
       
       <Route path="/cantieri/:id" element={
-        <ProtectedRoute allowedRoles={['dirigente', 'supervisor', 'capo_cantiere']}>
+        <ProtectedRoute>
           <CantiereDetailPage />
         </ProtectedRoute>
       } />
@@ -212,12 +211,6 @@ function AppRoutes() {
       <Route path="/ai-assistant" element={
         <ProtectedRoute allowedRoles={['dirigente', 'finanze']}>
           <AIAssistantPage />
-        </ProtectedRoute>
-      } />
-      
-      <Route path="/missing-materials" element={
-        <ProtectedRoute>
-          <MissingMaterialsPage />
         </ProtectedRoute>
       } />
       

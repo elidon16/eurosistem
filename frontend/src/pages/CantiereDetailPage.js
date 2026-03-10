@@ -30,7 +30,7 @@ const CantiereDetailPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { t } = useLanguage();
-  const { isSupervisor, isCapoCantiere, isDirigente, isFinanze } = useAuth();
+  const { user, isSupervisor, isCapoCantiere, isDirigente, isFinanze, isOperaio } = useAuth();
   
   const [cantiere, setCantiere] = useState(null);
   const [avanzamenti, setAvanzamenti] = useState([]);
@@ -79,9 +79,12 @@ const CantiereDetailPage = () => {
   const [showUploadResult, setShowUploadResult] = useState(false);
   const [uploadedItems, setUploadedItems] = useState([]);
   
-  // Check if user can upload documents
+  // Permissions based on role
+  const canViewPrices = isDirigente || isFinanze || isSupervisor; // Capo cantiere e operaio NON vedono prezzi
   const canUploadDocuments = isDirigente || isFinanze || isSupervisor || isCapoCantiere;
   const canEditPreventivo = isDirigente || isFinanze;
+  const canViewAllTabs = isDirigente || isFinanze || isSupervisor || isCapoCantiere;
+  // Operaio vede solo: Presenze, Materiali Mancanti, Documenti
 
   useEffect(() => {
     fetchData();
@@ -708,8 +711,9 @@ const CantiereDetailPage = () => {
       )}
 
       {/* Quick Actions */}
-      {(isSupervisor || isCapoCantiere) && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {/* Avanzamento - Solo Supervisor/Capo Cantiere */}
+        {(isSupervisor || isCapoCantiere) && (
           <Dialog open={showAvanzamentoDialog} onOpenChange={setShowAvanzamentoDialog}>
             <DialogTrigger asChild>
               <Button className="h-auto py-4 bg-brand-blue hover:bg-brand-blue/90 font-barlow uppercase tracking-wide" data-testid="add-avanzamento-btn">
@@ -766,14 +770,16 @@ const CantiereDetailPage = () => {
               </div>
             </DialogContent>
           </Dialog>
+        )}
 
-          <Dialog open={showMaterialeDialog} onOpenChange={setShowMaterialeDialog}>
-            <DialogTrigger asChild>
-              <Button variant="outline" className="h-auto py-4 border-amber-500 text-amber-500 hover:bg-amber-500/10 font-barlow uppercase tracking-wide" data-testid="add-material-btn">
-                <Package className="w-5 h-5 mr-2" />
-                {t('material_request')}
-              </Button>
-            </DialogTrigger>
+        {/* Materiale Mancante - Visibile a TUTTI */}
+        <Dialog open={showMaterialeDialog} onOpenChange={setShowMaterialeDialog}>
+          <DialogTrigger asChild>
+            <Button variant="outline" className="h-auto py-4 border-amber-500 text-amber-500 hover:bg-amber-500/10 font-barlow uppercase tracking-wide" data-testid="add-material-btn">
+              <Package className="w-5 h-5 mr-2" />
+              {t('material_request') || 'Segnala Materiale'}
+            </Button>
+          </DialogTrigger>
             <DialogContent>
               <DialogHeader>
                 <DialogTitle className="font-barlow uppercase">{t('material_request')}</DialogTitle>
@@ -841,6 +847,8 @@ const CantiereDetailPage = () => {
             </DialogContent>
           </Dialog>
 
+        {/* Presenza - Solo Supervisor/Capo Cantiere */}
+        {(isSupervisor || isCapoCantiere) && (
           <Dialog open={showPresenzaDialog} onOpenChange={setShowPresenzaDialog}>
             <DialogTrigger asChild>
               <Button variant="outline" className="h-auto py-4 border-emerald-500 text-emerald-500 hover:bg-emerald-500/10 font-barlow uppercase tracking-wide" data-testid="add-presenza-btn">
@@ -903,19 +911,25 @@ const CantiereDetailPage = () => {
               </div>
             </DialogContent>
           </Dialog>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Tabs */}
-      <Tabs defaultValue="avanzamenti" className="w-full">
-        <TabsList className="grid w-full grid-cols-5">
-          <TabsTrigger value="avanzamenti" className="font-barlow uppercase text-xs">{t('avanzamenti_tab')}</TabsTrigger>
-          <TabsTrigger value="materiali" className="font-barlow uppercase text-xs">{t('materiali_tab')}</TabsTrigger>
-          <TabsTrigger value="ricevuti" className="font-barlow uppercase text-xs">{t('received_materials') || 'Ricevuti'}</TabsTrigger>
+      <Tabs defaultValue={isOperaio ? "presenze" : "avanzamenti"} className="w-full">
+        <TabsList className={`grid w-full ${isOperaio ? 'grid-cols-3' : 'grid-cols-5'}`}>
+          {!isOperaio && (
+            <>
+              <TabsTrigger value="avanzamenti" className="font-barlow uppercase text-xs">{t('avanzamenti_tab')}</TabsTrigger>
+              <TabsTrigger value="ricevuti" className="font-barlow uppercase text-xs">{t('received_materials') || 'Ricevuti'}</TabsTrigger>
+            </>
+          )}
           <TabsTrigger value="presenze" className="font-barlow uppercase text-xs">{t('presenze_tab')}</TabsTrigger>
+          <TabsTrigger value="materiali" className="font-barlow uppercase text-xs">{t('missing_materials') || 'Mancanti'}</TabsTrigger>
           <TabsTrigger value="documenti" className="font-barlow uppercase text-xs">{t('documents')}</TabsTrigger>
         </TabsList>
         
+        {/* Tab Avanzamenti - Non visibile per Operaio */}
+        {!isOperaio && (
         <TabsContent value="avanzamenti" className="mt-4">
           <div className="space-y-4">
             {avanzamenti.length > 0 ? (
@@ -954,54 +968,10 @@ const CantiereDetailPage = () => {
             )}
           </div>
         </TabsContent>
+        )}
         
-        <TabsContent value="materiali" className="mt-4">
-          <div className="space-y-4">
-            {materiali.length > 0 ? (
-              materiali.map((m) => (
-                <Card key={m.id} className={`bg-white dark:bg-slate-900 border rounded-sm ${m.is_missing && m.status === 'pending' ? 'border-amber-500/50' : 'border-slate-200 dark:border-slate-800'}`}>
-                  <CardContent className="p-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <div className="flex items-center gap-2 mb-1">
-                          <p className="font-manrope font-medium text-slate-800 dark:text-white">{m.product_name}</p>
-                          {m.urgency === 'urgente' && (
-                            <Badge variant="destructive" className="text-xs">
-                              <AlertTriangle className="w-3 h-3 mr-1" />
-                              {t('urgent').toUpperCase()}
-                            </Badge>
-                          )}
-                        </div>
-                        <p className="text-sm text-slate-500">
-                          {m.quantity} {m.unit} - {t('requested_by')} {m.requested_by_name}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Badge variant={m.status === 'delivered' ? 'default' : 'secondary'}>
-                          {m.status === 'pending' ? t('in_waiting') : m.status === 'delivered' ? t('consegnato') : m.status}
-                        </Badge>
-                        {isSupervisor && m.status === 'pending' && (
-                          <Button size="sm" variant="outline" onClick={() => updateMaterialeStatus(m.id, 'delivered')}>
-                            <Check className="w-4 h-4" />
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))
-            ) : (
-              <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
-                <CardContent className="p-8 text-center">
-                  <Package className="w-12 h-12 mx-auto text-slate-300 mb-2" />
-                  <p className="text-slate-500">{t('no_materiali')}</p>
-                </CardContent>
-              </Card>
-            )}
-          </div>
-        </TabsContent>
-        
-        {/* Materiali Ricevuti Tab */}
+        {/* Tab Materiali Ricevuti - Non visibile per Operaio */}
+        {!isOperaio && (
         <TabsContent value="ricevuti" className="mt-4">
           <div className="space-y-4">
             {/* Summary */}
@@ -1018,12 +988,14 @@ const CantiereDetailPage = () => {
                         {materialiRicevuti.length} {t('items') || 'articoli'}
                       </p>
                     </div>
+                    {canViewPrices && (
                     <div className="ml-auto text-right">
                       <p className="text-sm text-green-700 dark:text-green-300">{t('total_value') || 'Valore totale'}</p>
                       <p className="text-xl font-bold text-green-800 dark:text-green-200">
                         €{materialiRicevuti.reduce((sum, m) => sum + (m.quantity * m.unit_price), 0).toFixed(2)}
                       </p>
                     </div>
+                    )}
                   </div>
                 </CardContent>
               </Card>
@@ -1043,10 +1015,12 @@ const CantiereDetailPage = () => {
                               <Package className="w-3 h-3" />
                               {m.quantity} {m.unit}
                             </span>
+                            {canViewPrices && (
                             <span className="flex items-center gap-1">
                               <Euro className="w-3 h-3" />
                               €{m.unit_price?.toFixed(2)}/{m.unit}
                             </span>
+                            )}
                             {m.fornitore_name && (
                               <span className="text-slate-400">
                                 {t('from') || 'da'}: {m.fornitore_name}
@@ -1054,6 +1028,7 @@ const CantiereDetailPage = () => {
                             )}
                           </div>
                         </div>
+                        {canViewPrices ? (
                         <div className="text-right">
                           <p className="font-semibold text-slate-800 dark:text-white">
                             €{(m.quantity * m.unit_price).toFixed(2)}
@@ -1062,6 +1037,13 @@ const CantiereDetailPage = () => {
                             {new Date(m.created_at).toLocaleDateString()}
                           </p>
                         </div>
+                        ) : (
+                        <div className="text-right">
+                          <p className="text-xs text-slate-400">
+                            {new Date(m.created_at).toLocaleDateString()}
+                          </p>
+                        </div>
+                        )}
                       </div>
                     </CardContent>
                   </Card>
@@ -1078,7 +1060,70 @@ const CantiereDetailPage = () => {
             )}
           </div>
         </TabsContent>
+        )}
         
+        {/* Tab Materiali Mancanti - Visibile a TUTTI */}
+        <TabsContent value="materiali" className="mt-4">
+          <div className="space-y-4">
+            {materiali.length > 0 ? (
+              materiali.map((m) => (
+                <Card key={m.id} className={`bg-white dark:bg-slate-900 border rounded-sm ${m.is_missing && m.status === 'pending' ? 'border-amber-500/50' : 'border-slate-200 dark:border-slate-800'}`}>
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="flex items-center gap-2 mb-1">
+                          <p className="font-manrope font-medium text-slate-800 dark:text-white">{m.product_name}</p>
+                          {m.urgency === 'urgente' && (
+                            <Badge variant="destructive" className="text-xs">
+                              <AlertTriangle className="w-3 h-3 mr-1" />
+                              {t('urgent') || 'URGENTE'}
+                            </Badge>
+                          )}
+                          {m.urgency === 'alta' && (
+                            <Badge className="bg-orange-500 text-xs">{t('high') || 'ALTA'}</Badge>
+                          )}
+                        </div>
+                        <p className="text-sm text-slate-500">
+                          {m.quantity} {m.unit} - {t('requested_by')} {m.requested_by_name}
+                        </p>
+                        {m.notes && (
+                          <p className="text-xs text-slate-400 mt-1 italic">"{m.notes}"</p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Badge variant={m.status === 'delivered' ? 'default' : m.status === 'ordered' ? 'outline' : 'secondary'}>
+                          {m.status === 'pending' ? t('in_waiting') || 'In Attesa' : 
+                           m.status === 'ordered' ? t('ordered') || 'Ordinato' :
+                           m.status === 'delivered' ? t('consegnato') || 'Consegnato' : m.status}
+                        </Badge>
+                        {(isDirigente || isSupervisor || isFinanze) && m.status === 'pending' && (
+                          <Button size="sm" variant="outline" onClick={() => updateMaterialeStatus(m.id, 'ordered')}>
+                            <Package className="w-4 h-4 mr-1" />
+                            {t('mark_ordered') || 'Ordinato'}
+                          </Button>
+                        )}
+                        {(isDirigente || isSupervisor || isFinanze) && m.status === 'ordered' && (
+                          <Button size="sm" className="bg-green-600 hover:bg-green-700" onClick={() => updateMaterialeStatus(m.id, 'delivered')}>
+                            <Check className="w-4 h-4" />
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))
+            ) : (
+              <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+                <CardContent className="p-8 text-center">
+                  <Package className="w-12 h-12 mx-auto text-slate-300 mb-2" />
+                  <p className="text-slate-500">{t('no_missing_materials') || 'Nessun materiale mancante segnalato'}</p>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </TabsContent>
+        
+        {/* Tab Presenze - Visibile a TUTTI */}
         <TabsContent value="presenze" className="mt-4">
           <div className="space-y-4">
             {presenze.length > 0 ? (
