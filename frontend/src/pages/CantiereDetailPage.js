@@ -65,6 +65,13 @@ const CantiereDetailPage = () => {
   const [presenzaDate, setPresenzaDate] = useState(new Date());
   const [presenzaHours, setPresenzaHours] = useState('8');
   
+  // Operaio self-registration form
+  const [showOperaioPresenzaDialog, setShowOperaioPresenzaDialog] = useState(false);
+  const [operaioPresenzaDate, setOperaioPresenzaDate] = useState(new Date());
+  const [operaioPresenzaHours, setOperaioPresenzaHours] = useState('8');
+  const [operaioPresenzaNotes, setOperaioPresenzaNotes] = useState('');
+  const [operaioWasPresent, setOperaioWasPresent] = useState(true);
+  
   // Documento form
   const [documentoCategory, setDocumentoCategory] = useState('');
   const [documentoFile, setDocumentoFile] = useState(null);
@@ -332,6 +339,38 @@ const CantiereDetailPage = () => {
       toast.error(t('upload_photo_error'));
     } finally {
       setDocumentoUploading(false);
+    }
+  };
+
+  // Conferma presenza
+  const confirmPresenza = async (presenzaId) => {
+    try {
+      await axios.put(`${API}/presenze/${presenzaId}/confirm`);
+      toast.success(t('hours_confirmed') || 'Ore confermate');
+      fetchData();
+    } catch (err) {
+      toast.error(err.response?.data?.detail || t('error'));
+    }
+  };
+
+  // Operaio registra le proprie ore
+  const submitOperaioPresenza = async () => {
+    try {
+      await axios.post(`${API}/operaio/presenza`, {
+        cantiere_id: id,
+        date: format(operaioPresenzaDate, 'yyyy-MM-dd'),
+        hours_worked: parseFloat(operaioPresenzaHours) || 8,
+        was_present: operaioWasPresent,
+        notes: operaioPresenzaNotes
+      });
+      toast.success(t('hours_registered') || 'Ore registrate');
+      setShowOperaioPresenzaDialog(false);
+      setOperaioPresenzaHours('8');
+      setOperaioPresenzaNotes('');
+      setOperaioWasPresent(true);
+      fetchData();
+    } catch (err) {
+      toast.error(err.response?.data?.detail || t('error'));
     }
   };
 
@@ -912,6 +951,68 @@ const CantiereDetailPage = () => {
             </DialogContent>
           </Dialog>
         )}
+        
+        {/* Registra Ore - Solo per OPERAIO */}
+        {isOperaio && (
+          <Dialog open={showOperaioPresenzaDialog} onOpenChange={setShowOperaioPresenzaDialog}>
+            <DialogTrigger asChild>
+              <Button variant="outline" className="h-auto py-4 border-emerald-500 text-emerald-500 hover:bg-emerald-500/10 font-barlow uppercase tracking-wide" data-testid="register-hours-btn">
+                <Clock className="w-5 h-5 mr-2" />
+                {t('register_hours') || 'Registra Ore'}
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle className="font-barlow uppercase">{t('register_hours') || 'Registra le tue Ore'}</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4 pt-4">
+                <div>
+                  <Label>{t('date') || 'Data'} *</Label>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button variant="outline" className="w-full justify-start text-left font-normal">
+                        <CalendarIcon className="mr-2 h-4 w-4" />
+                        {operaioPresenzaDate ? format(operaioPresenzaDate, 'PPP', { locale: it }) : t('select_date')}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0">
+                      <Calendar
+                        mode="single"
+                        selected={operaioPresenzaDate}
+                        onSelect={setOperaioPresenzaDate}
+                        initialFocus
+                      />
+                    </PopoverContent>
+                  </Popover>
+                </div>
+                <div>
+                  <Label>{t('hours_worked') || 'Ore Lavorate'}</Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    max="24"
+                    step="0.5"
+                    value={operaioPresenzaHours}
+                    onChange={(e) => setOperaioPresenzaHours(e.target.value)}
+                    data-testid="operaio-hours-input"
+                  />
+                </div>
+                <div>
+                  <Label>{t('notes') || 'Note'}</Label>
+                  <Textarea
+                    value={operaioPresenzaNotes}
+                    onChange={(e) => setOperaioPresenzaNotes(e.target.value)}
+                    placeholder={t('notes_placeholder') || 'Aggiungi note opzionali...'}
+                    rows={2}
+                  />
+                </div>
+                <Button onClick={submitOperaioPresenza} className="w-full bg-emerald-500 hover:bg-emerald-600" data-testid="submit-operaio-presenza-btn">
+                  {t('save') || 'Salva'}
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+        )}
       </div>
 
       {/* Tabs */}
@@ -1128,18 +1229,46 @@ const CantiereDetailPage = () => {
           <div className="space-y-4">
             {presenze.length > 0 ? (
               presenze.map((p) => (
-                <Card key={p.id} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+                <Card key={p.id} className={`bg-white dark:bg-slate-900 border rounded-sm ${p.needs_confirmation && !p.confirmed ? 'border-amber-500' : 'border-slate-200 dark:border-slate-800'}`}>
                   <CardContent className="p-4">
                     <div className="flex items-center justify-between">
                       <div>
                         <p className="font-manrope font-medium text-slate-800 dark:text-white">{p.operaio_name}</p>
                         <p className="text-sm text-slate-500">{new Date(p.date).toLocaleDateString()}</p>
+                        {p.needs_confirmation && !p.confirmed && p.assigned_hours && (
+                          <p className="text-xs text-amber-600 mt-1">
+                            {t('assigned_hours') || 'Ore assegnate'}: {p.assigned_hours}h
+                          </p>
+                        )}
                       </div>
-                      <div className="text-right">
-                        <Badge className="bg-brand-blue mb-1">{p.hours_worked}h</Badge>
-                        <p className="text-xs text-slate-400">
-                          {p.confirmed ? t('confirmed') : t('to_confirm')}
-                        </p>
+                      <div className="flex items-center gap-3">
+                        <div className="text-right">
+                          <Badge className={p.needs_confirmation && !p.confirmed ? 'bg-amber-500' : 'bg-brand-blue'}>{p.hours_worked}h</Badge>
+                          <p className="text-xs text-slate-400 mt-1">
+                            {p.confirmed ? (
+                              <span className="text-green-600">{t('confirmed') || 'Confermato'}</span>
+                            ) : p.needs_confirmation ? (
+                              <span className="text-amber-600">{t('to_confirm') || 'Da confermare'}</span>
+                            ) : (
+                              t('pending')
+                            )}
+                          </p>
+                          {p.confirmed && p.confirmed_by_name && (
+                            <p className="text-xs text-slate-400">
+                              {t('by') || 'da'} {p.confirmed_by_name}
+                            </p>
+                          )}
+                        </div>
+                        {/* Pulsante Conferma - solo per chi può confermare */}
+                        {p.needs_confirmation && !p.confirmed && (isDirigente || isSupervisor || isFinanze || isCapoCantiere) && (
+                          <Button
+                            size="sm"
+                            className="bg-green-600 hover:bg-green-700"
+                            onClick={() => confirmPresenza(p.id)}
+                          >
+                            <Check className="w-4 h-4" />
+                          </Button>
+                        )}
                       </div>
                     </div>
                   </CardContent>

@@ -158,8 +158,13 @@ class PresenzaResponse(BaseModel):
     operaio_name: Optional[str] = None
     date: str
     hours_worked: float
+    assigned_hours: Optional[float] = None  # Ore assegnate per confronto
     notes: Optional[str] = None
     confirmed: bool = False
+    needs_confirmation: bool = False  # True se ore non coincidono con assegnazione
+    confirmed_by: Optional[str] = None
+    confirmed_by_name: Optional[str] = None
+    confirmed_at: Optional[str] = None
     created_at: str
 
 class AssegnazioneCreate(BaseModel):
@@ -219,6 +224,8 @@ class NotificaResponse(BaseModel):
     message: str
     type: str
     read: bool = False
+    cantiere_id: Optional[str] = None
+    cantiere_name: Optional[str] = None
     created_at: str
 
 class OperaioPresenzaInput(BaseModel):
@@ -947,7 +954,9 @@ async def create_materiale_request(data: MaterialeRequest, user: dict = Depends(
         ["dirigente", "supervisor", "finanze"],
         "Richiesta Materiale",
         f"Nuovo materiale richiesto per {cantiere['name']}: {data.product_name} (da {user['full_name']})",
-        "materiale"
+        "materiale",
+        cantiere_id=data.cantiere_id,
+        cantiere_name=cantiere['name']
     )
     
     return MaterialeResponse(**new_materiale)
@@ -1384,6 +1393,34 @@ async def operaio_registra_presenza(data: OperaioPresenzaInput, user: dict = Dep
     if not cantiere:
         raise HTTPException(status_code=404, detail="Cantiere non trovato")
     
+    # Verifica se esiste un'assegnazione per questo operaio/cantiere/data
+    assegnazione = await db.assegnazioni.find_one({
+        "operaio_id": user["id"],
+        "cantiere_id": data.cantiere_id,
+        "date": data.date
+    }, {"_id": 0})
+    
+    hours_worked = data.hours_worked if data.was_present else 0
+    assigned_hours = assegnazione.get("hours_worked", 8.0) if assegnazione else None
+    
+    # Determina se serve conferma: ore diverse da quelle assegnate
+    needs_confirmation = False
+    confirmed = False
+    
+    if assegnazione:
+        if hours_worked == assigned_hours:
+            # Ore coincidono - auto-conferma
+            confirmed = True
+            needs_confirmation = False
+        else:
+            # Ore non coincidono - richiede conferma
+            needs_confirmation = True
+            confirmed = False
+    else:
+        # Nessuna assegnazione - richiede conferma
+        needs_confirmation = True
+        confirmed = False
+    
     new_presenza = {
         "id": str(uuid.uuid4()),
         "cantiere_id": data.cantiere_id,
@@ -1391,17 +1428,66 @@ async def operaio_registra_presenza(data: OperaioPresenzaInput, user: dict = Dep
         "operaio_id": user["id"],
         "operaio_name": user["full_name"],
         "date": data.date,
-        "hours_worked": data.hours_worked if data.was_present else 0,
+        "hours_worked": hours_worked,
+        "assigned_hours": assigned_hours,
         "notes": data.notes,
-        "confirmed": False,
+        "confirmed": confirmed,
+        "needs_confirmation": needs_confirmation,
+        "confirmed_by": None,
+        "confirmed_by_name": None,
+        "confirmed_at": None,
         "created_at": datetime.now(timezone.utc).isoformat()
     }
     await db.presenze.insert_one(new_presenza)
+    
+    # Se richiede conferma, notifica i responsabili
+    if needs_confirmation:
+        await create_notification_for_roles(
+            ["dirigente", "supervisor", "finanze", "capo_cantiere"],
+            "Ore da Confermare",
+            f"{user['full_name']} ha registrato {hours_worked}h per {cantiere['name']} (assegnate: {assigned_hours or 'N/A'}h)",
+            "presenza",
+            cantiere_id=data.cantiere_id,
+            cantiere_name=cantiere['name']
+        )
+    
     return PresenzaResponse(**new_presenza)
 
 @api_router.get("/operaio/mie-presenze", response_model=List[PresenzaResponse])
 async def get_mie_presenze(user: dict = Depends(require_role("operaio"))):
     presenze = await db.presenze.find({"operaio_id": user["id"]}, {"_id": 0}).sort("date", -1).to_list(1000)
+    return [PresenzaResponse(**p) for p in presenze]
+
+@api_router.put("/presenze/{presenza_id}/confirm")
+async def confirm_presenza(presenza_id: str, user: dict = Depends(require_role("dirigente", "supervisor", "finanze", "capo_cantiere"))):
+    """Conferma le ore registrate da un operaio"""
+    presenza = await db.presenze.find_one({"id": presenza_id}, {"_id": 0})
+    if not presenza:
+        raise HTTPException(status_code=404, detail="Presenza non trovata")
+    
+    if presenza.get("confirmed"):
+        raise HTTPException(status_code=400, detail="Presenza già confermata")
+    
+    await db.presenze.update_one(
+        {"id": presenza_id},
+        {"$set": {
+            "confirmed": True,
+            "needs_confirmation": False,
+            "confirmed_by": user["id"],
+            "confirmed_by_name": user["full_name"],
+            "confirmed_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    return {"message": "Presenza confermata", "confirmed_by": user["full_name"]}
+
+@api_router.get("/presenze/da-confermare", response_model=List[PresenzaResponse])
+async def get_presenze_da_confermare(user: dict = Depends(require_role("dirigente", "supervisor", "finanze", "capo_cantiere"))):
+    """Lista delle presenze che necessitano conferma"""
+    presenze = await db.presenze.find(
+        {"needs_confirmation": True, "confirmed": False},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(1000)
     return [PresenzaResponse(**p) for p in presenze]
 
 # ============ FEEDBACK ANONIMI ============
@@ -3212,10 +3298,10 @@ async def export_attendance_pdf(
         headers={"Content-Disposition": f"attachment; filename={filename}"}
     )
 
-async def create_notification_for_roles(roles: List[str], title: str, message: str, notif_type: str):
+async def create_notification_for_roles(roles: List[str], title: str, message: str, notif_type: str, cantiere_id: Optional[str] = None, cantiere_name: Optional[str] = None):
     users = await db.users.find({"role": {"$in": roles}, "active": True}, {"_id": 0}).to_list(1000)
     for u in users:
-        await db.notifiche.insert_one({
+        notifica = {
             "id": str(uuid.uuid4()),
             "user_id": u["id"],
             "title": title,
@@ -3223,7 +3309,12 @@ async def create_notification_for_roles(roles: List[str], title: str, message: s
             "type": notif_type,
             "read": False,
             "created_at": datetime.now(timezone.utc).isoformat()
-        })
+        }
+        if cantiere_id:
+            notifica["cantiere_id"] = cantiere_id
+        if cantiere_name:
+            notifica["cantiere_name"] = cantiere_name
+        await db.notifiche.insert_one(notifica)
 
 @api_router.get("/notifiche", response_model=List[NotificaResponse])
 async def get_notifiche(user: dict = Depends(get_current_user)):
@@ -3239,6 +3330,11 @@ async def mark_notifica_read(notifica_id: str, user: dict = Depends(get_current_
 async def mark_all_read(user: dict = Depends(get_current_user)):
     await db.notifiche.update_many({"user_id": user["id"]}, {"$set": {"read": True}})
     return {"message": "Tutte le notifiche lette"}
+
+@api_router.delete("/notifiche/{notifica_id}")
+async def delete_notifica(notifica_id: str, user: dict = Depends(get_current_user)):
+    await db.notifiche.delete_one({"id": notifica_id, "user_id": user["id"]})
+    return {"message": "Notifica eliminata"}
 
 # ============ STATS ============
 

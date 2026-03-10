@@ -125,14 +125,14 @@ const MainLayout = ({ children }) => {
           <EuroSistemLogo size="sm" showText={true} />
         </div>
         
-        <div className="relative">
+        <NavLink to="/notifications" className="relative p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-sm">
           <Bell className="w-6 h-6" />
           {unreadNotifications > 0 && (
             <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-xs rounded-full flex items-center justify-center">
               {unreadNotifications}
             </span>
           )}
-        </div>
+        </NavLink>
       </header>
 
       {/* Sidebar */}
