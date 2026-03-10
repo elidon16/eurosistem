@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import { useLanguage } from '../contexts/LanguageContext';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
@@ -11,8 +11,8 @@ import { Calendar } from '../components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
 import { 
-  CalendarDays, Plus, Building2, User, MapPin, 
-  Trash2, ChevronLeft, ChevronRight
+  CalendarDays, Plus, Building2, User, MapPin, Clock,
+  Trash2, ChevronLeft, ChevronRight, Users, AlertCircle
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format, addDays, startOfWeek, endOfWeek } from 'date-fns';
@@ -29,11 +29,13 @@ const AssignmentsPage = () => {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [showNewDialog, setShowNewDialog] = useState(false);
   
-  // Form state
+  // Form state - supporto selezione multipla
   const [formCantiere, setFormCantiere] = useState('');
-  const [formOperaio, setFormOperaio] = useState('');
+  const [formSelectedOperai, setFormSelectedOperai] = useState([]);
   const [formDate, setFormDate] = useState(new Date());
+  const [formHoursWorked, setFormHoursWorked] = useState(8);
   const [formNotes, setFormNotes] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     fetchData();
@@ -64,7 +66,6 @@ const AssignmentsPage = () => {
       const weekEnd = endOfWeek(selectedDate, { weekStartsOn: 1 });
       
       const res = await axios.get(`${API}/assegnazioni`);
-      // Filter for current week
       const filtered = res.data.filter(a => {
         const date = new Date(a.date);
         return date >= weekStart && date <= weekEnd;
@@ -75,24 +76,93 @@ const AssignmentsPage = () => {
     }
   };
 
+  // Calcola operai già assegnati per la data selezionata nel form
+  const assignedOperaiForDate = useMemo(() => {
+    const dateStr = format(formDate, 'yyyy-MM-dd');
+    return assegnazioni
+      .filter(a => a.date === dateStr)
+      .map(a => a.operaio_id);
+  }, [assegnazioni, formDate]);
+
+  // Filtra operai disponibili (non assegnati per la data selezionata)
+  const availableOperai = useMemo(() => {
+    return operai.filter(o => !assignedOperaiForDate.includes(o.id));
+  }, [operai, assignedOperaiForDate]);
+
+  // Toggle selezione operaio
+  const toggleOperaioSelection = (operaioId) => {
+    setFormSelectedOperai(prev => {
+      if (prev.includes(operaioId)) {
+        return prev.filter(id => id !== operaioId);
+      } else {
+        return [...prev, operaioId];
+      }
+    });
+  };
+
+  // Seleziona/deseleziona tutti
+  const selectAllOperai = () => {
+    if (formSelectedOperai.length === availableOperai.length) {
+      setFormSelectedOperai([]);
+    } else {
+      setFormSelectedOperai(availableOperai.map(o => o.id));
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    try {
-      await axios.post(`${API}/assegnazioni`, {
-        cantiere_id: formCantiere,
-        operaio_id: formOperaio,
-        date: format(formDate, 'yyyy-MM-dd'),
-        notes: formNotes
-      });
-      toast.success(t('saved_successfully'));
-      setShowNewDialog(false);
-      setFormCantiere('');
-      setFormOperaio('');
-      setFormNotes('');
-      fetchAssegnazioni();
-    } catch (err) {
-      toast.error(err.response?.data?.detail || t('error'));
+    
+    if (!formCantiere) {
+      toast.error(t('select_cantiere'));
+      return;
     }
+    
+    if (formSelectedOperai.length === 0) {
+      toast.error(t('select_at_least_one_worker'));
+      return;
+    }
+
+    setSubmitting(true);
+    const dateStr = format(formDate, 'yyyy-MM-dd');
+    let successCount = 0;
+    let errorCount = 0;
+
+    // Crea assegnazioni per ogni operaio selezionato
+    for (const operaioId of formSelectedOperai) {
+      try {
+        await axios.post(`${API}/assegnazioni`, {
+          cantiere_id: formCantiere,
+          operaio_id: operaioId,
+          date: dateStr,
+          hours_worked: formHoursWorked,
+          notes: formNotes
+        });
+        successCount++;
+      } catch (err) {
+        console.error('Assignment error:', err);
+        errorCount++;
+      }
+    }
+
+    setSubmitting(false);
+
+    if (successCount > 0) {
+      toast.success(`${successCount} ${t('assignments_created')}`);
+    }
+    if (errorCount > 0) {
+      toast.error(`${errorCount} ${t('assignments_failed')}`);
+    }
+
+    setShowNewDialog(false);
+    resetForm();
+    fetchAssegnazioni();
+  };
+
+  const resetForm = () => {
+    setFormCantiere('');
+    setFormSelectedOperai([]);
+    setFormNotes('');
+    setFormHoursWorked(8);
   };
 
   const deleteAssegnazione = async (id) => {
@@ -137,92 +207,211 @@ const AssignmentsPage = () => {
             {t('daily_assignments')}
           </h1>
           <p className="font-manrope text-slate-500">
-            Settimana: {format(weekStart, 'd MMM', { locale: it })} - {format(addDays(weekStart, 6), 'd MMM yyyy', { locale: it })}
+            {t('week')}: {format(weekStart, 'd MMM', { locale: it })} - {format(addDays(weekStart, 6), 'd MMM yyyy', { locale: it })}
           </p>
         </div>
         
         <div className="flex items-center gap-3">
-          <Button variant="outline" onClick={() => navigateWeek(-1)}>
+          <Button variant="outline" onClick={() => navigateWeek(-1)} data-testid="prev-week-btn">
             <ChevronLeft className="w-4 h-4" />
           </Button>
-          <Button variant="outline" onClick={() => setSelectedDate(new Date())}>
+          <Button variant="outline" onClick={() => setSelectedDate(new Date())} data-testid="today-btn">
             {t('today')}
           </Button>
-          <Button variant="outline" onClick={() => navigateWeek(1)}>
+          <Button variant="outline" onClick={() => navigateWeek(1)} data-testid="next-week-btn">
             <ChevronRight className="w-4 h-4" />
           </Button>
           
-          <Dialog open={showNewDialog} onOpenChange={setShowNewDialog}>
+          <Dialog open={showNewDialog} onOpenChange={(open) => {
+            setShowNewDialog(open);
+            if (!open) resetForm();
+          }}>
             <DialogTrigger asChild>
               <Button className="bg-brand-blue hover:bg-brand-blue/90 font-barlow uppercase tracking-wide" data-testid="new-assignment-btn">
                 <Plus className="w-4 h-4 mr-2" />
-                {t('assign_worker')}
+                {t('assign_workers')}
               </Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
-                <DialogTitle className="font-barlow uppercase">{t('assign_worker')}</DialogTitle>
+                <DialogTitle className="font-barlow uppercase flex items-center gap-2">
+                  <Users className="w-5 h-5 text-brand-blue" />
+                  {t('assign_workers')}
+                </DialogTitle>
               </DialogHeader>
-              <form onSubmit={handleSubmit} className="space-y-4 pt-4">
+              <form onSubmit={handleSubmit} className="space-y-6 pt-4">
+                {/* Cantiere Selection */}
                 <div>
-                  <Label>{t('cantieri')} *</Label>
+                  <Label className="text-base font-semibold">{t('cantieri')} *</Label>
                   <Select value={formCantiere} onValueChange={setFormCantiere}>
-                    <SelectTrigger data-testid="assignment-cantiere-select">
+                    <SelectTrigger data-testid="assignment-cantiere-select" className="mt-2">
                       <SelectValue placeholder={t('select_cantiere')} />
                     </SelectTrigger>
                     <SelectContent>
                       {cantieri.map((c) => (
-                        <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                        <SelectItem key={c.id} value={c.id}>
+                          <div className="flex items-center gap-2">
+                            <Building2 className="w-4 h-4 text-brand-orange" />
+                            {c.name}
+                          </div>
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </div>
-                <div>
-                  <Label>{t('worker')} *</Label>
-                  <Select value={formOperaio} onValueChange={setFormOperaio}>
-                    <SelectTrigger data-testid="assignment-operaio-select">
-                      <SelectValue placeholder={t('select_worker')} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {operai.map((o) => (
-                        <SelectItem key={o.id} value={o.id}>{o.full_name}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <Label>{t('date')} *</Label>
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <Button variant="outline" className="w-full justify-start text-left font-normal">
-                        <CalendarDays className="mr-2 h-4 w-4" />
-                        {format(formDate, 'PPP', { locale: it })}
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0">
-                      <Calendar
-                        mode="single"
-                        selected={formDate}
-                        onSelect={(date) => date && setFormDate(date)}
-                        initialFocus
+
+                {/* Date and Hours */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label className="text-base font-semibold">{t('date')} *</Label>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button variant="outline" className="w-full justify-start text-left font-normal mt-2" data-testid="assignment-date-picker">
+                          <CalendarDays className="mr-2 h-4 w-4 text-brand-blue" />
+                          {format(formDate, 'PPP', { locale: it })}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0">
+                        <Calendar
+                          mode="single"
+                          selected={formDate}
+                          onSelect={(date) => {
+                            if (date) {
+                              setFormDate(date);
+                              setFormSelectedOperai([]); // Reset selezione quando cambia data
+                            }
+                          }}
+                          initialFocus
+                        />
+                      </PopoverContent>
+                    </Popover>
+                  </div>
+                  <div>
+                    <Label className="text-base font-semibold">{t('hours_worked')} *</Label>
+                    <div className="flex items-center gap-2 mt-2">
+                      <Clock className="w-4 h-4 text-brand-blue" />
+                      <Input
+                        type="number"
+                        min="1"
+                        max="24"
+                        step="0.5"
+                        value={formHoursWorked}
+                        onChange={(e) => setFormHoursWorked(parseFloat(e.target.value) || 8)}
+                        className="w-24"
+                        data-testid="assignment-hours-input"
                       />
-                    </PopoverContent>
-                  </Popover>
+                      <span className="text-slate-500">ore</span>
+                    </div>
+                  </div>
                 </div>
+
+                {/* Workers Selection */}
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <Label className="text-base font-semibold">{t('select_workers')} *</Label>
+                    <Button 
+                      type="button" 
+                      variant="outline" 
+                      size="sm"
+                      onClick={selectAllOperai}
+                      disabled={availableOperai.length === 0}
+                    >
+                      {formSelectedOperai.length === availableOperai.length && availableOperai.length > 0
+                        ? t('deselect_all')
+                        : t('select_all')
+                      }
+                    </Button>
+                  </div>
+
+                  {/* Info about unavailable workers */}
+                  {assignedOperaiForDate.length > 0 && (
+                    <div className="mb-3 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-sm">
+                      <div className="flex items-center gap-2 text-amber-700 dark:text-amber-400 text-sm">
+                        <AlertCircle className="w-4 h-4" />
+                        <span>{assignedOperaiForDate.length} {t('workers_already_assigned_this_day')}</span>
+                      </div>
+                    </div>
+                  )}
+
+                  {availableOperai.length > 0 ? (
+                    <div className="grid grid-cols-2 gap-2 max-h-60 overflow-y-auto p-1">
+                      {availableOperai.map((operaio) => {
+                        const isSelected = formSelectedOperai.includes(operaio.id);
+                        return (
+                          <div
+                            key={operaio.id}
+                            onClick={() => toggleOperaioSelection(operaio.id)}
+                            className={`p-3 rounded-sm border cursor-pointer transition-all ${
+                              isSelected
+                                ? 'bg-brand-blue/10 border-brand-blue'
+                                : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-brand-blue/50'
+                            }`}
+                            data-testid={`operaio-checkbox-${operaio.id}`}
+                          >
+                            <div className="flex items-center gap-3">
+                              <div className={`w-5 h-5 rounded border-2 flex items-center justify-center ${
+                                isSelected 
+                                  ? 'bg-brand-blue border-brand-blue' 
+                                  : 'border-slate-300 dark:border-slate-600'
+                              }`}>
+                                {isSelected && (
+                                  <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                                  </svg>
+                                )}
+                              </div>
+                              <div>
+                                <p className="font-medium text-sm">{operaio.full_name}</p>
+                                <p className="text-xs text-slate-500">@{operaio.username}</p>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="p-8 text-center bg-slate-50 dark:bg-slate-800 rounded-sm">
+                      <Users className="w-12 h-12 mx-auto text-slate-300 mb-2" />
+                      <p className="text-slate-500">{t('no_workers_available')}</p>
+                    </div>
+                  )}
+
+                  {formSelectedOperai.length > 0 && (
+                    <p className="mt-2 text-sm text-brand-blue font-medium">
+                      {formSelectedOperai.length} {t('workers_selected')}
+                    </p>
+                  )}
+                </div>
+
+                {/* Notes */}
                 <div>
                   <Label>{t('notes')}</Label>
                   <Input
                     value={formNotes}
                     onChange={(e) => setFormNotes(e.target.value)}
                     placeholder={t('optional_notes')}
+                    className="mt-2"
+                    data-testid="assignment-notes-input"
                   />
                 </div>
-                <div className="flex justify-end gap-3 pt-4">
+
+                {/* Actions */}
+                <div className="flex justify-end gap-3 pt-4 border-t">
                   <Button type="button" variant="outline" onClick={() => setShowNewDialog(false)}>
                     {t('cancel')}
                   </Button>
-                  <Button type="submit" className="bg-brand-blue hover:bg-brand-blue/90" data-testid="submit-assignment-btn">
-                    {t('create')}
+                  <Button 
+                    type="submit" 
+                    className="bg-brand-blue hover:bg-brand-blue/90" 
+                    disabled={submitting || formSelectedOperai.length === 0 || !formCantiere}
+                    data-testid="submit-assignment-btn"
+                  >
+                    {submitting ? (
+                      <div className="animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full mr-2" />
+                    ) : (
+                      <Plus className="w-4 h-4 mr-2" />
+                    )}
+                    {t('create')} ({formSelectedOperai.length})
                   </Button>
                 </div>
               </form>
@@ -260,6 +449,7 @@ const AssignmentsPage = () => {
                     <div 
                       key={a.id} 
                       className="p-2 bg-slate-50 dark:bg-slate-800 rounded-sm text-xs group relative"
+                      data-testid={`assignment-card-${a.id}`}
                     >
                       <div className="flex items-center gap-1 mb-1">
                         <User className="w-3 h-3 text-brand-blue" />
@@ -269,11 +459,18 @@ const AssignmentsPage = () => {
                         <Building2 className="w-3 h-3" />
                         <span className="truncate">{a.cantiere_name}</span>
                       </div>
+                      {a.hours_worked && (
+                        <div className="flex items-center gap-1 text-slate-400 mt-1">
+                          <Clock className="w-3 h-3" />
+                          <span>{a.hours_worked}h</span>
+                        </div>
+                      )}
                       <Button
                         size="sm"
                         variant="ghost"
                         className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 h-6 w-6 p-0"
                         onClick={() => deleteAssegnazione(a.id)}
+                        data-testid={`delete-assignment-${a.id}`}
                       >
                         <Trash2 className="w-3 h-3 text-red-500" />
                       </Button>
@@ -302,6 +499,7 @@ const AssignmentsPage = () => {
             {cantieri.map((cantiere) => {
               const cantiereAssignments = assegnazioni.filter(a => a.cantiere_id === cantiere.id);
               const uniqueWorkers = [...new Set(cantiereAssignments.map(a => a.operaio_name))];
+              const totalHours = cantiereAssignments.reduce((sum, a) => sum + (a.hours_worked || 0), 0);
               
               if (cantiereAssignments.length === 0) return null;
               
@@ -312,7 +510,15 @@ const AssignmentsPage = () => {
                       <Building2 className="w-5 h-5 text-brand-blue" />
                       <span className="font-barlow font-bold uppercase">{cantiere.name}</span>
                     </div>
-                    <Badge>{cantiereAssignments.length} {t('assignments').toLowerCase()}</Badge>
+                    <div className="flex items-center gap-2">
+                      <Badge>{cantiereAssignments.length} {t('assignments').toLowerCase()}</Badge>
+                      {totalHours > 0 && (
+                        <Badge variant="secondary">
+                          <Clock className="w-3 h-3 mr-1" />
+                          {totalHours}h
+                        </Badge>
+                      )}
+                    </div>
                   </div>
                   <div className="flex items-center gap-1 text-sm text-slate-500 mb-2">
                     <MapPin className="w-4 h-4" />
@@ -329,6 +535,9 @@ const AssignmentsPage = () => {
                 </div>
               );
             })}
+            {cantieri.every(c => assegnazioni.filter(a => a.cantiere_id === c.id).length === 0) && (
+              <p className="text-center text-slate-500 py-4">{t('no_assignments_this_week')}</p>
+            )}
           </div>
         </CardContent>
       </Card>

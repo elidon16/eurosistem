@@ -1,0 +1,92 @@
+{
+  "summary": "Testing completed for EURO SISTEM v3.0 new features: Assegnazioni (multiple workers, hours_worked, duplicate filter), Fatture export (PDF/Excel), invoice preview. All core features working correctly.",
+  
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "AssignmentsPage - Date Picker",
+        "issue": "Calendar popover doesn't auto-close when user clicks on worker selection area, blocking worker checkboxes",
+        "selector": "[data-testid='assignment-date-picker']",
+        "priority": "LOW",
+        "impact": "User can still click elsewhere to close popover - minor UX inconvenience"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  
+  "passed_tests": [
+    "Backend: POST /api/assegnazioni with hours_worked creates assignment correctly",
+    "Backend: Duplicate assignment prevention returns 400 'Operaio già assegnato per questa data'",
+    "Backend: GET /api/assegnazioni returns hours_worked field",
+    "Backend: PDF export returns valid PDF file (application/pdf)",
+    "Backend: Excel export returns valid XLSX file",
+    "Frontend: Assignments page shows calendar with existing assignments and hours (8h displayed)",
+    "Frontend: Assignment dialog has Cantieri select, Date picker, Hours worked input (default 8)",
+    "Frontend: 'operai già assegnati in questo giorno' warning displays for duplicate filter",
+    "Frontend: Invoices page shows export buttons (PDF, Excel) within table boundaries",
+    "Frontend: Invoice preview dialog shows PDF/Excel buttons, items table, totals",
+    "Frontend: PDF download triggered successfully from Invoices page",
+    "Frontend: Excel download triggered successfully from Invoices page",
+    "Frontend: Weekly summary shows hours totals per cantiere"
+  ],
+  
+  "test_report_links": [
+    "/app/backend/tests/test_v3_features.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  
+  "action_items": [],
+  
+  "critical_code_review_comments": [
+    "AssignmentsPage.js: Consider adding auto-close behavior to date picker popover when clicking outside calendar area"
+  ],
+  
+  "updated_files": [
+    "/app/backend/tests/test_v3_features.py"
+  ],
+  
+  "success_rate": {
+    "backend": "100% (9/9 pytest tests passed)",
+    "frontend": "95% (all features verified, 1 minor UX issue with date picker popover)"
+  },
+  
+  "test_credentials": {
+    "dirigente": {"username": "dirigente", "password": "dirigente123"}
+  },
+  
+  "seed_data_creation": "Created test assignment for date 2026-01-21 (cleaned up after test)",
+  
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  
+  "context_for_next_testing_agent": "v3.0 features verified: Assegnazioni page supports multiple worker selection with hours_worked input and duplicate filter. Fatture exports (PDF/Excel) work correctly both from list view and preview dialog. Layout buttons properly contained within table boundaries.",
+  
+  "features_verified": {
+    "assegnazioni": {
+      "multiple_worker_selection": "Working - checkboxes shown for available workers",
+      "hours_worked_input": "Working - default 8, accepts decimal values like 6.5",
+      "duplicate_filter": "Working - shows warning 'X operai già assegnati in questo giorno'",
+      "calendar_view": "Working - shows assignments with hours (e.g., '8h')",
+      "weekly_summary": "Working - shows total hours per cantiere"
+    },
+    "fatture_export": {
+      "pdf_endpoint": "Working - /api/fatture/{id}/export/pdf returns PDF",
+      "excel_endpoint": "Working - /api/fatture/{id}/export/excel returns XLSX",
+      "list_view_buttons": "Working - PDF and Excel buttons shown on each invoice row",
+      "preview_dialog_buttons": "Working - PDF and Excel buttons in preview modal",
+      "button_layout": "Working - buttons contained within table/card boundaries"
+    },
+    "invoice_preview": {
+      "dialog_opens": "Working - click on invoice opens preview",
+      "shows_items_table": "Working - table with Descrizione, Quantità, Prezzo Unit., Totale",
+      "shows_totals": "Working - Imponibile, IVA, Totale displayed",
+      "edit_button": "Working - Modifica button available"
+    }
+  }
+}

@@ -227,10 +227,23 @@ const translations = {
     
     // Assignments
     assign_worker: "Assegna Operaio",
+    assign_workers: "Assegna Operai",
     daily_assignments: "Assegnazioni Giornaliere",
     weekly_summary: "Riepilogo Settimanale per Cantiere",
     no_assignments: "Nessuna assegnazione",
+    no_assignments_this_week: "Nessuna assegnazione questa settimana",
     worker_already_assigned: "Operaio già assegnato per questa data",
+    select_workers: "Seleziona Operai",
+    select_all: "Seleziona Tutti",
+    deselect_all: "Deseleziona Tutti",
+    workers_selected: "operai selezionati",
+    workers_already_assigned_this_day: "operai già assegnati in questo giorno",
+    no_workers_available: "Nessun operaio disponibile per questa data",
+    select_at_least_one_worker: "Seleziona almeno un operaio",
+    assignments_created: "assegnazioni create",
+    assignments_failed: "assegnazioni fallite",
+    hours_worked: "Ore Lavorative",
+    week: "Settimana",
     
     // Additional UI strings
     total_invoices: "fatture totali",
@@ -604,10 +617,23 @@ const translations = {
     
     // Assignments
     assign_worker: "Cakto Punëtorin",
+    assign_workers: "Cakto Punëtorët",
     daily_assignments: "Caktimet Ditore",
     weekly_summary: "Përmbledhje Javore për Kantier",
     no_assignments: "Nuk ka caktime",
+    no_assignments_this_week: "Nuk ka caktime këtë javë",
     worker_already_assigned: "Punëtori është caktuar tashmë për këtë datë",
+    select_workers: "Zgjidh Punëtorët",
+    select_all: "Zgjidh të Gjithë",
+    deselect_all: "Hiq Përzgjedhjen",
+    workers_selected: "punëtorë të zgjedhur",
+    workers_already_assigned_this_day: "punëtorë tashmë të caktuar këtë ditë",
+    no_workers_available: "Nuk ka punëtorë të disponueshëm për këtë datë",
+    select_at_least_one_worker: "Zgjidh të paktën një punëtor",
+    assignments_created: "caktime të krijuara",
+    assignments_failed: "caktime të dështuara",
+    hours_worked: "Orët e Punës",
+    week: "Java",
     
     // Additional UI strings
     total_invoices: "fatura totale",
@@ -981,10 +1007,23 @@ const translations = {
     
     // Assignments
     assign_worker: "Assign Worker",
+    assign_workers: "Assign Workers",
     daily_assignments: "Daily Assignments",
     weekly_summary: "Weekly Summary by Site",
     no_assignments: "No assignments",
+    no_assignments_this_week: "No assignments this week",
     worker_already_assigned: "Worker already assigned for this date",
+    select_workers: "Select Workers",
+    select_all: "Select All",
+    deselect_all: "Deselect All",
+    workers_selected: "workers selected",
+    workers_already_assigned_this_day: "workers already assigned this day",
+    no_workers_available: "No workers available for this date",
+    select_at_least_one_worker: "Select at least one worker",
+    assignments_created: "assignments created",
+    assignments_failed: "assignments failed",
+    hours_worked: "Work Hours",
+    week: "Week",
     
     // Additional UI strings
     total_invoices: "total invoices",

@@ -166,6 +166,7 @@ class AssegnazioneCreate(BaseModel):
     cantiere_id: str
     operaio_id: str
     date: str
+    hours_worked: Optional[float] = 8.0
     notes: Optional[str] = None
 
 class AssegnazioneResponse(BaseModel):
@@ -176,6 +177,7 @@ class AssegnazioneResponse(BaseModel):
     operaio_id: str
     operaio_name: Optional[str] = None
     date: str
+    hours_worked: Optional[float] = 8.0
     notes: Optional[str] = None
     created_at: str
 
@@ -740,6 +742,7 @@ async def create_assegnazione(data: AssegnazioneCreate, user: dict = Depends(req
         "operaio_id": data.operaio_id,
         "operaio_name": operaio["full_name"],
         "date": data.date,
+        "hours_worked": data.hours_worked or 8.0,
         "notes": data.notes,
         "created_at": datetime.now(timezone.utc).isoformat()
     }
