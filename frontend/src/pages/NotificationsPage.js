@@ -1,0 +1,189 @@
+import React, { useState, useEffect } from 'react';
+import axios from 'axios';
+import { useAuth } from '../contexts/AuthContext';
+import { useLanguage } from '../contexts/LanguageContext';
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
+import { Button } from '../components/ui/button';
+import { Badge } from '../components/ui/badge';
+import { ScrollArea } from '../components/ui/scroll-area';
+import { 
+  Bell, Package, Users, FileText, AlertTriangle, 
+  CheckCircle, Clock, Building2, X, Trash2
+} from 'lucide-react';
+import { toast } from 'sonner';
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+const NotificationsPage = () => {
+  const { t } = useLanguage();
+  const { user } = useAuth();
+  const [notifications, setNotifications] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchNotifications();
+  }, []);
+
+  const fetchNotifications = async () => {
+    try {
+      const res = await axios.get(`${API}/notifications`);
+      setNotifications(res.data);
+    } catch (err) {
+      console.error('Error:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const markAsRead = async (id) => {
+    try {
+      await axios.put(`${API}/notifications/${id}/read`);
+      setNotifications(notifications.map(n => 
+        n.id === id ? {...n, read: true} : n
+      ));
+    } catch (err) {
+      console.error('Error:', err);
+    }
+  };
+
+  const markAllAsRead = async () => {
+    try {
+      await axios.post(`${API}/notifications/read-all`);
+      setNotifications(notifications.map(n => ({...n, read: true})));
+      toast.success(t('saved_successfully'));
+    } catch (err) {
+      toast.error(t('error'));
+    }
+  };
+
+  const deleteNotification = async (id) => {
+    try {
+      await axios.delete(`${API}/notifications/${id}`);
+      setNotifications(notifications.filter(n => n.id !== id));
+    } catch (err) {
+      toast.error(t('error'));
+    }
+  };
+
+  const getNotificationIcon = (type) => {
+    switch (type) {
+      case 'material': return <Package className="w-5 h-5 text-amber-500" />;
+      case 'assignment': return <Users className="w-5 h-5 text-blue-500" />;
+      case 'invoice': return <FileText className="w-5 h-5 text-emerald-500" />;
+      case 'alert': return <AlertTriangle className="w-5 h-5 text-red-500" />;
+      case 'progress': return <CheckCircle className="w-5 h-5 text-green-500" />;
+      case 'cantiere': return <Building2 className="w-5 h-5 text-purple-500" />;
+      default: return <Bell className="w-5 h-5 text-slate-500" />;
+    }
+  };
+
+  const unreadCount = notifications.filter(n => !n.read).length;
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="animate-spin w-8 h-8 border-4 border-brand-orange border-t-transparent rounded-full"></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6" data-testid="notifications-page">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 className="font-barlow text-2xl font-bold text-slate-800 dark:text-white uppercase tracking-tight flex items-center gap-3">
+            <Bell className="w-7 h-7 text-brand-orange" />
+            {t('notifications')}
+            {unreadCount > 0 && (
+              <Badge className="bg-brand-orange">{unreadCount}</Badge>
+            )}
+          </h1>
+          <p className="font-manrope text-slate-500">{notifications.length} {t('notifications').toLowerCase()}</p>
+        </div>
+        
+        {unreadCount > 0 && (
+          <Button onClick={markAllAsRead} variant="outline" className="font-barlow uppercase tracking-wide">
+            <CheckCircle className="w-4 h-4 mr-2" />
+            Segna tutto come letto
+          </Button>
+        )}
+      </div>
+
+      {/* Notifications List */}
+      <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+        <CardContent className="p-0">
+          {notifications.length > 0 ? (
+            <ScrollArea className="h-[600px]">
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {notifications.map((notification) => (
+                  <div 
+                    key={notification.id}
+                    className={`p-4 flex items-start gap-4 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors ${
+                      !notification.read ? 'bg-brand-orange/5' : ''
+                    }`}
+                    onClick={() => !notification.read && markAsRead(notification.id)}
+                  >
+                    <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
+                      !notification.read ? 'bg-brand-orange/10' : 'bg-slate-100 dark:bg-slate-800'
+                    }`}>
+                      {getNotificationIcon(notification.type)}
+                    </div>
+                    
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className={`font-manrope ${!notification.read ? 'font-semibold text-slate-800 dark:text-white' : 'text-slate-600 dark:text-slate-300'}`}>
+                            {notification.title}
+                          </p>
+                          <p className="text-sm text-slate-500 mt-1">
+                            {notification.message}
+                          </p>
+                        </div>
+                        {!notification.read && (
+                          <div className="w-2 h-2 bg-brand-orange rounded-full flex-shrink-0 mt-2"></div>
+                        )}
+                      </div>
+                      
+                      <div className="flex items-center gap-4 mt-2">
+                        <span className="flex items-center gap-1 text-xs text-slate-400">
+                          <Clock className="w-3 h-3" />
+                          {new Date(notification.created_at).toLocaleString()}
+                        </span>
+                        {notification.cantiere_name && (
+                          <span className="flex items-center gap-1 text-xs text-slate-400">
+                            <Building2 className="w-3 h-3" />
+                            {notification.cantiere_name}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    
+                    <Button 
+                      size="sm" 
+                      variant="ghost" 
+                      className="text-slate-400 hover:text-red-500"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        deleteNotification(notification.id);
+                      }}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </ScrollArea>
+          ) : (
+            <div className="p-12 text-center">
+              <Bell className="w-16 h-16 mx-auto text-slate-300 dark:text-slate-600 mb-4" />
+              <p className="text-slate-500">Nessuna notifica</p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+};
+
+export default NotificationsPage;

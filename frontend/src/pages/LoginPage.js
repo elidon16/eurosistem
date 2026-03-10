@@ -6,7 +6,8 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
-import { Zap, AlertCircle } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
+import EuroSistemLogo from '../components/EuroSistemLogo';
 
 const LoginPage = () => {
   const { login } = useAuth();
@@ -35,7 +36,7 @@ const LoginPage = () => {
       {/* Background Pattern */}
       <div className="absolute inset-0 opacity-5">
         <div className="absolute inset-0" style={{
-          backgroundImage: `repeating-linear-gradient(45deg, transparent, transparent 35px, #0066FF 35px, #0066FF 70px)`
+          backgroundImage: `repeating-linear-gradient(45deg, transparent, transparent 35px, #F57B00 35px, #F57B00 70px)`
         }}></div>
       </div>
       
@@ -68,11 +69,12 @@ const LoginPage = () => {
 
         <Card className="bg-slate-800/90 border-slate-700 backdrop-blur-sm shadow-2xl">
           <CardHeader className="text-center pb-2">
-            <div className="mx-auto w-16 h-16 bg-brand-blue rounded-sm flex items-center justify-center mb-4">
-              <Zap className="w-10 h-10 text-white" />
+            <div className="mx-auto mb-4">
+              <EuroSistemLogo size="lg" showText={false} />
             </div>
-            <CardTitle className="font-barlow text-3xl font-bold text-white tracking-tight uppercase">
-              {t('app_name')}
+            <CardTitle className="font-barlow text-3xl font-bold tracking-tight uppercase">
+              <span className="text-brand-orange">EURO</span>
+              <span className="text-white">SISTEM</span>
             </CardTitle>
             <CardDescription className="font-manrope text-slate-400 mt-2">
               {t('login_subtitle')}

@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
+import EuroSistemLogo from './EuroSistemLogo';
 import { 
   LayoutDashboard, Building2, Users, Package, Clock,
   FileText, Settings, LogOut, Menu, X, Bell, Zap,
@@ -86,6 +87,9 @@ const MainLayout = ({ children }) => {
 
     // Chat for everyone
     links.push({ to: '/chat', icon: MessageSquare, label: t('chat') });
+    
+    // Notifications for everyone
+    links.push({ to: '/notifications', icon: Bell, label: t('notifications'), badge: unreadNotifications });
 
     if (isDirigente || isSupervisor || isFinanze) {
       links.push({ to: '/settings', icon: Settings, label: t('settings') });
@@ -109,8 +113,7 @@ const MainLayout = ({ children }) => {
         </button>
         
         <div className="flex items-center gap-2">
-          <Zap className="w-6 h-6 text-brand-blue" />
-          <span className="font-barlow font-bold text-lg uppercase tracking-tight">{t('app_name')}</span>
+          <EuroSistemLogo size="sm" showText={true} />
         </div>
         
         <div className="relative">
@@ -130,14 +133,9 @@ const MainLayout = ({ children }) => {
         lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}
       `}>
         {/* Logo */}
-        <div className="h-16 border-b border-slate-200 dark:border-slate-800 flex items-center px-6 gap-3">
-          <div className="w-10 h-10 bg-brand-blue rounded-sm flex items-center justify-center">
-            <Zap className="w-6 h-6 text-white" />
-          </div>
-          <div>
-            <span className="font-barlow font-bold text-lg uppercase tracking-tight block">{t('app_name')}</span>
-            <span className="text-xs text-slate-500">v2.0</span>
-          </div>
+        <div className="h-16 border-b border-slate-200 dark:border-slate-800 flex items-center px-4 gap-3">
+          <EuroSistemLogo size="md" showText={true} />
+          <span className="text-xs text-slate-500 ml-auto">v3.0</span>
         </div>
 
         {/* User Info */}

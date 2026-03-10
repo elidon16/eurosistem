@@ -956,6 +956,233 @@ async def get_fattura(fattura_id: str, user: dict = Depends(require_role("dirige
         raise HTTPException(status_code=404, detail="Fattura non trovata")
     return FatturaResponse(**fattura)
 
+@api_router.get("/fatture/{fattura_id}/export/pdf")
+async def export_fattura_pdf(fattura_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Export invoice as PDF"""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib import colors
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Image
+    from reportlab.lib.units import cm
+    
+    fattura = await db.fatture.find_one({"id": fattura_id}, {"_id": 0})
+    if not fattura:
+        raise HTTPException(status_code=404, detail="Fattura non trovata")
+    
+    # Get company config
+    company_config = await db.config.find_one({"key": "company"}, {"_id": 0})
+    company = company_config.get("data", {}) if company_config else {}
+    company_name = company.get("name", "EURO SISTEM SHPK")
+    company_nipt = company.get("nipt", "L37315001F")
+    company_address = company.get("address", "Rruga Edith Durham, Shkoder 4001, Albania")
+    company_email = company.get("email", "info@eurosistem.al")
+    
+    # Create PDF in memory
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=1.5*cm, rightMargin=1.5*cm, topMargin=1.5*cm, bottomMargin=1.5*cm)
+    
+    styles = getSampleStyleSheet()
+    elements = []
+    
+    # Custom styles
+    title_style = ParagraphStyle('Title', parent=styles['Heading1'], fontSize=24, textColor=colors.HexColor('#F57B00'), spaceAfter=10)
+    header_style = ParagraphStyle('Header', parent=styles['Normal'], fontSize=10, textColor=colors.gray)
+    bold_style = ParagraphStyle('Bold', parent=styles['Normal'], fontSize=10, fontName='Helvetica-Bold')
+    
+    # Header with company info
+    header_data = [
+        [Paragraph(f"<b>{company_name}</b>", bold_style), '', Paragraph("<b>FATTURA</b>", title_style)],
+        [Paragraph(f"NIPT: {company_nipt}", header_style), '', Paragraph(f"N. {fattura.get('number', '')}", bold_style)],
+        [Paragraph(company_address, header_style), '', Paragraph(f"Data: {fattura.get('created_at', '')[:10]}", header_style)],
+        [Paragraph(f"Email: {company_email}", header_style), '', ''],
+    ]
+    
+    header_table = Table(header_data, colWidths=[8*cm, 2*cm, 8*cm])
+    header_table.setStyle(TableStyle([
+        ('ALIGN', (0, 0), (0, -1), 'LEFT'),
+        ('ALIGN', (2, 0), (2, -1), 'RIGHT'),
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+    ]))
+    elements.append(header_table)
+    elements.append(Spacer(1, 1*cm))
+    
+    # Client info
+    client_data = [
+        [Paragraph("<b>DESTINATARIO</b>", bold_style)],
+        [Paragraph(fattura.get('client_name', 'Cliente'), styles['Normal'])],
+        [Paragraph(fattura.get('client_address', ''), header_style)],
+        [Paragraph(f"P.IVA: {fattura.get('client_vat', '')}", header_style)],
+    ]
+    client_table = Table(client_data, colWidths=[18*cm])
+    client_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#F57B00')),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+        ('PADDING', (0, 0), (-1, -1), 8),
+    ]))
+    elements.append(client_table)
+    elements.append(Spacer(1, 0.5*cm))
+    
+    # Items table
+    items_data = [['Descrizione', 'Qtà', 'Unità', 'Prezzo Unit.', 'Totale']]
+    for item in fattura.get('items', []):
+        items_data.append([
+            item.get('description', ''),
+            str(item.get('quantity', 0)),
+            item.get('unit', 'pz'),
+            f"€ {item.get('unit_price', 0):.2f}",
+            f"€ {item.get('quantity', 0) * item.get('unit_price', 0):.2f}"
+        ])
+    
+    items_table = Table(items_data, colWidths=[8*cm, 2*cm, 2*cm, 3*cm, 3*cm])
+    items_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1a1a1a')),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+        ('ALIGN', (1, 0), (-1, -1), 'RIGHT'),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, -1), 9),
+        ('BOTTOMPADDING', (0, 0), (-1, 0), 10),
+        ('TOPPADDING', (0, 0), (-1, 0), 10),
+        ('GRID', (0, 0), (-1, -1), 0.5, colors.gray),
+        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f8f8f8')]),
+    ]))
+    elements.append(items_table)
+    elements.append(Spacer(1, 0.5*cm))
+    
+    # Totals
+    subtotal = fattura.get('subtotal', 0)
+    tax_rate = fattura.get('tax_rate', 20)
+    tax_amount = fattura.get('tax_amount', subtotal * 0.2)
+    admin_costs = fattura.get('admin_costs_amount', 0)
+    total = fattura.get('total', subtotal + tax_amount + admin_costs)
+    
+    totals_data = [
+        ['', '', '', 'Imponibile:', f"€ {subtotal:.2f}"],
+        ['', '', '', f'IVA ({tax_rate}%):', f"€ {tax_amount:.2f}"],
+    ]
+    if admin_costs > 0:
+        totals_data.append(['', '', '', 'Costi Admin.:', f"€ {admin_costs:.2f}"])
+    totals_data.append(['', '', '', Paragraph("<b>TOTALE:</b>", bold_style), Paragraph(f"<b>€ {total:.2f}</b>", bold_style)])
+    
+    totals_table = Table(totals_data, colWidths=[6*cm, 2*cm, 2*cm, 4*cm, 4*cm])
+    totals_table.setStyle(TableStyle([
+        ('ALIGN', (3, 0), (-1, -1), 'RIGHT'),
+        ('LINEABOVE', (3, -1), (-1, -1), 1, colors.HexColor('#F57B00')),
+        ('BACKGROUND', (3, -1), (-1, -1), colors.HexColor('#FFF5EB')),
+        ('PADDING', (0, 0), (-1, -1), 6),
+    ]))
+    elements.append(totals_table)
+    elements.append(Spacer(1, 1*cm))
+    
+    # Notes
+    if fattura.get('notes'):
+        elements.append(Paragraph("<b>Note:</b>", bold_style))
+        elements.append(Paragraph(fattura.get('notes', ''), header_style))
+    
+    # Footer
+    elements.append(Spacer(1, 2*cm))
+    footer_style = ParagraphStyle('Footer', parent=styles['Normal'], fontSize=8, textColor=colors.gray, alignment=1)
+    elements.append(Paragraph(f"{company_name} | {company_address} | {company_email}", footer_style))
+    
+    # Build PDF
+    doc.build(elements)
+    buffer.seek(0)
+    
+    return StreamingResponse(
+        buffer,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename=Fattura_{fattura.get('number', fattura_id)}.pdf"}
+    )
+
+@api_router.get("/fatture/{fattura_id}/export/excel")
+async def export_fattura_excel(fattura_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Export invoice as Excel"""
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, Alignment, Border, Side, PatternFill
+    
+    fattura = await db.fatture.find_one({"id": fattura_id}, {"_id": 0})
+    if not fattura:
+        raise HTTPException(status_code=404, detail="Fattura non trovata")
+    
+    # Get company config
+    company_config = await db.config.find_one({"key": "company"}, {"_id": 0})
+    company = company_config.get("data", {}) if company_config else {}
+    company_name = company.get("name", "EURO SISTEM SHPK")
+    
+    wb = Workbook()
+    ws = wb.active
+    ws.title = f"Fattura {fattura.get('number', '')}"
+    
+    # Styles
+    orange_fill = PatternFill(start_color="F57B00", end_color="F57B00", fill_type="solid")
+    header_font = Font(bold=True, color="FFFFFF")
+    bold_font = Font(bold=True)
+    thin_border = Border(
+        left=Side(style='thin'), right=Side(style='thin'),
+        top=Side(style='thin'), bottom=Side(style='thin')
+    )
+    
+    # Header
+    ws['A1'] = company_name
+    ws['A1'].font = Font(bold=True, size=16)
+    ws['E1'] = 'FATTURA'
+    ws['E1'].font = Font(bold=True, size=20, color="F57B00")
+    ws['A2'] = f"Numero: {fattura.get('number', '')}"
+    ws['E2'] = f"Data: {fattura.get('created_at', '')[:10]}"
+    ws['A3'] = f"Cliente: {fattura.get('client_name', '')}"
+    ws['A4'] = f"P.IVA: {fattura.get('client_vat', '')}"
+    
+    # Items header
+    row = 7
+    headers = ['Descrizione', 'Quantità', 'Unità', 'Prezzo Unit.', 'Totale']
+    for col, header in enumerate(headers, 1):
+        cell = ws.cell(row=row, column=col, value=header)
+        cell.fill = orange_fill
+        cell.font = header_font
+        cell.border = thin_border
+        cell.alignment = Alignment(horizontal='center')
+    
+    # Items
+    for item in fattura.get('items', []):
+        row += 1
+        ws.cell(row=row, column=1, value=item.get('description', '')).border = thin_border
+        ws.cell(row=row, column=2, value=item.get('quantity', 0)).border = thin_border
+        ws.cell(row=row, column=3, value=item.get('unit', 'pz')).border = thin_border
+        ws.cell(row=row, column=4, value=item.get('unit_price', 0)).border = thin_border
+        ws.cell(row=row, column=4).number_format = '€#,##0.00'
+        total_item = item.get('quantity', 0) * item.get('unit_price', 0)
+        ws.cell(row=row, column=5, value=total_item).border = thin_border
+        ws.cell(row=row, column=5).number_format = '€#,##0.00'
+    
+    # Totals
+    row += 2
+    ws.cell(row=row, column=4, value='Imponibile:').font = bold_font
+    ws.cell(row=row, column=5, value=fattura.get('subtotal', 0)).number_format = '€#,##0.00'
+    row += 1
+    ws.cell(row=row, column=4, value=f"IVA ({fattura.get('tax_rate', 20)}%):").font = bold_font
+    ws.cell(row=row, column=5, value=fattura.get('tax_amount', 0)).number_format = '€#,##0.00'
+    row += 1
+    ws.cell(row=row, column=4, value='TOTALE:').font = Font(bold=True, size=12, color="F57B00")
+    ws.cell(row=row, column=5, value=fattura.get('total', 0)).font = Font(bold=True, size=12)
+    ws.cell(row=row, column=5).number_format = '€#,##0.00'
+    
+    # Column widths
+    ws.column_dimensions['A'].width = 40
+    ws.column_dimensions['B'].width = 12
+    ws.column_dimensions['C'].width = 10
+    ws.column_dimensions['D'].width = 15
+    ws.column_dimensions['E'].width = 15
+    
+    # Save to buffer
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    buffer.seek(0)
+    
+    return StreamingResponse(
+        buffer,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename=Fattura_{fattura.get('number', fattura_id)}.xlsx"}
+    )
+
 @api_router.put("/fatture/{fattura_id}/status")
 async def update_fattura_status(fattura_id: str, status: str, user: dict = Depends(require_role("dirigente", "finanze"))):
     # Solo dirigente può cambiare a paid/klering direttamente
@@ -1081,14 +1308,74 @@ async def get_exchange_rate():
 
 @api_router.post("/config/exchange-rate")
 async def set_exchange_rate(data: dict, user: dict = Depends(require_role("dirigente", "finanze"))):
-    """Set EUR/ALL exchange rate"""
+    """Set EUR/ALL exchange rate manually"""
     rate = data.get("rate", 100)
     await db.config.update_one(
         {"key": "exchange_rate"},
-        {"$set": {"rate": rate, "updated_at": datetime.now(timezone.utc).isoformat()}},
+        {"$set": {"rate": rate, "updated_at": datetime.now(timezone.utc).isoformat(), "source": "manual"}},
         upsert=True
     )
     return {"message": "Tasso aggiornato", "rate": rate}
+
+@api_router.post("/config/exchange-rate/update")
+async def update_exchange_rate_from_api(user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Update EUR/ALL exchange rate from external API"""
+    import httpx
+    
+    try:
+        async with httpx.AsyncClient() as client:
+            # Try exchangerate-api.com (free tier)
+            response = await client.get("https://api.exchangerate-api.com/v4/latest/EUR", timeout=10)
+            if response.status_code == 200:
+                data = response.json()
+                rate = data.get("rates", {}).get("ALL", 100)
+                
+                await db.config.update_one(
+                    {"key": "exchange_rate"},
+                    {"$set": {
+                        "rate": rate, 
+                        "updated_at": datetime.now(timezone.utc).isoformat(),
+                        "source": "exchangerate-api.com"
+                    }},
+                    upsert=True
+                )
+                return {"message": "Tasso aggiornato", "rate": rate, "source": "exchangerate-api.com"}
+    except Exception as e:
+        print(f"Exchange rate API error: {e}")
+    
+    # Fallback: use stored rate or default
+    config = await db.config.find_one({"key": "exchange_rate"}, {"_id": 0})
+    rate = config.get("rate", 100) if config else 100
+    return {"message": "Impossibile aggiornare, usando valore salvato", "rate": rate, "source": "cached"}
+
+# ============ COMPANY CONFIG ============
+
+@api_router.get("/config/company")
+async def get_company_config():
+    """Get company configuration"""
+    config = await db.config.find_one({"key": "company"}, {"_id": 0})
+    if config:
+        return config.get("data", {})
+    # Default company data
+    return {
+        "name": "EURO SISTEM SHPK",
+        "nipt": "L37315001F",
+        "address": "Rruga Edith Durham, Shkoder 4001, Albania",
+        "email": "info@eurosistem.al",
+        "phone": "",
+        "default_iva": 20,
+        "default_currency": "EUR"
+    }
+
+@api_router.post("/config/company")
+async def set_company_config(data: dict, user: dict = Depends(require_role("dirigente"))):
+    """Set company configuration - only Dirigente can modify"""
+    await db.config.update_one(
+        {"key": "company"},
+        {"$set": {"data": data, "updated_at": datetime.now(timezone.utc).isoformat()}},
+        upsert=True
+    )
+    return {"message": "Configurazione salvata"}
 
 # ============ FIXED COSTS ============
 
@@ -1256,6 +1543,93 @@ async def get_cost_report(
         "invoices_count": invoices_count,
         "cantieri_performance": cantieri_performance
     }
+
+# ============ NOTIFICATIONS SYSTEM ============
+
+class NotificationResponse(BaseModel):
+    id: str
+    type: str  # material, assignment, invoice, alert, progress, cantiere
+    title: str
+    message: str
+    user_id: str
+    cantiere_id: Optional[str] = None
+    cantiere_name: Optional[str] = None
+    read: bool = False
+    created_at: str
+
+@api_router.get("/notifications", response_model=List[NotificationResponse])
+async def get_notifications(current_user: dict = Depends(get_current_user)):
+    """Get notifications for current user"""
+    # Get notifications for this user or all users with same role
+    notifications = await db.notifications.find({
+        "$or": [
+            {"user_id": current_user["id"]},
+            {"target_role": current_user["role"]},
+            {"target_role": "all"}
+        ]
+    }, {"_id": 0}).sort("created_at", -1).to_list(100)
+    
+    return [NotificationResponse(**n) for n in notifications]
+
+@api_router.put("/notifications/{notification_id}/read")
+async def mark_notification_read(notification_id: str, current_user: dict = Depends(get_current_user)):
+    """Mark notification as read"""
+    await db.notifications.update_one(
+        {"id": notification_id},
+        {"$set": {"read": True}}
+    )
+    return {"message": "Notifica letta"}
+
+@api_router.post("/notifications/read-all")
+async def mark_all_notifications_read(current_user: dict = Depends(get_current_user)):
+    """Mark all notifications as read for current user"""
+    await db.notifications.update_many(
+        {
+            "$or": [
+                {"user_id": current_user["id"]},
+                {"target_role": current_user["role"]},
+                {"target_role": "all"}
+            ]
+        },
+        {"$set": {"read": True}}
+    )
+    return {"message": "Tutte le notifiche segnate come lette"}
+
+@api_router.delete("/notifications/{notification_id}")
+async def delete_notification(notification_id: str, current_user: dict = Depends(get_current_user)):
+    """Delete a notification"""
+    await db.notifications.delete_one({"id": notification_id})
+    return {"message": "Notifica eliminata"}
+
+async def create_notification(
+    type: str,
+    title: str,
+    message: str,
+    user_id: str = None,
+    target_role: str = None,
+    cantiere_id: str = None
+):
+    """Helper function to create notifications"""
+    cantiere_name = None
+    if cantiere_id:
+        cantiere = await db.cantieri.find_one({"id": cantiere_id}, {"_id": 0, "name": 1})
+        if cantiere:
+            cantiere_name = cantiere["name"]
+    
+    notification = {
+        "id": str(uuid.uuid4()),
+        "type": type,
+        "title": title,
+        "message": message,
+        "user_id": user_id or "",
+        "target_role": target_role or "all",
+        "cantiere_id": cantiere_id,
+        "cantiere_name": cantiere_name,
+        "read": False,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.notifications.insert_one(notification)
+    return notification
 
 # ============ CHAT SYSTEM ============
 

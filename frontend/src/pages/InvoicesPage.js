@@ -555,6 +555,28 @@ const InvoicesPage = () => {
                         </Button>
                       </div>
                     )}
+                    
+                    {/* Export buttons */}
+                    <div className="flex gap-1">
+                      <Button 
+                        size="sm" 
+                        variant="outline"
+                        onClick={() => window.open(`${API}/fatture/${fattura.id}/export/pdf`, '_blank')}
+                        data-testid={`export-pdf-${fattura.id}`}
+                      >
+                        <Download className="w-4 h-4 mr-1" />
+                        PDF
+                      </Button>
+                      <Button 
+                        size="sm" 
+                        variant="outline"
+                        onClick={() => window.open(`${API}/fatture/${fattura.id}/export/excel`, '_blank')}
+                        data-testid={`export-excel-${fattura.id}`}
+                      >
+                        <Download className="w-4 h-4 mr-1" />
+                        Excel
+                      </Button>
+                    </div>
                   </div>
                 </div>
               </CardContent>

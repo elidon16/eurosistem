@@ -22,6 +22,7 @@ import AlertsPage from "./pages/AlertsPage";
 import AssignmentsPage from "./pages/AssignmentsPage";
 import FixedCostsPage from "./pages/FixedCostsPage";
 import CostReportPage from "./pages/CostReportPage";
+import NotificationsPage from "./pages/NotificationsPage";
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
   const { isAuthenticated, user, loading } = useAuth();
@@ -132,6 +133,12 @@ function AppRoutes() {
       <Route path="/cost-report" element={
         <ProtectedRoute allowedRoles={['dirigente', 'finanze']}>
           <CostReportPage />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/notifications" element={
+        <ProtectedRoute>
+          <NotificationsPage />
         </ProtectedRoute>
       } />
       
