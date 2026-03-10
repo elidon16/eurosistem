@@ -199,6 +199,10 @@ const translations = {
     add_item: "Aggiungi Voce",
     unit_price: "Prezzo Unitario",
     no_invoices: "Nessuna fattura trovata",
+    code: "Codice",
+    vat_rate: "Aliquota IVA",
+    vat: "IVA",
+    total_with_vat: "Totale con IVA",
     
     // Chat
     new_group: "Nuovo Gruppo",
@@ -775,6 +779,10 @@ const translations = {
     add_item: "Shto Zë",
     unit_price: "Çmimi për Njësi",
     no_invoices: "Nuk u gjetën fatura",
+    code: "Kodi",
+    vat_rate: "Norma TVSH",
+    vat: "TVSH",
+    total_with_vat: "Totali me TVSH",
     
     // Chat
     new_group: "Grup i Ri",
@@ -1348,6 +1356,10 @@ const translations = {
     add_item: "Add Item",
     unit_price: "Unit Price",
     no_invoices: "No invoices found",
+    code: "Code",
+    vat_rate: "VAT Rate",
+    vat: "VAT",
+    total_with_vat: "Total with VAT",
     
     // Chat
     new_group: "New Group",

@@ -74,6 +74,18 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 
 ## Changelog
 
+### v3.4 (Data: 2026-03-10)
+- ✅ **Miglioramenti Fatture Acquisto**:
+  - **Nuovo campo "Codice"**: ogni articolo può avere un codice prodotto
+  - **Calcolo automatico totale per riga**: Quantità × Prezzo Unitario
+  - **Riepilogo IVA a fine fattura**:
+    - Campo Aliquota IVA (%) modificabile (default 20%)
+    - Imponibile (totale senza IVA)
+    - Importo IVA calcolato automaticamente
+    - Totale con IVA in evidenza
+  - Parser PDF aggiornato per estrarre il campo "Kodi" dalle fatture albanesi
+  - Traduzioni aggiornate per IT, EN, AL
+
 ### v3.3 (Data: 2026-03-10)
 - ✅ **Nuova Sezione Fornitori**:
   - CRUD completo per fornitori

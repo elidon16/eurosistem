@@ -47,8 +47,10 @@ const PurchaseInvoicesPage = () => {
     invoice_date: '',
     due_date: '',
     currency: 'EUR',
+    vat_rate: 20,
     notes: '',
     items: [{ 
+      code: '',
       description: '', 
       quantity: 1, 
       unit_price: 0, 
@@ -89,8 +91,10 @@ const PurchaseInvoicesPage = () => {
       invoice_date: '',
       due_date: '',
       currency: 'EUR',
+      vat_rate: 20,
       notes: '',
       items: [{ 
+        code: '',
         description: '', 
         quantity: 1, 
         unit_price: 0, 
@@ -105,6 +109,7 @@ const PurchaseInvoicesPage = () => {
     setFormData({
       ...formData,
       items: [...formData.items, { 
+        code: '',
         description: '', 
         quantity: 1, 
         unit_price: 0, 
@@ -200,6 +205,15 @@ const PurchaseInvoicesPage = () => {
     return formData.items.reduce((sum, item) => sum + (item.original_quantity * item.unit_price), 0);
   };
 
+  const calculateVat = () => {
+    const subtotal = calculateTotal();
+    return subtotal * (formData.vat_rate / 100);
+  };
+
+  const calculateTotalWithVat = () => {
+    return calculateTotal() + calculateVat();
+  };
+
   // Flatten items with multiple destinations into separate items for API
   const prepareItemsForSubmit = () => {
     const flatItems = [];
@@ -207,6 +221,7 @@ const PurchaseInvoicesPage = () => {
       item.destinations.forEach(dest => {
         if (dest.id && dest.quantity > 0) {
           flatItems.push({
+            code: item.code,
             description: item.description,
             quantity: dest.quantity,
             unit_price: item.unit_price,
@@ -330,7 +345,9 @@ const PurchaseInvoicesPage = () => {
           fornitore_id: uploadFornitoreId,
           invoice_number: res.data.invoice_number || '',
           invoice_date: res.data.invoice_date || '',
+          vat_rate: res.data.vat_rate || 20,
           items: res.data.parsed_items.map(item => ({
+            code: item.code || '',
             description: item.description,
             quantity: item.quantity,
             unit_price: item.unit_price,
@@ -534,8 +551,17 @@ const PurchaseInvoicesPage = () => {
                   <div className="space-y-3 max-h-[45vh] overflow-y-auto pr-2">
                     {formData.items.map((item, index) => (
                       <div key={index} className="p-3 border rounded-lg bg-slate-50 dark:bg-slate-800 space-y-3">
-                        {/* Item Header */}
+                        {/* Item Header - Row 1: Code and Description */}
                         <div className="grid grid-cols-12 gap-2 items-end">
+                          <div className="col-span-2">
+                            <Label className="text-xs">{t('code') || 'Codice'}</Label>
+                            <Input
+                              value={item.code || ''}
+                              onChange={(e) => updateItem(index, 'code', e.target.value)}
+                              placeholder="COD"
+                              className="text-xs"
+                            />
+                          </div>
                           <div className="col-span-4">
                             <Label className="text-xs">{t('description') || 'Descrizione'}</Label>
                             <Input
@@ -545,7 +571,7 @@ const PurchaseInvoicesPage = () => {
                             />
                           </div>
                           <div className="col-span-2">
-                            <Label className="text-xs">{t('quantity') || 'Qtà Tot.'}</Label>
+                            <Label className="text-xs">{t('quantity') || 'Quantità'}</Label>
                             <Input
                               type="text"
                               inputMode="decimal"
@@ -566,7 +592,7 @@ const PurchaseInvoicesPage = () => {
                             />
                           </div>
                           <div className="col-span-2">
-                            <Label className="text-xs">{t('unit_price') || 'Prezzo'}</Label>
+                            <Label className="text-xs">{t('unit_price') || 'Unitario'}</Label>
                             <Input
                               type="text"
                               inputMode="decimal"
@@ -577,21 +603,19 @@ const PurchaseInvoicesPage = () => {
                               }}
                             />
                           </div>
-                          <div className="col-span-3 flex gap-1">
+                          <div className="col-span-1 flex items-end gap-1">
                             <div className="flex-1">
                               <Label className="text-xs">{t('total') || 'Totale'}</Label>
-                              <Input
-                                value={`€${(item.original_quantity * item.unit_price).toFixed(2)}`}
-                                disabled
-                                className="bg-slate-100 text-xs"
-                              />
+                              <div className="h-9 px-2 flex items-center bg-slate-100 dark:bg-slate-700 rounded-md text-sm font-medium">
+                                {formData.currency === 'EUR' ? '€' : 'L'}{(item.original_quantity * item.unit_price).toFixed(2)}
+                              </div>
                             </div>
                             <Button
                               type="button"
                               variant="ghost"
                               size="sm"
                               onClick={() => removeItem(index)}
-                              className="text-red-500 self-end"
+                              className="text-red-500 h-9 w-9 p-0"
                               disabled={formData.items.length === 1}
                             >
                               <Trash2 className="w-4 h-4" />
@@ -693,12 +717,53 @@ const PurchaseInvoicesPage = () => {
                   </div>
                 </div>
                 
-                {/* Total */}
-                <div className="flex justify-between items-center p-4 bg-brand-blue/10 rounded-lg">
-                  <span className="font-semibold text-lg">{t('total') || 'Totale'}</span>
-                  <span className="font-bold text-2xl text-brand-blue">
-                    {formData.currency === 'EUR' ? '€' : 'L'} {calculateTotal().toFixed(2)}
-                  </span>
+                {/* Invoice Totals Summary */}
+                <div className="p-4 bg-slate-100 dark:bg-slate-800 rounded-lg space-y-3">
+                  {/* VAT Rate Selector */}
+                  <div className="flex items-center justify-between">
+                    <Label className="text-sm">{t('vat_rate') || 'Aliquota IVA'} (%)</Label>
+                    <div className="w-32">
+                      <Input
+                        type="text"
+                        inputMode="decimal"
+                        value={formData.vat_rate}
+                        onChange={(e) => {
+                          const val = e.target.value.replace(',', '.');
+                          setFormData({...formData, vat_rate: parseFloat(val) || 0});
+                        }}
+                        className="text-right"
+                      />
+                    </div>
+                  </div>
+                  
+                  {/* Subtotal */}
+                  <div className="flex justify-between items-center text-sm">
+                    <span className="text-slate-600 dark:text-slate-400">{t('subtotal') || 'Totale senza IVA'}</span>
+                    <span className="font-medium">
+                      {formData.currency === 'EUR' ? '€' : 'L'} {calculateTotal().toFixed(2)}
+                    </span>
+                  </div>
+                  
+                  {/* VAT Amount */}
+                  <div className="flex justify-between items-center text-sm">
+                    <span className="text-slate-600 dark:text-slate-400">
+                      {t('vat') || 'IVA'} ({formData.vat_rate}%)
+                    </span>
+                    <span className="font-medium">
+                      {formData.currency === 'EUR' ? '€' : 'L'} {calculateVat().toFixed(2)}
+                    </span>
+                  </div>
+                  
+                  {/* Divider */}
+                  <div className="border-t border-slate-300 dark:border-slate-600"></div>
+                  
+                  {/* Total with VAT */}
+                  <div className="flex justify-between items-center">
+                    <span className="font-semibold text-lg">{t('total_with_vat') || 'Totale con IVA'}</span>
+                    <span className="font-bold text-2xl text-brand-blue">
+                      {formData.currency === 'EUR' ? '€' : 'L'} {calculateTotalWithVat().toFixed(2)}
+                    </span>
+                  </div>
                 </div>
                 
                 {/* Notes */}
@@ -929,9 +994,16 @@ const PurchaseInvoicesPage = () => {
                       className="flex justify-between items-center p-3 border rounded-lg"
                     >
                       <div className="flex-1">
-                        <p className="font-medium">{item.description}</p>
+                        <div className="flex items-center gap-2">
+                          {item.code && (
+                            <span className="text-xs bg-slate-200 dark:bg-slate-700 px-2 py-0.5 rounded">
+                              {item.code}
+                            </span>
+                          )}
+                          <p className="font-medium">{item.description}</p>
+                        </div>
                         <p className="text-sm text-slate-500">
-                          {item.quantity} {item.unit} × €{item.unit_price?.toFixed(2)}
+                          {item.quantity} {item.unit} × {selectedFattura.currency === 'EUR' ? '€' : 'L'}{item.unit_price?.toFixed(2)}
                         </p>
                         <div className="flex items-center gap-1 mt-1 text-xs text-slate-400">
                           {item.destination_type === 'cantiere' 
@@ -940,18 +1012,35 @@ const PurchaseInvoicesPage = () => {
                           {item.destination_name}
                         </div>
                       </div>
-                      <p className="font-semibold">€{item.total?.toFixed(2)}</p>
+                      <p className="font-semibold">{selectedFattura.currency === 'EUR' ? '€' : 'L'}{item.total?.toFixed(2)}</p>
                     </div>
                   ))}
                 </div>
               </ScrollArea>
               
-              {/* Total */}
-              <div className="flex justify-between items-center p-4 bg-brand-blue/10 rounded-lg">
-                <span className="font-semibold">{t('total') || 'Totale'}</span>
-                <span className="font-bold text-xl">
-                  {selectedFattura.currency} {selectedFattura.subtotal?.toFixed(2)}
-                </span>
+              {/* Totals Summary */}
+              <div className="p-4 bg-slate-100 dark:bg-slate-800 rounded-lg space-y-2">
+                <div className="flex justify-between items-center text-sm">
+                  <span className="text-slate-600 dark:text-slate-400">{t('subtotal') || 'Totale senza IVA'}</span>
+                  <span className="font-medium">
+                    {selectedFattura.currency} {selectedFattura.subtotal?.toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center text-sm">
+                  <span className="text-slate-600 dark:text-slate-400">
+                    {t('vat') || 'IVA'} ({selectedFattura.vat_rate || 20}%)
+                  </span>
+                  <span className="font-medium">
+                    {selectedFattura.currency} {selectedFattura.vat_amount?.toFixed(2) || '0.00'}
+                  </span>
+                </div>
+                <div className="border-t border-slate-300 dark:border-slate-600 pt-2 mt-2"></div>
+                <div className="flex justify-between items-center">
+                  <span className="font-semibold">{t('total_with_vat') || 'Totale con IVA'}</span>
+                  <span className="font-bold text-xl text-brand-blue">
+                    {selectedFattura.currency} {selectedFattura.total_with_vat?.toFixed(2) || selectedFattura.subtotal?.toFixed(2)}
+                  </span>
+                </div>
               </div>
             </div>
           )}

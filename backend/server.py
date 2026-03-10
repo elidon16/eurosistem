@@ -382,6 +382,7 @@ class MagazzinoResponse(BaseModel):
 # ============ FATTURA ACQUISTO MODELS ============
 
 class FatturaAcquistoLineItem(BaseModel):
+    code: Optional[str] = None  # Product code
     description: str
     quantity: float
     unit_price: float
@@ -397,6 +398,7 @@ class FatturaAcquistoCreate(BaseModel):
     items: List[FatturaAcquistoLineItem]
     notes: Optional[str] = None
     currency: str = "EUR"
+    vat_rate: float = 20.0  # IVA percentage (default 20%)
 
 class FatturaAcquistoResponse(BaseModel):
     id: str
@@ -407,6 +409,9 @@ class FatturaAcquistoResponse(BaseModel):
     due_date: Optional[str] = None
     items: List[dict]
     subtotal: float
+    vat_rate: float = 20.0
+    vat_amount: float = 0.0
+    total_with_vat: float = 0.0
     currency: str = "EUR"
     notes: Optional[str] = None
     status: str = "pending"
@@ -3762,10 +3767,16 @@ async def create_fattura_acquisto(data: FatturaAcquistoCreate, user: dict = Depe
     # Calculate subtotal
     subtotal = sum(item.quantity * item.unit_price for item in data.items)
     
+    # Calculate VAT
+    vat_rate = data.vat_rate if data.vat_rate else 20.0
+    vat_amount = subtotal * (vat_rate / 100)
+    total_with_vat = subtotal + vat_amount
+    
     # Prepare items with destination info
     items = []
     for item in data.items:
         item_dict = {
+            "code": item.code,  # Product code
             "description": item.description,
             "quantity": item.quantity,
             "unit_price": item.unit_price,
@@ -3794,6 +3805,9 @@ async def create_fattura_acquisto(data: FatturaAcquistoCreate, user: dict = Depe
         "due_date": data.due_date,
         "items": items,
         "subtotal": subtotal,
+        "vat_rate": vat_rate,
+        "vat_amount": vat_amount,
+        "total_with_vat": total_with_vat,
         "currency": data.currency,
         "notes": data.notes,
         "status": "pending",
@@ -4118,6 +4132,7 @@ async def upload_fattura_acquisto(
                                 if is_albanian_format and len(row) >= 7:
                                     # Albanian format: NR | Kodi | Descrizione | (None) | Unità | Quantità | Prezzo | Totale
                                     # Columns: 0=NR, 1=Kodi, 2=Descrizione, 3=None, 4=Unità, 5=Quantità, 6=Prezzo, 7=Totale
+                                    code = str(row[1]).strip() if row[1] else ""
                                     desc = str(row[2]).strip() if row[2] else ""
                                     unit = str(row[4]).strip() if len(row) > 4 and row[4] else "pz"
                                     qty = clean_number(row[5]) if len(row) > 5 else 1
@@ -4126,6 +4141,7 @@ async def upload_fattura_acquisto(
                                     # Skip if no valid description or row looks like a total/summary
                                     if desc and len(desc) > 2 and qty > 0 and 'total' not in desc.lower() and 'kursi' not in desc.lower():
                                         parsed_items.append({
+                                            "code": code if code and not code.isdigit() else None,
                                             "description": desc.replace('\n', ' ').strip(),
                                             "quantity": qty,
                                             "unit_price": price,
@@ -4136,9 +4152,11 @@ async def upload_fattura_acquisto(
                                     # Generic format: try different column arrangements
                                     # Assume: Description | Unit | Quantity | Price
                                     desc = str(row[0]).strip() if row[0] else ""
+                                    code = None
                                     
                                     # Skip numeric-only first columns (likely row numbers)
                                     if desc.isdigit() and len(row) >= 5:
+                                        code = str(row[1]).strip() if row[1] and not str(row[1]).strip().isdigit() else None
                                         desc = str(row[1]).strip() if row[1] else ""
                                         unit = str(row[2]).strip() if len(row) > 2 and row[2] else "pz"
                                         qty = clean_number(row[3]) if len(row) > 3 else 1
@@ -4150,6 +4168,7 @@ async def upload_fattura_acquisto(
                                     
                                     if desc and len(desc) > 2 and qty > 0:
                                         parsed_items.append({
+                                            "code": code,
                                             "description": desc,
                                             "quantity": qty,
                                             "unit_price": price,
@@ -4164,6 +4183,7 @@ async def upload_fattura_acquisto(
                                     
                                     if desc and len(desc) > 2:
                                         parsed_items.append({
+                                            "code": None,
                                             "description": desc,
                                             "quantity": qty if qty > 0 else 1,
                                             "unit_price": price,
