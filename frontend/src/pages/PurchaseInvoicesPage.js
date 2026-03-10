@@ -31,12 +31,32 @@ const PurchaseInvoicesPage = () => {
   const [showViewDialog, setShowViewDialog] = useState(false);
   const [showUploadDialog, setShowUploadDialog] = useState(false);
   const [showSendAllDialog, setShowSendAllDialog] = useState(false);
+  const [showPaymentDialog, setShowPaymentDialog] = useState(false);
   const [selectedFattura, setSelectedFattura] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [uploadFornitoreId, setUploadFornitoreId] = useState('');
   const [parsedItems, setParsedItems] = useState([]);
   
+  // Lista banche
+  const BANCHE = [
+    "OTP Bank",
+    "Raiffeisen Bank",
+    "BKT",
+    "Union Bank",
+    "Credins Bank",
+    "Intesa San Paolo"
+  ];
+  
+  // Payment form
+  const [paymentForm, setPaymentForm] = useState({
+    metodo_pagamento: 'contanti',
+    valuta: 'EUR',
+    importo_pagato: '',
+    banca_nome: '',
+    data_pagamento: new Date().toISOString().split('T')[0],
+    notes: ''
+  });
   // For "Send All" feature
   const [sendAllType, setSendAllType] = useState('cantiere');
   const [sendAllDestination, setSendAllDestination] = useState('');
@@ -296,9 +316,55 @@ const PurchaseInvoicesPage = () => {
   };
 
   const handleStatusChange = async (fattura, newStatus) => {
+    if (newStatus === 'paid') {
+      // Open payment dialog instead of direct status change
+      openPaymentDialog(fattura);
+      return;
+    }
+    
     try {
       await axios.put(`${API}/fatture-acquisto/${fattura.id}/status?status=${newStatus}`);
       toast.success(t('status_updated') || 'Stato aggiornato');
+      fetchData();
+    } catch (err) {
+      toast.error(err.response?.data?.detail || t('error'));
+    }
+  };
+
+  const openPaymentDialog = (fattura) => {
+    setSelectedFattura(fattura);
+    setPaymentForm({
+      metodo_pagamento: 'contanti',
+      valuta: fattura.currency || 'EUR',
+      importo_pagato: (fattura.total || fattura.totale || 0).toString(),
+      banca_nome: '',
+      data_pagamento: new Date().toISOString().split('T')[0],
+      notes: ''
+    });
+    setShowPaymentDialog(true);
+  };
+
+  const handleRegisterPayment = async (e) => {
+    e.preventDefault();
+    if (!selectedFattura) return;
+    
+    if (paymentForm.metodo_pagamento === 'banca' && !paymentForm.banca_nome) {
+      toast.error('Seleziona una banca');
+      return;
+    }
+    
+    try {
+      await axios.post(`${API}/fatture-acquisto/${selectedFattura.id}/registra-pagamento`, {
+        metodo_pagamento: paymentForm.metodo_pagamento,
+        valuta: paymentForm.valuta,
+        importo_pagato: parseFloat(paymentForm.importo_pagato),
+        banca_nome: paymentForm.metodo_pagamento === 'banca' ? paymentForm.banca_nome : null,
+        data_pagamento: paymentForm.data_pagamento,
+        notes: paymentForm.notes
+      });
+      
+      toast.success('Pagamento registrato e uscita in Cassa');
+      setShowPaymentDialog(false);
       fetchData();
     } catch (err) {
       toast.error(err.response?.data?.detail || t('error'));
@@ -1044,6 +1110,127 @@ const PurchaseInvoicesPage = () => {
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Payment Dialog */}
+      <Dialog open={showPaymentDialog} onOpenChange={setShowPaymentDialog}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="font-barlow uppercase">Registra Pagamento Fornitore</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleRegisterPayment} className="space-y-4 pt-4">
+            {selectedFattura && (
+              <div className="p-3 bg-red-50 dark:bg-red-900/20 rounded-lg mb-4">
+                <p className="font-semibold">{selectedFattura.invoice_number || selectedFattura.numero}</p>
+                <p className="text-sm text-slate-500">{selectedFattura.supplier_name || selectedFattura.fornitore}</p>
+                <p className="font-barlow text-xl font-bold text-red-600">
+                  €{(selectedFattura.total || selectedFattura.totale || 0).toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                </p>
+                <p className="text-xs text-red-500 mt-1">Questo pagamento creerà un'USCITA in Cassa</p>
+              </div>
+            )}
+
+            <div>
+              <Label>{t('metodo_pagamento') || 'Metodo Pagamento'}</Label>
+              <ShadcnSelect 
+                value={paymentForm.metodo_pagamento} 
+                onValueChange={(v) => setPaymentForm(prev => ({ ...prev, metodo_pagamento: v, banca_nome: '' }))}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="contanti">{t('contanti') || 'Contanti'}</SelectItem>
+                  <SelectItem value="banca">{t('banca') || 'Banca'}</SelectItem>
+                </SelectContent>
+              </ShadcnSelect>
+            </div>
+
+            {paymentForm.metodo_pagamento === 'banca' && (
+              <div>
+                <Label>Seleziona Banca *</Label>
+                <ShadcnSelect 
+                  value={paymentForm.banca_nome} 
+                  onValueChange={(v) => setPaymentForm(prev => ({ ...prev, banca_nome: v }))}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Seleziona banca..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {BANCHE.map(banca => (
+                      <SelectItem key={banca} value={banca}>{banca}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </ShadcnSelect>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>{t('currency') || 'Valuta'}</Label>
+                <ShadcnSelect 
+                  value={paymentForm.valuta} 
+                  onValueChange={(v) => setPaymentForm(prev => ({ ...prev, valuta: v }))}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="EUR">EUR (€)</SelectItem>
+                    <SelectItem value="LEK">LEK (L)</SelectItem>
+                  </SelectContent>
+                </ShadcnSelect>
+              </div>
+              <div>
+                <Label>{t('importo') || 'Importo'} *</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  value={paymentForm.importo_pagato}
+                  onChange={(e) => setPaymentForm(prev => ({ ...prev, importo_pagato: e.target.value }))}
+                  required
+                />
+              </div>
+            </div>
+
+            <div>
+              <Label>{t('data_pagamento') || 'Data Pagamento'}</Label>
+              <Input
+                type="date"
+                value={paymentForm.data_pagamento}
+                onChange={(e) => setPaymentForm(prev => ({ ...prev, data_pagamento: e.target.value }))}
+              />
+            </div>
+
+            <div>
+              <Label>{t('notes') || 'Note'}</Label>
+              <Input
+                value={paymentForm.notes}
+                onChange={(e) => setPaymentForm(prev => ({ ...prev, notes: e.target.value }))}
+                placeholder="Note opzionali..."
+              />
+            </div>
+
+            <div className="p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg">
+              <p className="text-sm text-amber-700 dark:text-amber-400">
+                Il pagamento verrà registrato come <strong>USCITA</strong> dalla Cassa
+                {paymentForm.metodo_pagamento === 'banca' && paymentForm.banca_nome && 
+                  ` (${paymentForm.banca_nome})`
+                }
+                {paymentForm.metodo_pagamento === 'contanti' && ' (Contanti)'}
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-3 pt-4">
+              <Button type="button" variant="outline" onClick={() => setShowPaymentDialog(false)}>
+                {t('cancel') || 'Annulla'}
+              </Button>
+              <Button type="submit" className="bg-red-600 hover:bg-red-700">
+                Registra Pagamento
+              </Button>
+            </div>
+          </form>
         </DialogContent>
       </Dialog>
     </div>

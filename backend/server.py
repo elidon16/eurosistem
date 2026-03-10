@@ -1,6 +1,6 @@
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, UploadFile, File, Form, BackgroundTasks, WebSocket, WebSocketDisconnect
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, Response
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -1708,6 +1708,97 @@ async def update_payslip_status(payslip_id: str, status: str, user: dict = Depen
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Busta paga non trovata")
     return {"message": "Stato aggiornato"}
+
+class PagamentoStipendioCreate(BaseModel):
+    importo_banca: float = 0
+    banca_nome: Optional[str] = None
+    importo_contanti: float = 0
+    valuta: str = "EUR"
+    data_pagamento: Optional[str] = None
+    notes: Optional[str] = None
+
+@api_router.post("/payslips/{payslip_id}/registra-pagamento")
+async def registra_pagamento_stipendio(
+    payslip_id: str,
+    data: PagamentoStipendioCreate,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Register salary payment with split between bank and cash"""
+    payslip = await db.payslips.find_one({"id": payslip_id}, {"_id": 0})
+    if not payslip:
+        raise HTTPException(status_code=404, detail="Busta paga non trovata")
+    
+    data_pagamento = data.data_pagamento or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    importo_totale = data.importo_banca + data.importo_contanti
+    
+    # Validation
+    if data.importo_banca > 0 and not data.banca_nome:
+        raise HTTPException(status_code=400, detail="Seleziona una banca per il pagamento bancario")
+    
+    # Update payslip with payment info
+    payment_info = {
+        "status": "paid",
+        "payment_bank_amount": data.importo_banca,
+        "payment_bank_name": data.banca_nome,
+        "payment_cash_amount": data.importo_contanti,
+        "payment_currency": data.valuta,
+        "payment_date": data_pagamento,
+        "payment_notes": data.notes,
+        "paid_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.payslips.update_one({"id": payslip_id}, {"$set": payment_info})
+    
+    dipendente_nome = payslip.get("user_name", "Dipendente")
+    mese_anno = f"{payslip.get('month', '')}/{payslip.get('year', '')}"
+    
+    # Create Cassa movements (USCITA)
+    if data.importo_banca > 0:
+        movimento_banca = {
+            "id": str(uuid.uuid4()),
+            "tipo": "uscita",
+            "importo": data.importo_banca,
+            "valuta": data.valuta,
+            "metodo": "banca",
+            "banca_nome": data.banca_nome,
+            "descrizione": f"Stipendio {dipendente_nome} - {mese_anno} (bonifico)",
+            "categoria": "stipendio",
+            "riferimento_id": payslip_id,
+            "riferimento_tipo": "payslip",
+            "data_movimento": data_pagamento,
+            "notes": data.notes,
+            "created_by": user["id"],
+            "created_by_name": user["full_name"],
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.cassa_movimenti.insert_one(movimento_banca)
+    
+    if data.importo_contanti > 0:
+        movimento_cash = {
+            "id": str(uuid.uuid4()),
+            "tipo": "uscita",
+            "importo": data.importo_contanti,
+            "valuta": data.valuta,
+            "metodo": "contanti",
+            "banca_nome": None,
+            "descrizione": f"Stipendio {dipendente_nome} - {mese_anno} (contanti)",
+            "categoria": "stipendio",
+            "riferimento_id": payslip_id,
+            "riferimento_tipo": "payslip",
+            "data_movimento": data_pagamento,
+            "notes": data.notes,
+            "created_by": user["id"],
+            "created_by_name": user["full_name"],
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.cassa_movimenti.insert_one(movimento_cash)
+    
+    return {
+        "message": "Pagamento stipendio registrato",
+        "importo_banca": data.importo_banca,
+        "importo_contanti": data.importo_contanti,
+        "totale": importo_totale
+    }
 
 @api_router.get("/payslips/{payslip_id}/export/pdf")
 async def export_payslip_pdf(payslip_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
@@ -4902,6 +4993,61 @@ async def update_fattura_acquisto_status(fattura_id: str, status: str, user: dic
     
     return {"message": f"Stato aggiornato a {status}"}
 
+@api_router.post("/fatture-acquisto/{fattura_id}/registra-pagamento")
+async def registra_pagamento_fattura_acquisto(
+    fattura_id: str,
+    data: PagamentoFatturaCreate,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Register payment for a purchase invoice and update Cassa automatically (USCITA)"""
+    fattura = await db.fatture_acquisto.find_one({"id": fattura_id}, {"_id": 0})
+    if not fattura:
+        raise HTTPException(status_code=404, detail="Fattura acquisto non trovata")
+    
+    data_pagamento = data.data_pagamento or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    # Update fattura with payment info
+    payment_info = {
+        "status": "paid",
+        "payment_method": data.metodo_pagamento,
+        "payment_currency": data.valuta,
+        "payment_amount": data.importo_pagato,
+        "payment_bank": data.banca_nome,
+        "payment_date": data_pagamento,
+        "payment_notes": data.notes,
+        "paid_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.fatture_acquisto.update_one({"id": fattura_id}, {"$set": payment_info})
+    
+    # Create Cassa movement (USCITA - expense)
+    if data.metodo_pagamento in ['contanti', 'banca']:
+        fornitore_nome = fattura.get('supplier_name', fattura.get('fornitore', 'Fornitore'))
+        movimento = {
+            "id": str(uuid.uuid4()),
+            "tipo": "uscita",  # USCITA for purchase invoices
+            "importo": data.importo_pagato,
+            "valuta": data.valuta,
+            "metodo": data.metodo_pagamento,
+            "banca_nome": data.banca_nome if data.metodo_pagamento == 'banca' else None,
+            "descrizione": f"Pagamento fornitore {fornitore_nome} - Fattura {fattura.get('invoice_number', fattura.get('numero', ''))}",
+            "categoria": "fornitore",
+            "riferimento_id": fattura_id,
+            "riferimento_tipo": "fattura_acquisto",
+            "data_movimento": data_pagamento,
+            "notes": data.notes,
+            "created_by": user["id"],
+            "created_by_name": user["full_name"],
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.cassa_movimenti.insert_one(movimento)
+    
+    return {
+        "message": "Pagamento registrato",
+        "status": "paid",
+        "cassa_updated": data.metodo_pagamento in ['contanti', 'banca']
+    }
+
 @api_router.delete("/fatture-acquisto/{fattura_id}")
 async def delete_fattura_acquisto(fattura_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
     """Delete a purchase invoice and remove related materials from cantieri/magazzini"""
@@ -5872,6 +6018,417 @@ async def get_movimenti_cassa(
     
     movimenti = await db.cassa_movimenti.find(query, {"_id": 0}).sort("data_movimento", -1).limit(limit).to_list(None)
     return movimenti
+
+# ============ SCADENZARIO PAGAMENTI ============
+
+@api_router.get("/scadenzario")
+async def get_scadenzario(
+    from_date: Optional[str] = None,
+    to_date: Optional[str] = None,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Get payment deadlines - invoices to collect and to pay"""
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    if not from_date:
+        from_date = today
+    if not to_date:
+        # Default to 90 days ahead
+        to_date = (datetime.now(timezone.utc) + timedelta(days=90)).strftime("%Y-%m-%d")
+    
+    # Fatture da incassare (crediti)
+    fatture_vendita = await db.fatture.find({
+        "status": {"$in": ["draft", "sent"]},
+        "$or": [
+            {"due_date": {"$gte": from_date, "$lte": to_date}},
+            {"due_date": None},
+            {"due_date": {"$exists": False}}
+        ]
+    }, {"_id": 0}).to_list(500)
+    
+    crediti = []
+    for f in fatture_vendita:
+        crediti.append({
+            "id": f["id"],
+            "tipo": "credito",
+            "numero": f.get("number", ""),
+            "cliente": f.get("client_name", ""),
+            "cantiere": f.get("cantiere_name", ""),
+            "importo": f.get("total", 0),
+            "valuta": f.get("currency", "EUR"),
+            "scadenza": f.get("due_date"),
+            "status": f.get("status"),
+            "giorni_scadenza": (datetime.strptime(f["due_date"], "%Y-%m-%d") - datetime.strptime(today, "%Y-%m-%d")).days if f.get("due_date") else None,
+            "in_ritardo": f.get("due_date") and f["due_date"] < today
+        })
+    
+    # Fatture da pagare (debiti)
+    fatture_acquisto = await db.fatture_acquisto.find({
+        "status": {"$in": ["pending"]},
+    }, {"_id": 0}).to_list(500)
+    
+    debiti = []
+    for f in fatture_acquisto:
+        due_date = f.get("due_date") or f.get("scadenza")
+        debiti.append({
+            "id": f["id"],
+            "tipo": "debito",
+            "numero": f.get("invoice_number", f.get("numero", "")),
+            "fornitore": f.get("supplier_name", f.get("fornitore", "")),
+            "importo": f.get("total", f.get("totale", 0)),
+            "valuta": f.get("currency", "EUR"),
+            "scadenza": due_date,
+            "status": f.get("status"),
+            "giorni_scadenza": (datetime.strptime(due_date, "%Y-%m-%d") - datetime.strptime(today, "%Y-%m-%d")).days if due_date else None,
+            "in_ritardo": due_date and due_date < today
+        })
+    
+    # Stipendi da pagare
+    payslips_pending = await db.payslips.find({
+        "status": {"$in": ["draft", "approved"]}
+    }, {"_id": 0}).to_list(500)
+    
+    stipendi = []
+    for p in payslips_pending:
+        stipendi.append({
+            "id": p["id"],
+            "tipo": "stipendio",
+            "dipendente": p.get("user_name", ""),
+            "mese": p.get("month"),
+            "anno": p.get("year"),
+            "importo": p.get("net_salary", 0),
+            "valuta": p.get("currency", "EUR"),
+            "status": p.get("status")
+        })
+    
+    # Pagamenti permute in scadenza
+    permute = await db.permute.find({"status": "attivo"}, {"_id": 0}).to_list(500)
+    rate_permute = []
+    for perm in permute:
+        for prop in perm.get("proprieta", []):
+            if prop.get("venduto") and prop.get("numero_rate", 1) > 1:
+                totale_pagato = sum(p.get("importo", 0) for p in prop.get("pagamenti", []))
+                rimanente = (prop.get("prezzo_vendita", 0) or 0) - totale_pagato
+                if rimanente > 0:
+                    rate_permute.append({
+                        "id": perm["id"],
+                        "proprieta_id": prop["id"],
+                        "tipo": "permuta",
+                        "cliente": perm.get("cliente_nome", ""),
+                        "descrizione": prop.get("descrizione", ""),
+                        "prezzo_vendita": prop.get("prezzo_vendita", 0),
+                        "pagato": totale_pagato,
+                        "rimanente": rimanente,
+                        "numero_rate": prop.get("numero_rate", 1),
+                        "rate_pagate": len(prop.get("pagamenti", []))
+                    })
+    
+    # Summary
+    totale_crediti = sum(c["importo"] for c in crediti)
+    totale_debiti = sum(d["importo"] for d in debiti)
+    totale_stipendi = sum(s["importo"] for s in stipendi)
+    crediti_in_ritardo = sum(c["importo"] for c in crediti if c.get("in_ritardo"))
+    debiti_in_ritardo = sum(d["importo"] for d in debiti if d.get("in_ritardo"))
+    
+    return {
+        "crediti": sorted(crediti, key=lambda x: x.get("scadenza") or "9999-12-31"),
+        "debiti": sorted(debiti, key=lambda x: x.get("scadenza") or "9999-12-31"),
+        "stipendi": stipendi,
+        "rate_permute": rate_permute,
+        "summary": {
+            "totale_crediti": totale_crediti,
+            "totale_debiti": totale_debiti,
+            "totale_stipendi": totale_stipendi,
+            "saldo_previsionale": totale_crediti - totale_debiti - totale_stipendi,
+            "crediti_in_ritardo": crediti_in_ritardo,
+            "debiti_in_ritardo": debiti_in_ritardo,
+            "num_crediti": len(crediti),
+            "num_debiti": len(debiti),
+            "num_stipendi": len(stipendi)
+        }
+    }
+
+# ============ DASHBOARD FINANZIARIO CANTIERE ============
+
+@api_router.get("/cantieri/{cantiere_id}/dashboard-finanziario")
+async def get_cantiere_dashboard_finanziario(cantiere_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Get financial dashboard for a specific construction site"""
+    cantiere = await db.cantieri.find_one({"id": cantiere_id}, {"_id": 0})
+    if not cantiere:
+        raise HTTPException(status_code=404, detail="Cantiere non trovato")
+    
+    # Budget from preventivo
+    preventivo = None
+    if cantiere.get("preventivo_id"):
+        preventivo = await db.preventivi.find_one({"id": cantiere["preventivo_id"]}, {"_id": 0})
+    
+    budget = preventivo.get("total", 0) if preventivo else cantiere.get("budget", 0)
+    
+    # Fatture vendita (ricavi)
+    fatture_vendita = await db.fatture.find({"cantiere_id": cantiere_id}, {"_id": 0}).to_list(100)
+    totale_fatturato = sum(f.get("total", 0) for f in fatture_vendita)
+    fatturato_incassato = sum(f.get("total", 0) for f in fatture_vendita if f.get("status") == "paid")
+    fatturato_da_incassare = totale_fatturato - fatturato_incassato
+    
+    # Fatture acquisto (costi materiali)
+    fatture_acquisto = await db.fatture_acquisto.find({"cantiere_id": cantiere_id}, {"_id": 0}).to_list(100)
+    totale_acquisti = sum(f.get("total", f.get("totale", 0)) for f in fatture_acquisto)
+    acquisti_pagati = sum(f.get("total", f.get("totale", 0)) for f in fatture_acquisto if f.get("status") == "paid")
+    acquisti_da_pagare = totale_acquisti - acquisti_pagati
+    
+    # Costi manodopera (da assegnazioni)
+    assegnazioni = await db.assegnazioni.find({"cantiere_id": cantiere_id}, {"_id": 0}).to_list(500)
+    
+    # Get hourly rates from employee configs
+    employee_rates = {}
+    salary_configs = await db.employee_salaries.find({}, {"_id": 0}).to_list(500)
+    for config in salary_configs:
+        employee_rates[config["user_id"]] = config.get("hourly_rate", 0)
+    
+    totale_ore = sum(a.get("hours_worked", 8) for a in assegnazioni)
+    costo_manodopera = sum(
+        a.get("hours_worked", 8) * employee_rates.get(a.get("operaio_id"), 15)
+        for a in assegnazioni
+    )
+    
+    # Costi fissi allocati (proporzionale)
+    # Per ora non calcoliamo i costi fissi allocati
+    
+    # Margine
+    totale_costi = totale_acquisti + costo_manodopera
+    margine = totale_fatturato - totale_costi
+    margine_percentuale = (margine / totale_fatturato * 100) if totale_fatturato > 0 else 0
+    
+    # Materiali ricevuti vs fatturati
+    materiali_ricevuti = await db.cantiere_materiali.find({"cantiere_id": cantiere_id}, {"_id": 0}).to_list(500)
+    materiali_fatturati = []
+    for f in fatture_vendita:
+        materiali_fatturati.extend(f.get("items", []))
+    
+    return {
+        "cantiere": {
+            "id": cantiere["id"],
+            "name": cantiere["name"],
+            "status": cantiere.get("status", "active")
+        },
+        "budget": {
+            "importo": budget,
+            "da_preventivo": preventivo is not None
+        },
+        "ricavi": {
+            "totale_fatturato": totale_fatturato,
+            "incassato": fatturato_incassato,
+            "da_incassare": fatturato_da_incassare,
+            "num_fatture": len(fatture_vendita)
+        },
+        "costi": {
+            "materiali": totale_acquisti,
+            "materiali_pagati": acquisti_pagati,
+            "materiali_da_pagare": acquisti_da_pagare,
+            "manodopera": costo_manodopera,
+            "ore_lavorate": totale_ore,
+            "num_fatture_acquisto": len(fatture_acquisto)
+        },
+        "margine": {
+            "importo": margine,
+            "percentuale": round(margine_percentuale, 2)
+        },
+        "avanzamento": {
+            "percentuale_budget": round((totale_costi / budget * 100) if budget > 0 else 0, 2),
+            "percentuale_fatturato": round((totale_fatturato / budget * 100) if budget > 0 else 0, 2)
+        },
+        "materiali": {
+            "ricevuti": len(materiali_ricevuti),
+            "fatturati": len(materiali_fatturati)
+        }
+    }
+
+# ============ COSTI FISSI → CASSA ============
+
+@api_router.post("/fixed-costs/{cost_id}/registra-pagamento")
+async def registra_pagamento_costo_fisso(
+    cost_id: str,
+    data: dict,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Register payment for a fixed cost and update Cassa"""
+    cost = await db.fixed_costs.find_one({"id": cost_id}, {"_id": 0})
+    if not cost:
+        raise HTTPException(status_code=404, detail="Costo fisso non trovato")
+    
+    metodo = data.get("metodo_pagamento", "contanti")
+    valuta = data.get("valuta", "EUR")
+    importo = data.get("importo", cost.get("amount", 0))
+    banca_nome = data.get("banca_nome")
+    data_pagamento = data.get("data_pagamento", datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+    mese = data.get("mese", datetime.now(timezone.utc).month)
+    anno = data.get("anno", datetime.now(timezone.utc).year)
+    
+    if metodo == "banca" and not banca_nome:
+        raise HTTPException(status_code=400, detail="Seleziona una banca")
+    
+    # Create payment record
+    payment_record = {
+        "id": str(uuid.uuid4()),
+        "fixed_cost_id": cost_id,
+        "fixed_cost_name": cost.get("name", ""),
+        "category": cost.get("category", ""),
+        "mese": mese,
+        "anno": anno,
+        "importo": importo,
+        "valuta": valuta,
+        "metodo": metodo,
+        "banca_nome": banca_nome,
+        "data_pagamento": data_pagamento,
+        "created_by": user["id"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.fixed_cost_payments.insert_one(payment_record)
+    
+    # Create Cassa movement (USCITA)
+    movimento = {
+        "id": str(uuid.uuid4()),
+        "tipo": "uscita",
+        "importo": importo,
+        "valuta": valuta,
+        "metodo": metodo,
+        "banca_nome": banca_nome if metodo == "banca" else None,
+        "descrizione": f"Costo fisso: {cost.get('name', '')} - {mese}/{anno}",
+        "categoria": "costo_fisso",
+        "riferimento_id": cost_id,
+        "riferimento_tipo": "fixed_cost",
+        "data_movimento": data_pagamento,
+        "notes": data.get("notes"),
+        "created_by": user["id"],
+        "created_by_name": user["full_name"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.cassa_movimenti.insert_one(movimento)
+    
+    return {"message": "Pagamento registrato", "payment_id": payment_record["id"]}
+
+@api_router.get("/fixed-costs/{cost_id}/pagamenti")
+async def get_pagamenti_costo_fisso(cost_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Get payment history for a fixed cost"""
+    pagamenti = await db.fixed_cost_payments.find({"fixed_cost_id": cost_id}, {"_id": 0}).sort("data_pagamento", -1).to_list(100)
+    return pagamenti
+
+# ============ EXPORT CONTABILITÀ ============
+
+@api_router.get("/export/movimenti-cassa")
+async def export_movimenti_cassa(
+    from_date: Optional[str] = None,
+    to_date: Optional[str] = None,
+    formato: str = "csv",
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Export cash movements for accounting"""
+    import csv
+    import io
+    
+    query = {}
+    if from_date:
+        query["data_movimento"] = {"$gte": from_date}
+    if to_date:
+        if "data_movimento" in query:
+            query["data_movimento"]["$lte"] = to_date
+        else:
+            query["data_movimento"] = {"$lte": to_date}
+    
+    movimenti = await db.cassa_movimenti.find(query, {"_id": 0}).sort("data_movimento", 1).to_list(10000)
+    
+    if formato == "json":
+        return movimenti
+    
+    # CSV format
+    output = io.StringIO()
+    writer = csv.writer(output, delimiter=';')
+    
+    # Header
+    writer.writerow([
+        "Data", "Tipo", "Importo", "Valuta", "Metodo", "Banca", 
+        "Descrizione", "Categoria", "Riferimento", "Note"
+    ])
+    
+    for m in movimenti:
+        writer.writerow([
+            m.get("data_movimento", ""),
+            m.get("tipo", "").upper(),
+            m.get("importo", 0),
+            m.get("valuta", "EUR"),
+            m.get("metodo", ""),
+            m.get("banca_nome", ""),
+            m.get("descrizione", ""),
+            m.get("categoria", ""),
+            f"{m.get('riferimento_tipo', '')}:{m.get('riferimento_id', '')}",
+            m.get("notes", "")
+        ])
+    
+    csv_content = output.getvalue()
+    
+    return Response(
+        content=csv_content,
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename=movimenti_cassa_{from_date or 'all'}_{to_date or 'all'}.csv"}
+    )
+
+@api_router.get("/export/prima-nota")
+async def export_prima_nota(
+    mese: int,
+    anno: int,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Export Prima Nota format for accountant"""
+    import csv
+    import io
+    
+    start_date = f"{anno}-{str(mese).zfill(2)}-01"
+    if mese == 12:
+        end_date = f"{anno + 1}-01-01"
+    else:
+        end_date = f"{anno}-{str(mese + 1).zfill(2)}-01"
+    
+    movimenti = await db.cassa_movimenti.find({
+        "data_movimento": {"$gte": start_date, "$lt": end_date}
+    }, {"_id": 0}).sort("data_movimento", 1).to_list(10000)
+    
+    output = io.StringIO()
+    writer = csv.writer(output, delimiter=';')
+    
+    # Prima Nota header
+    writer.writerow([
+        "N.", "Data", "Causale", "Dare", "Avere", "Conto", "Descrizione"
+    ])
+    
+    for i, m in enumerate(movimenti, 1):
+        dare = m.get("importo", 0) if m.get("tipo") == "entrata" else 0
+        avere = m.get("importo", 0) if m.get("tipo") == "uscita" else 0
+        conto = "Cassa" if m.get("metodo") == "contanti" else f"Banca {m.get('banca_nome', '')}"
+        
+        writer.writerow([
+            i,
+            m.get("data_movimento", ""),
+            m.get("categoria", "").upper(),
+            dare if dare > 0 else "",
+            avere if avere > 0 else "",
+            conto,
+            m.get("descrizione", "")
+        ])
+    
+    # Totals
+    totale_dare = sum(m.get("importo", 0) for m in movimenti if m.get("tipo") == "entrata")
+    totale_avere = sum(m.get("importo", 0) for m in movimenti if m.get("tipo") == "uscita")
+    writer.writerow([])
+    writer.writerow(["", "", "TOTALE", totale_dare, totale_avere, "", ""])
+    writer.writerow(["", "", "SALDO", totale_dare - totale_avere, "", "", ""])
+    
+    csv_content = output.getvalue()
+    
+    return Response(
+        content=csv_content,
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename=prima_nota_{mese}_{anno}.csv"}
+    )
 
 @api_router.post("/cassa/movimenti")
 async def create_movimento_cassa(data: CassaMovimentoCreate, user: dict = Depends(require_role("dirigente", "finanze"))):

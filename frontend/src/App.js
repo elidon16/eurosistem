@@ -33,6 +33,7 @@ import PurchaseInvoiceDetailPage from "./pages/PurchaseInvoiceDetailPage";
 import PreventiviPage from "./pages/PreventiviPage";
 import AIAssistantPage from "./pages/AIAssistantPage";
 import CassaPage from "./pages/CassaPage";
+import ScadenzarioPage from "./pages/ScadenzarioPage";
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
   const { isAuthenticated, user, loading } = useAuth();
@@ -149,6 +150,12 @@ function AppRoutes() {
       <Route path="/cassa" element={
         <ProtectedRoute allowedRoles={['dirigente', 'finanze']}>
           <CassaPage />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/scadenzario" element={
+        <ProtectedRoute allowedRoles={['dirigente', 'finanze']}>
+          <ScadenzarioPage />
         </ProtectedRoute>
       } />
       

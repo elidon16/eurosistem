@@ -26,9 +26,31 @@ const PayrollPage = () => {
   const [payslips, setPayslips] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showConfigDialog, setShowConfigDialog] = useState(false);
+  const [showPaymentDialog, setShowPaymentDialog] = useState(false);
+  const [selectedPayslip, setSelectedPayslip] = useState(null);
   const [selectedEmployee, setSelectedEmployee] = useState(null);
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+  
+  // Lista banche
+  const BANCHE = [
+    "OTP Bank",
+    "Raiffeisen Bank",
+    "BKT",
+    "Union Bank",
+    "Credins Bank",
+    "Intesa San Paolo"
+  ];
+  
+  // Payment form
+  const [paymentForm, setPaymentForm] = useState({
+    importo_banca: '',
+    banca_nome: '',
+    importo_contanti: '',
+    valuta: 'EUR',
+    data_pagamento: new Date().toISOString().split('T')[0],
+    notes: ''
+  });
   
   const [configForm, setConfigForm] = useState({
     user_id: '',
@@ -141,12 +163,68 @@ const PayrollPage = () => {
   };
 
   const updatePayslipStatus = async (payslipId, status) => {
+    if (status === 'paid') {
+      // Open payment dialog instead of direct status change
+      const payslip = payslips.find(p => p.id === payslipId);
+      openPaymentDialog(payslip);
+      return;
+    }
+    
     try {
       await axios.put(`${API}/payslips/${payslipId}/status?status=${status}`);
       toast.success(t('saved_successfully'));
       fetchPayslips();
     } catch (err) {
       toast.error(t('error'));
+    }
+  };
+
+  const openPaymentDialog = (payslip) => {
+    setSelectedPayslip(payslip);
+    const netSalary = payslip.net_salary || 0;
+    setPaymentForm({
+      importo_banca: netSalary.toString(),
+      banca_nome: '',
+      importo_contanti: '0',
+      valuta: payslip.currency || 'EUR',
+      data_pagamento: new Date().toISOString().split('T')[0],
+      notes: ''
+    });
+    setShowPaymentDialog(true);
+  };
+
+  const handleRegisterPayment = async (e) => {
+    e.preventDefault();
+    if (!selectedPayslip) return;
+    
+    const importoBanca = parseFloat(paymentForm.importo_banca) || 0;
+    const importoContanti = parseFloat(paymentForm.importo_contanti) || 0;
+    
+    if (importoBanca > 0 && !paymentForm.banca_nome) {
+      toast.error('Seleziona una banca per il pagamento bancario');
+      return;
+    }
+    
+    if (importoBanca === 0 && importoContanti === 0) {
+      toast.error('Inserisci almeno un importo');
+      return;
+    }
+    
+    try {
+      await axios.post(`${API}/payslips/${selectedPayslip.id}/registra-pagamento`, {
+        importo_banca: importoBanca,
+        banca_nome: importoBanca > 0 ? paymentForm.banca_nome : null,
+        importo_contanti: importoContanti,
+        valuta: paymentForm.valuta,
+        data_pagamento: paymentForm.data_pagamento,
+        notes: paymentForm.notes
+      });
+      
+      toast.success('Stipendio pagato e registrato in Cassa');
+      setShowPaymentDialog(false);
+      fetchPayslips();
+    } catch (err) {
+      toast.error(err.response?.data?.detail || t('error'));
     }
   };
 
@@ -366,6 +444,119 @@ const PayrollPage = () => {
           </div>
         </TabsContent>
       </Tabs>
+
+      {/* Payment Dialog for Payslips */}
+      <Dialog open={showPaymentDialog} onOpenChange={setShowPaymentDialog}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="font-barlow uppercase">Paga Stipendio</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleRegisterPayment} className="space-y-4 pt-4">
+            {selectedPayslip && (
+              <div className="p-3 bg-amber-50 dark:bg-amber-900/20 rounded-lg mb-4">
+                <p className="font-semibold">{selectedPayslip.user_name}</p>
+                <p className="text-sm text-slate-500">{selectedPayslip.month}/{selectedPayslip.year}</p>
+                <p className="font-barlow text-xl font-bold text-amber-600">
+                  Netto: €{(selectedPayslip.net_salary || 0).toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                </p>
+              </div>
+            )}
+
+            <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+              <Label className="text-blue-700 font-semibold">Importo Bonifico Bancario</Label>
+              <div className="grid grid-cols-2 gap-2 mt-2">
+                <Input
+                  type="number"
+                  step="0.01"
+                  value={paymentForm.importo_banca}
+                  onChange={(e) => setPaymentForm(prev => ({ ...prev, importo_banca: e.target.value }))}
+                  placeholder="€ Importo banca"
+                />
+                <Select 
+                  value={paymentForm.banca_nome} 
+                  onValueChange={(v) => setPaymentForm(prev => ({ ...prev, banca_nome: v }))}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Seleziona banca..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {BANCHE.map(banca => (
+                      <SelectItem key={banca} value={banca}>{banca}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="p-3 bg-green-50 dark:bg-green-900/20 rounded-lg">
+              <Label className="text-green-700 font-semibold">Importo Contanti</Label>
+              <Input
+                type="number"
+                step="0.01"
+                className="mt-2"
+                value={paymentForm.importo_contanti}
+                onChange={(e) => setPaymentForm(prev => ({ ...prev, importo_contanti: e.target.value }))}
+                placeholder="€ Importo contanti"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Valuta</Label>
+                <Select 
+                  value={paymentForm.valuta} 
+                  onValueChange={(v) => setPaymentForm(prev => ({ ...prev, valuta: v }))}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="EUR">EUR (€)</SelectItem>
+                    <SelectItem value="LEK">LEK (L)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Data Pagamento</Label>
+                <Input
+                  type="date"
+                  value={paymentForm.data_pagamento}
+                  onChange={(e) => setPaymentForm(prev => ({ ...prev, data_pagamento: e.target.value }))}
+                />
+              </div>
+            </div>
+
+            <div>
+              <Label>Note</Label>
+              <Input
+                value={paymentForm.notes}
+                onChange={(e) => setPaymentForm(prev => ({ ...prev, notes: e.target.value }))}
+                placeholder="Note opzionali..."
+              />
+            </div>
+
+            {/* Summary */}
+            <div className="p-3 bg-slate-100 dark:bg-slate-800 rounded-lg">
+              <div className="flex justify-between items-center">
+                <span>Totale da pagare:</span>
+                <span className="font-barlow font-bold text-lg">
+                  €{((parseFloat(paymentForm.importo_banca) || 0) + (parseFloat(paymentForm.importo_contanti) || 0)).toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3 pt-4">
+              <Button type="button" variant="outline" onClick={() => setShowPaymentDialog(false)}>
+                Annulla
+              </Button>
+              <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700">
+                <Wallet className="w-4 h-4 mr-2" />
+                Paga Stipendio
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

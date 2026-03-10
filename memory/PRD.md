@@ -74,6 +74,33 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 
 ## Changelog
 
+### v3.9 (Data: 2026-03-10)
+- ✅ **Fatture Acquisto → Cassa**: 
+  - Dialog "Registra Pagamento Fornitore" quando si clicca "Segna Pagata"
+  - Scelta metodo (Contanti/Banca), banca specifica, valuta, importo
+  - Registrazione automatica USCITA in Cassa con nome fornitore
+- ✅ **Stipendi → Cassa con Split Banca/Contanti**:
+  - Dialog "Paga Stipendio" con importo bonifico + importo contanti separati
+  - Selezione banca per bonifico
+  - Registrazione automatica USCITA in Cassa (2 movimenti se split)
+- ✅ **Scadenzario Pagamenti** (nuova pagina `/scadenzario`):
+  - 4 Card riepilogo: Da Incassare, Da Pagare, Stipendi, Saldo Previsionale
+  - Tab Crediti: fatture vendita non pagate con scadenza
+  - Tab Debiti: fatture acquisto da pagare
+  - Tab Stipendi: buste paga in attesa
+  - Tab Permute: rate da incassare
+  - Evidenziazione pagamenti in ritardo
+- ✅ **Dashboard Finanziario Cantiere** (endpoint `/api/cantieri/{id}/dashboard-finanziario`):
+  - Budget vs Fatturato vs Speso
+  - Margine e percentuale
+  - Breakdown costi materiali e manodopera
+- ✅ **Costi Fissi → Cassa** (endpoint `/api/fixed-costs/{id}/registra-pagamento`):
+  - Registrazione pagamento costo fisso mensile
+  - USCITA automatica in Cassa
+- ✅ **Export Contabilità**:
+  - `/api/export/movimenti-cassa` - CSV movimenti
+  - `/api/export/prima-nota` - Formato Prima Nota per commercialista
+
 ### v3.8 (Data: 2026-03-10)
 - ✅ **Nuova Sezione Cassa Completa**:
   - Pagina `/cassa` con gestione finanziaria completa
