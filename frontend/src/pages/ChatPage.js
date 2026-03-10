@@ -312,6 +312,16 @@ const ChatPage = () => {
             // Evita duplicati
             const exists = prevMessages.find(m => (m._id || m.id) === (receivedMessage._id || receivedMessage.id));
             if (exists) return prevMessages;
+            
+            // Se il messaggio è nella chat attiva e non l'ho inviato io, segna come letto immediatamente
+            if (receivedMessage.sender_id !== user.id && !document.hidden) {
+              sendReadReceipt(
+                [receivedMessage._id || receivedMessage.id], 
+                receivedMessage.sender_id, 
+                receivedMessage.group_id
+              );
+            }
+            
             return [...prevMessages, receivedMessage];
           }
           return prevMessages;
@@ -448,18 +458,26 @@ const ChatPage = () => {
     if (type === 'group') {
       setSelectedGroup(item);
       setSelectedUser(null);
-      // Segna tutti i messaggi come letti
+      // Segna tutti i messaggi come letti via HTTP
       try {
-        await axios.put(`${API}/chat/messages/mark-all-read?group_id=${item.id}`);
+        const res = await axios.put(`${API}/chat/messages/mark-all-read?group_id=${item.id}`);
+        // Invia read receipt via WebSocket per aggiornare le spunte in tempo reale
+        if (res.data?.updated_ids && res.data.updated_ids.length > 0) {
+          sendReadReceipt(res.data.updated_ids, null, item.id);
+        }
       } catch (err) {
         console.error('Error marking messages read:', err);
       }
     } else {
       setSelectedUser(item);
       setSelectedGroup(null);
-      // Segna tutti i messaggi come letti
+      // Segna tutti i messaggi come letti via HTTP
       try {
-        await axios.put(`${API}/chat/messages/mark-all-read?sender_id=${item.id}`);
+        const res = await axios.put(`${API}/chat/messages/mark-all-read?sender_id=${item.id}`);
+        // Invia read receipt via WebSocket per aggiornare le spunte in tempo reale
+        if (res.data?.updated_ids && res.data.updated_ids.length > 0) {
+          sendReadReceipt(res.data.updated_ids, item.id, null);
+        }
       } catch (err) {
         console.error('Error marking messages read:', err);
       }

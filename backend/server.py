@@ -3098,21 +3098,31 @@ async def mark_messages_delivered(group_id: Optional[str] = None, sender_id: Opt
 
 @api_router.put("/chat/messages/mark-all-read")
 async def mark_all_messages_read(group_id: Optional[str] = None, sender_id: Optional[str] = None, user: dict = Depends(get_current_user)):
-    """Segna tutti i messaggi di una conversazione come letti"""
-    query = {"sender_id": {"$ne": user["id"]}}
+    """Segna tutti i messaggi di una conversazione come letti e restituisce gli ID aggiornati"""
+    query = {"sender_id": {"$ne": user["id"]}, "read_by": {"$ne": user["id"]}}
     if group_id:
         query["group_id"] = group_id
     elif sender_id:
-        query["$or"] = [
-            {"recipient_id": user["id"], "sender_id": sender_id},
-            {"sender_id": user["id"], "recipient_id": sender_id}
+        query["$and"] = [
+            {"$or": [
+                {"recipient_id": user["id"], "sender_id": sender_id},
+                {"sender_id": user["id"], "recipient_id": sender_id}
+            ]},
+            {"sender_id": {"$ne": user["id"]}}
         ]
+        del query["sender_id"]
     
-    await db.chat_messages.update_many(
-        query,
-        {"$addToSet": {"read_by": user["id"], "delivered_to": user["id"]}}
-    )
-    return {"message": "Messaggi letti"}
+    # Prima trova i messaggi da aggiornare
+    messages_to_update = await db.chat_messages.find(query, {"_id": 1}).to_list(100)
+    updated_ids = [str(m["_id"]) for m in messages_to_update]
+    
+    if updated_ids:
+        await db.chat_messages.update_many(
+            {"_id": {"$in": [m["_id"] for m in messages_to_update]}},
+            {"$addToSet": {"read_by": user["id"], "delivered_to": user["id"]}}
+        )
+    
+    return {"message": "Messaggi letti", "updated_ids": updated_ids, "count": len(updated_ids)}
 
 # ============ REPORT COSTI ============
 
