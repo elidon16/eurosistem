@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, UploadFile, File, Form, BackgroundTasks
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, UploadFile, File, Form, BackgroundTasks, WebSocket, WebSocketDisconnect
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.responses import StreamingResponse
 from dotenv import load_dotenv
@@ -9,13 +9,47 @@ import io
 import logging
 import base64
 from pathlib import Path
-from pydantic import BaseModel, Field
-from typing import List, Optional
+from pydantic import BaseModel, Field, ConfigDict
+from typing import List, Optional, Dict
 import uuid
 from datetime import datetime, timezone, timedelta
 import jwt
 import bcrypt
 import json
+
+class ConnectionManager:
+    def __init__(self):
+        self.active_connections: Dict[str, WebSocket] = {}
+        self.group_connections: Dict[str, Dict[str, WebSocket]] = {} # group_id: {user_id: websocket}
+
+    async def connect(self, websocket: WebSocket, user_id: str):
+        await websocket.accept()
+        self.active_connections[user_id] = websocket
+
+    def disconnect(self, user_id: str):
+        if user_id in self.active_connections:
+            del self.active_connections[user_id]
+        # Rimuovi l'utente da tutti i gruppi a cui era connesso
+        for group_id in list(self.group_connections.keys()):
+            if user_id in self.group_connections[group_id]:
+                del self.group_connections[group_id][user_id]
+            if not self.group_connections[group_id]:
+                del self.group_connections[group_id]
+
+    async def send_personal_message(self, message: str, user_id: str):
+        if user_id in self.active_connections:
+            await self.active_connections[user_id].send_text(message)
+
+    async def broadcast(self, message: str, group_id: Optional[str] = None):
+        if group_id:
+            if group_id in self.group_connections:
+                for user_id_in_group, connection in self.group_connections[group_id].items():
+                    await connection.send_text(message)
+        else:
+            for user_id, connection in self.active_connections.items():
+                await connection.send_text(message)
+
+manager = ConnectionManager()
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -32,6 +66,196 @@ JWT_EXPIRATION_HOURS = 24
 
 app = FastAPI(title="ElectroManager API")
 api_router = APIRouter(prefix="/api")
+
+@api_router.websocket("/ws/{token}")
+async def websocket_endpoint(websocket: WebSocket, token: str):
+    try:
+        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        user_id: str = payload.get("sub")
+        if user_id is None:
+            raise HTTPException(status_code=401, detail="Invalid authentication credentials")
+    except jwt.PyJWTError:
+        raise HTTPException(status_code=401, detail="Invalid authentication credentials")
+
+    await manager.connect(websocket, user_id)
+    try:
+        while True:
+            message_data = await websocket.receive_json()
+            event_type = message_data.get("type", "text")
+
+            # ---- Gestione eventi speciali ----
+
+            # Join group: iscrive l'utente al gruppo per ricevere i broadcast
+            if event_type == "join_group":
+                group_id = message_data.get("group_id")
+                if group_id:
+                    if group_id not in manager.group_connections:
+                        manager.group_connections[group_id] = {}
+                    manager.group_connections[group_id][user_id] = websocket
+                continue
+
+            # Leave group: rimuove l'utente dal gruppo
+            if event_type == "leave_group":
+                group_id = message_data.get("group_id")
+                if group_id and group_id in manager.group_connections:
+                    manager.group_connections[group_id].pop(user_id, None)
+                continue
+
+            # Typing indicator: notifica che l'utente sta scrivendo
+            if event_type == "typing":
+                group_id = message_data.get("group_id")
+                recipient_id = message_data.get("recipient_id")
+                # Recupera il nome dell'utente
+                sender = await db.users.find_one({"id": user_id}, {"_id": 0})
+                sender_name = sender["full_name"] if sender else "Utente"
+                typing_event = json.dumps({
+                    "event": "typing",
+                    "sender_id": user_id,
+                    "sender_name": sender_name,
+                    "group_id": group_id,
+                    "recipient_id": recipient_id
+                })
+                if group_id:
+                    # Invia a tutti i membri del gruppo tranne il mittente
+                    if group_id in manager.group_connections:
+                        for uid, conn in manager.group_connections[group_id].items():
+                            if uid != user_id:
+                                await conn.send_text(typing_event)
+                elif recipient_id:
+                    await manager.send_personal_message(typing_event, recipient_id)
+                continue
+
+            # Read receipt: segna i messaggi come letti e notifica il mittente
+            if event_type == "read_receipt":
+                message_ids = message_data.get("message_ids", [])
+                group_id = message_data.get("group_id")
+                sender_id = message_data.get("sender_id")
+                if message_ids:
+                    await db.chat_messages.update_many(
+                        {"_id": {"$in": message_ids}},
+                        {"$addToSet": {"read_by": user_id, "delivered_to": user_id}}
+                    )
+                    # Notifica il mittente originale che i messaggi sono stati letti
+                    read_event = json.dumps({
+                        "event": "read_receipt",
+                        "reader_id": user_id,
+                        "message_ids": message_ids,
+                        "group_id": group_id
+                    })
+                    if sender_id:
+                        await manager.send_personal_message(read_event, sender_id)
+                    elif group_id and group_id in manager.group_connections:
+                        for uid, conn in manager.group_connections[group_id].items():
+                            if uid != user_id:
+                                await conn.send_text(read_event)
+                continue
+
+            # Delivery receipt: segna i messaggi come consegnati
+            if event_type == "delivery_receipt":
+                message_ids = message_data.get("message_ids", [])
+                sender_id = message_data.get("sender_id")
+                if message_ids:
+                    await db.chat_messages.update_many(
+                        {"_id": {"$in": message_ids}},
+                        {"$addToSet": {"delivered_to": user_id}}
+                    )
+                    delivery_event = json.dumps({
+                        "event": "delivery_receipt",
+                        "deliverer_id": user_id,
+                        "message_ids": message_ids
+                    })
+                    if sender_id:
+                        await manager.send_personal_message(delivery_event, sender_id)
+                continue
+
+            # ---- Gestione messaggi normali (text, image, file, voice) ----
+            content = message_data.get("content")
+            group_id = message_data.get("group_id")
+            recipient_id = message_data.get("recipient_id")
+            file_url = message_data.get("file_url")
+            file_name = message_data.get("file_name")
+            duration = message_data.get("duration")
+
+            # Recupera il nome del mittente dal database
+            sender = await db.users.find_one({"id": user_id}, {"_id": 0})
+            sender_name = sender["full_name"] if sender else "Utente"
+
+            new_message = {
+                "_id": str(uuid.uuid4()),
+                "sender_id": user_id,
+                "sender_name": sender_name,
+                "content": content,
+                "type": event_type,
+                "group_id": group_id,
+                "recipient_id": recipient_id,
+                "file_url": file_url,
+                "file_name": file_name,
+                "duration": duration,
+                "created_at": datetime.now(timezone.utc).isoformat(),
+                "delivered_to": [user_id],
+                "read_by": [user_id]
+            }
+
+            # Salva il messaggio nel database
+            await db.chat_messages.insert_one(new_message)
+
+            # Aggiorna last_message del gruppo
+            last_msg_content = content or (file_name if file_name else "File")
+            if event_type == "voice":
+                last_msg_content = "Messaggio vocale"
+            if group_id:
+                await db.chat_groups.update_one(
+                    {"id": group_id},
+                    {"$set": {
+                        "last_message_at": new_message["created_at"],
+                        "last_message": last_msg_content[:50],
+                        "last_message_sender_id": user_id,
+                        "last_message_sender_name": sender_name
+                    }}
+                )
+
+            # Crea notifiche nel database per i destinatari
+            if group_id:
+                group = await db.chat_groups.find_one({"id": group_id}, {"_id": 0})
+                if group:
+                    for member_id in group.get("members", []):
+                        if member_id != user_id:
+                            await db.notifiche.insert_one({
+                                "id": str(uuid.uuid4()),
+                                "user_id": member_id,
+                                "title": f"Nuovo messaggio in {group.get('name', 'Gruppo')}",
+                                "message": f"{sender_name}: {last_msg_content[:50]}",
+                                "type": "chat",
+                                "read": False,
+                                "created_at": datetime.now(timezone.utc).isoformat()
+                            })
+            elif recipient_id:
+                await db.notifiche.insert_one({
+                    "id": str(uuid.uuid4()),
+                    "user_id": recipient_id,
+                    "title": f"Messaggio da {sender_name}",
+                    "message": last_msg_content[:100],
+                    "type": "chat",
+                    "read": False,
+                    "created_at": datetime.now(timezone.utc).isoformat()
+                })
+
+            # Invia il messaggio tramite WebSocket
+            if group_id:
+                if group_id not in manager.group_connections:
+                    manager.group_connections[group_id] = {}
+                if user_id not in manager.group_connections[group_id]:
+                    manager.group_connections[group_id][user_id] = websocket
+                await manager.broadcast(json.dumps(new_message), group_id)
+            elif recipient_id:
+                await manager.send_personal_message(json.dumps(new_message), recipient_id)
+                await manager.send_personal_message(json.dumps(new_message), user_id)
+
+    except WebSocketDisconnect:
+        manager.disconnect(user_id)
+    except Exception as e:
+        logging.error(f"WebSocket error for user {user_id}: {e}")
+        manager.disconnect(user_id)
 security = HTTPBearer()
 
 # ============ ROLES HIERARCHY ============
@@ -307,21 +531,39 @@ class ChatGroupResponse(BaseModel):
     last_message_sender_id: Optional[str] = None
     last_message_sender_name: Optional[str] = None
 
+class WebSocketChatMessage(BaseModel):
+    type: str = "text"  # text, file, voice, status
+    content: Optional[str] = None
+    group_id: Optional[str] = None
+    recipient_id: Optional[str] = None
+    file_url: Optional[str] = None
+    file_name: Optional[str] = None
+    duration: Optional[int] = None # For voice messages
+    status: Optional[str] = None # delivered, read
+
 class ChatMessageCreate(BaseModel):
     group_id: Optional[str] = None
     recipient_id: Optional[str] = None
     content: str
+    type: str = "text"
+    file_url: Optional[str] = None
+    file_name: Optional[str] = None
+    duration: Optional[int] = None
 
 class ChatMessageResponse(BaseModel):
-    id: str
+    model_config = ConfigDict(populate_by_name=True)
+    id: Optional[str] = Field(None, alias="_id")
     group_id: Optional[str] = None
     group_name: Optional[str] = None
     sender_id: str
     sender_name: str
     recipient_id: Optional[str] = None
     recipient_name: Optional[str] = None
-    content: str
-    delivered: bool = True  # Messaggio consegnato al server
+    content: Optional[str] = None
+    type: str = "text"
+    file_url: Optional[str] = None
+    file_name: Optional[str] = None
+    duration: Optional[int] = None
     delivered_to: List[str] = []  # Lista di user_id che hanno ricevuto il messaggio
     read_by: List[str] = []  # Lista di user_id che hanno letto il messaggio
     created_at: str
@@ -2761,7 +3003,7 @@ async def send_chat_message(data: ChatMessageCreate, user: dict = Depends(get_cu
         raise HTTPException(status_code=400, detail="Specifica gruppo o destinatario")
     
     new_message = {
-        "id": str(uuid.uuid4()),
+        "_id": str(uuid.uuid4()),
         "group_id": data.group_id,
         "group_name": group_name,
         "sender_id": user["id"],
@@ -2769,45 +3011,31 @@ async def send_chat_message(data: ChatMessageCreate, user: dict = Depends(get_cu
         "recipient_id": data.recipient_id,
         "recipient_name": recipient_name,
         "content": data.content,
-        "delivered": True,
-        "delivered_to": [user["id"]],  # Mittente ha già ricevuto
-        "read_by": [user["id"]],  # Mittente ha già letto
+        "type": data.type,
+        "file_url": data.file_url,
+        "file_name": data.file_name,
+        "duration": data.duration,
+        "delivered_to": [user["id"]],
+        "read_by": [user["id"]],
         "created_at": datetime.now(timezone.utc).isoformat()
     }
     await db.chat_messages.insert_one(new_message)
     
     # Update group's last_message_at
+    last_message_content = data.content or (data.file_name if data.file_name else "File")
     if data.group_id:
         await db.chat_groups.update_one(
             {"id": data.group_id},
-            {"$set": {"last_message_at": datetime.now(timezone.utc).isoformat()}}
+            {"$set": {"last_message_at": new_message["created_at"], "last_message": last_message_content, "last_message_sender_id": user["id"], "last_message_sender_name": user["full_name"]}}
         )
     
-    # Create notification
+    # Invia il messaggio tramite WebSocket a tutti i membri della conversazione
     if data.group_id:
-        group = await db.chat_groups.find_one({"id": data.group_id}, {"_id": 0})
-        for member_id in group["members"]:
-            if member_id != user["id"]:
-                await db.notifiche.insert_one({
-                    "id": str(uuid.uuid4()),
-                    "user_id": member_id,
-                    "title": f"Nuovo messaggio in {group_name}",
-                    "message": f"{user['full_name']}: {data.content[:50]}...",
-                    "type": "chat",
-                    "read": False,
-                    "created_at": datetime.now(timezone.utc).isoformat()
-                })
+        await manager.broadcast(json.dumps(ChatMessageResponse(**new_message).dict(by_alias=True)), data.group_id)
     elif data.recipient_id:
-        await db.notifiche.insert_one({
-            "id": str(uuid.uuid4()),
-            "user_id": data.recipient_id,
-            "title": f"Messaggio da {user['full_name']}",
-            "message": data.content[:100],
-            "type": "chat",
-            "read": False,
-            "created_at": datetime.now(timezone.utc).isoformat()
-        })
-    
+        await manager.send_personal_message(json.dumps(ChatMessageResponse(**new_message).dict(by_alias=True)), data.recipient_id)
+        await manager.send_personal_message(json.dumps(ChatMessageResponse(**new_message).dict(by_alias=True)), user["id"]) # Invia anche al mittente
+
     return ChatMessageResponse(**new_message)
 
 @api_router.get("/chat/messages", response_model=List[ChatMessageResponse])
@@ -4575,11 +4803,52 @@ async def upload_fattura_acquisto(
         "message": f"Trovati {len(parsed_items)} articoli"
     }
 
+from fastapi import UploadFile, File
+from fastapi.staticfiles import StaticFiles
+import shutil
+
+# Crea la directory per i file caricati
+UPLOAD_DIR = ROOT_DIR / "uploads" / "chat-files"
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+@api_router.post("/chat/upload-file")
+async def upload_chat_file(file: UploadFile = File(...), user: dict = Depends(get_current_user)):
+    """Upload a file for chat and return its local URL"""
+    try:
+        file_id = str(uuid.uuid4())
+        file_extension = os.path.splitext(file.filename)[1]
+        user_dir = UPLOAD_DIR / user['id']
+        user_dir.mkdir(parents=True, exist_ok=True)
+        
+        file_path = user_dir / f"{file_id}{file_extension}"
+        
+        with open(file_path, "wb") as buffer:
+            content = await file.read()
+            buffer.write(content)
+        
+        file_url = f"/uploads/chat-files/{user['id']}/{file_id}{file_extension}"
+        
+        return {"file_url": file_url, "file_name": file.filename}
+    except Exception as e:
+        logging.error(f"Errore upload file chat: {e}")
+        raise HTTPException(status_code=500, detail=f"Errore interno durante l'upload del file: {e}")
+
 # ============ AI ASSISTANT ============
 
-from emergentintegrations.llm.chat import LlmChat, UserMessage
+# Mock per emergentintegrations (non disponibile in locale)
+try:
+    from emergentintegrations.llm.chat import LlmChat, UserMessage
+except ImportError:
+    class UserMessage:
+        def __init__(self, text=""):
+            self.text = text
+    class LlmChat:
+        def __init__(self, **kwargs):
+            pass
+        async def send_message(self, msg):
+            return "AI Assistant non disponibile in questa configurazione locale."
 
-EMERGENT_LLM_KEY = os.environ.get('EMERGENT_LLM_KEY')
+EMERGENT_LLM_KEY = os.environ.get('EMERGENT_LLM_KEY', '')
 
 class AIChatRequest(BaseModel):
     message: str
@@ -4847,6 +5116,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Serve uploaded files
+app.mount("/uploads", StaticFiles(directory=str(ROOT_DIR / "uploads")), name="uploads")
 
 logging.basicConfig(
     level=logging.INFO,
