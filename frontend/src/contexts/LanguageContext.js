@@ -70,6 +70,7 @@ const translations = {
     cantiere_name: "Nome Cantiere",
     address: "Indirizzo",
     client_name: "Nome Cliente",
+    client_address: "Indirizzo",
     client_phone: "Telefono Cliente",
     start_date: "Data Inizio",
     end_date: "Data Fine Prevista",
@@ -569,6 +570,19 @@ const translations = {
     situazione_sal: "Situazione (SAL)",
     situazione_description: "Attiva per generare un numero progressivo separato per questo cantiere (es. SAL 1, SAL 2...)",
     
+    // Generate Draft Invoice
+    generate_draft_invoice: "Genera Bozza Fattura",
+    to_invoice: "da fatturare",
+    materials_to_invoice: "Materiali da includere",
+    draft_created: "Bozza creata",
+    no_materials_to_invoice: "Nessun materiale da fatturare",
+    invoiced: "Fatturato",
+    client_name_placeholder: "Nome del cliente",
+    client_address_placeholder: "Indirizzo del cliente", 
+    client_vat_placeholder: "Partita IVA / NIPT",
+    invoice_notes_placeholder: "Note aggiuntive...",
+    generate: "Genera",
+    
     // Dashboard Financial Charts
     stock_value: "Valore Stock",
     sales_6m: "Vendite 6 Mesi",
@@ -682,6 +696,7 @@ const translations = {
     cantiere_name: "Emri i Kantierit",
     address: "Adresa",
     client_name: "Emri i Klientit",
+    client_address: "Adresa",
     client_phone: "Telefoni i Klientit",
     start_date: "Data e Fillimit",
     end_date: "Data e Përfundimit",
@@ -1159,6 +1174,19 @@ const translations = {
     situazione_sal: "Situatë (SAL)",
     situazione_description: "Aktivizo për të gjeneruar një numër progresiv të veçantë për këtë kantier (p.sh. SAL 1, SAL 2...)",
     
+    // Generate Draft Invoice
+    generate_draft_invoice: "Gjenero Faturat Draft",
+    to_invoice: "për faturim",
+    materials_to_invoice: "Materiale për të faturuar",
+    draft_created: "Draft krijuar",
+    no_materials_to_invoice: "Asnjë material për faturim",
+    invoiced: "Faturuar",
+    client_name_placeholder: "Emri i klientit",
+    client_address_placeholder: "Adresa e klientit",
+    client_vat_placeholder: "NIPT",
+    invoice_notes_placeholder: "Shënime shtesë...",
+    generate: "Gjenero",
+    
     // Dashboard Financial Charts
     stock_value: "Vlera e Stokut",
     sales_6m: "Shitjet 6 Muaj",
@@ -1272,6 +1300,7 @@ const translations = {
     cantiere_name: "Site Name",
     address: "Address",
     client_name: "Client Name",
+    client_address: "Address",
     client_phone: "Client Phone",
     start_date: "Start Date",
     end_date: "Expected End Date",
@@ -1748,6 +1777,19 @@ const translations = {
     // Situazione SAL
     situazione_sal: "Progress Statement (SAL)",
     situazione_description: "Enable to generate a separate progressive number for this site (e.g., SAL 1, SAL 2...)",
+    
+    // Generate Draft Invoice
+    generate_draft_invoice: "Generate Draft Invoice",
+    to_invoice: "to invoice",
+    materials_to_invoice: "Materials to include",
+    draft_created: "Draft created",
+    no_materials_to_invoice: "No materials to invoice",
+    invoiced: "Invoiced",
+    client_name_placeholder: "Client name",
+    client_address_placeholder: "Client address",
+    client_vat_placeholder: "VAT number",
+    invoice_notes_placeholder: "Additional notes...",
+    generate: "Generate",
     
     // Dashboard Financial Charts
     stock_value: "Stock Value",

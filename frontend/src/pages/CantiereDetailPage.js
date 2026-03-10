@@ -77,6 +77,15 @@ const CantiereDetailPage = () => {
   const [documentoFile, setDocumentoFile] = useState(null);
   const [documentoUploading, setDocumentoUploading] = useState(false);
   
+  // Genera Bozza Fattura
+  const [showGeneraBozzaDialog, setShowGeneraBozzaDialog] = useState(false);
+  const [bozzaClientName, setBozzaClientName] = useState('');
+  const [bozzaClientAddress, setBozzaClientAddress] = useState('');
+  const [bozzaClientVat, setBozzaClientVat] = useState('');
+  const [bozzaIsSituazione, setBozzaIsSituazione] = useState(false);
+  const [bozzaNotes, setBozzaNotes] = useState('');
+  const [generatingBozza, setGeneratingBozza] = useState(false);
+  
   // Preventivo state
   const [showPreventivoDialog, setShowPreventivoDialog] = useState(false);
   const [preventivoItems, setPreventivoItems] = useState([]);
@@ -266,6 +275,48 @@ const CantiereDetailPage = () => {
   };
 
   const preventivoTotal = preventivoItems.reduce((sum, item) => sum + (item.quantity * item.unit_price), 0);
+
+  // Genera Bozza Fattura dai materiali ricevuti
+  const generaBozzaFattura = async () => {
+    // Filter only uninvoiced materials
+    const materialiDaFatturare = materialiRicevuti.filter(m => !m.invoiced);
+    
+    if (materialiDaFatturare.length === 0) {
+      toast.error(t('no_materials_to_invoice') || 'Nessun materiale da fatturare');
+      return;
+    }
+    
+    setGeneratingBozza(true);
+    try {
+      const res = await axios.post(`${API}/cantieri/${id}/genera-bozza-fattura`, {
+        client_name: bozzaClientName || cantiere?.client_name || '',
+        client_address: bozzaClientAddress || '',
+        client_vat: bozzaClientVat || '',
+        is_situazione: bozzaIsSituazione,
+        notes: bozzaNotes || ''
+      });
+      
+      toast.success(`${t('draft_created') || 'Bozza creata'}: ${res.data.number}${bozzaIsSituazione ? ` (SAL ${res.data.situazione_number})` : ''}`);
+      setShowGeneraBozzaDialog(false);
+      
+      // Reset form
+      setBozzaClientName('');
+      setBozzaClientAddress('');
+      setBozzaClientVat('');
+      setBozzaIsSituazione(false);
+      setBozzaNotes('');
+      
+      // Refresh data
+      fetchData();
+      
+      // Navigate to invoices page
+      navigate('/invoices');
+    } catch (err) {
+      toast.error(err.response?.data?.detail || t('error'));
+    } finally {
+      setGeneratingBozza(false);
+    }
+  };
 
   // Upload preventivo from file
   const handlePreventivoUpload = async (e) => {
@@ -1075,11 +1126,11 @@ const CantiereDetailPage = () => {
         {!isOperaio && (
         <TabsContent value="ricevuti" className="mt-4">
           <div className="space-y-4">
-            {/* Summary */}
+            {/* Summary with Generate Draft Button */}
             {materialiRicevuti.length > 0 && (
               <Card className="bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-900/20 dark:to-emerald-900/20 border-green-200 dark:border-green-800">
                 <CardContent className="p-4">
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-3 flex-wrap">
                     <div className="p-2 bg-green-100 dark:bg-green-800 rounded-lg">
                       <Receipt className="w-6 h-6 text-green-600 dark:text-green-400" />
                     </div>
@@ -1087,6 +1138,9 @@ const CantiereDetailPage = () => {
                       <p className="text-sm text-green-700 dark:text-green-300">{t('received_from_purchases') || 'Materiali da fatture acquisto'}</p>
                       <p className="text-2xl font-bold text-green-800 dark:text-green-200">
                         {materialiRicevuti.length} {t('items') || 'articoli'}
+                        <span className="text-sm font-normal ml-2">
+                          ({materialiRicevuti.filter(m => !m.invoiced).length} {t('to_invoice') || 'da fatturare'})
+                        </span>
                       </p>
                     </div>
                     {canViewPrices && (
@@ -1098,6 +1152,24 @@ const CantiereDetailPage = () => {
                     </div>
                     )}
                   </div>
+                  
+                  {/* Generate Draft Invoice Button */}
+                  {(isDirigente || isFinanze) && materialiRicevuti.filter(m => !m.invoiced).length > 0 && (
+                    <div className="mt-4 pt-4 border-t border-green-200 dark:border-green-700">
+                      <Button 
+                        onClick={() => {
+                          setBozzaClientName(cantiere?.client_name || '');
+                          setShowGeneraBozzaDialog(true);
+                        }}
+                        className="w-full bg-amber-500 hover:bg-amber-600 text-white"
+                        data-testid="generate-draft-invoice-btn"
+                      >
+                        <FileText className="w-4 h-4 mr-2" />
+                        {t('generate_draft_invoice') || 'Genera Bozza Fattura'}
+                        <Badge className="ml-2 bg-amber-600">{materialiRicevuti.filter(m => !m.invoiced).length}</Badge>
+                      </Button>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             )}
@@ -1106,11 +1178,22 @@ const CantiereDetailPage = () => {
             {materialiRicevuti.length > 0 ? (
               <div className="grid gap-3">
                 {materialiRicevuti.map((m) => (
-                  <Card key={m.id} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+                  <Card key={m.id} className={`bg-white dark:bg-slate-900 border rounded-sm ${m.invoiced ? 'border-green-300 dark:border-green-700 opacity-70' : 'border-slate-200 dark:border-slate-800'}`}>
                     <CardContent className="p-4">
                       <div className="flex items-center justify-between">
                         <div className="flex-1">
-                          <p className="font-manrope font-medium text-slate-800 dark:text-white">{m.description}</p>
+                          <div className="flex items-center gap-2">
+                            <p className="font-manrope font-medium text-slate-800 dark:text-white">{m.description}</p>
+                            {m.invoiced && (
+                              <Badge className="bg-green-500 text-white text-xs">
+                                <Check className="w-3 h-3 mr-1" />
+                                {t('invoiced') || 'Fatturato'}
+                              </Badge>
+                            )}
+                            {m.code && (
+                              <Badge variant="outline" className="text-xs">{m.code}</Badge>
+                            )}
+                          </div>
                           <div className="flex items-center gap-4 mt-1 text-sm text-slate-500">
                             <span className="flex items-center gap-1">
                               <Package className="w-3 h-3" />
@@ -1419,6 +1502,116 @@ const CantiereDetailPage = () => {
           </div>
         </TabsContent>
       </Tabs>
+
+      {/* Dialog Genera Bozza Fattura */}
+      <Dialog open={showGeneraBozzaDialog} onOpenChange={setShowGeneraBozzaDialog}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileText className="w-5 h-5 text-amber-500" />
+              {t('generate_draft_invoice') || 'Genera Bozza Fattura'}
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            {/* Riepilogo materiali */}
+            <div className="p-3 bg-amber-50 dark:bg-amber-900/20 rounded-lg border border-amber-200 dark:border-amber-800">
+              <p className="text-sm text-amber-700 dark:text-amber-300">
+                {t('materials_to_invoice') || 'Materiali da includere'}:
+                <span className="font-bold ml-2">
+                  {materialiRicevuti.filter(m => !m.invoiced).length} {t('items') || 'articoli'}
+                </span>
+              </p>
+              <p className="text-lg font-bold text-amber-800 dark:text-amber-200">
+                €{materialiRicevuti.filter(m => !m.invoiced).reduce((sum, m) => sum + (m.quantity * m.unit_price), 0).toFixed(2)}
+              </p>
+            </div>
+
+            {/* Client Info */}
+            <div className="space-y-3">
+              <div>
+                <Label>{t('client_name') || 'Nome Cliente'}</Label>
+                <Input 
+                  value={bozzaClientName}
+                  onChange={(e) => setBozzaClientName(e.target.value)}
+                  placeholder={t('client_name_placeholder') || 'Nome del cliente'}
+                />
+              </div>
+              
+              <div>
+                <Label>{t('client_address') || 'Indirizzo'}</Label>
+                <Input 
+                  value={bozzaClientAddress}
+                  onChange={(e) => setBozzaClientAddress(e.target.value)}
+                  placeholder={t('client_address_placeholder') || 'Indirizzo del cliente'}
+                />
+              </div>
+              
+              <div>
+                <Label>{t('client_vat') || 'P.IVA / NIPT'}</Label>
+                <Input 
+                  value={bozzaClientVat}
+                  onChange={(e) => setBozzaClientVat(e.target.value)}
+                  placeholder={t('client_vat_placeholder') || 'Partita IVA'}
+                />
+              </div>
+            </div>
+
+            {/* Situazione (SAL) Option */}
+            <div className="flex items-center gap-3 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
+              <input
+                type="checkbox"
+                id="bozza_situazione"
+                checked={bozzaIsSituazione}
+                onChange={(e) => setBozzaIsSituazione(e.target.checked)}
+                className="w-5 h-5 rounded border-blue-300 text-blue-600 focus:ring-blue-500"
+              />
+              <div>
+                <Label htmlFor="bozza_situazione" className="font-semibold text-blue-700 dark:text-blue-400 cursor-pointer">
+                  {t('situazione_sal') || 'Situazione (SAL)'}
+                </Label>
+                <p className="text-sm text-blue-600 dark:text-blue-500">
+                  {t('situazione_description') || 'Genera numero progressivo SAL'}
+                </p>
+              </div>
+            </div>
+
+            {/* Notes */}
+            <div>
+              <Label>{t('notes') || 'Note'}</Label>
+              <Textarea 
+                value={bozzaNotes}
+                onChange={(e) => setBozzaNotes(e.target.value)}
+                placeholder={t('invoice_notes_placeholder') || 'Note aggiuntive...'}
+                rows={2}
+              />
+            </div>
+
+            {/* Actions */}
+            <div className="flex gap-2 pt-2">
+              <Button 
+                variant="outline" 
+                onClick={() => setShowGeneraBozzaDialog(false)}
+                className="flex-1"
+              >
+                {t('cancel') || 'Annulla'}
+              </Button>
+              <Button 
+                onClick={generaBozzaFattura}
+                disabled={generatingBozza}
+                className="flex-1 bg-amber-500 hover:bg-amber-600"
+              >
+                {generatingBozza ? (
+                  <div className="animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full mr-2" />
+                ) : (
+                  <FileText className="w-4 h-4 mr-2" />
+                )}
+                {t('generate') || 'Genera'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

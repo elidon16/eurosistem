@@ -2071,6 +2071,9 @@ async def genera_bozza_fattura(cantiere_id: str, data: dict, user: dict = Depend
     }
     await db.fatture.insert_one(new_fattura)
     
+    # Remove MongoDB _id from response
+    new_fattura.pop("_id", None)
+    
     # Mark materials as invoiced
     for m in materiali:
         await db.cantiere_materiali.update_one(
@@ -2078,7 +2081,7 @@ async def genera_bozza_fattura(cantiere_id: str, data: dict, user: dict = Depend
             {"$set": {"invoiced": True, "invoiced_fattura_id": fattura_id}}
         )
     
-    return {"message": "Bozza fattura generata", "fattura_id": fattura_id, "number": number, "total": total}
+    return {"message": "Bozza fattura generata", "fattura_id": fattura_id, "number": number, "situazione_number": situazione_number, "total": total}
 
 @api_router.delete("/fatture/{fattura_id}")
 async def delete_fattura(fattura_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
@@ -4361,6 +4364,33 @@ async def create_fattura_acquisto(data: FatturaAcquistoCreate, user: dict = Depe
             item_dict["destination_name"] = magazzino["name"] if magazzino else "N/A"
         
         items.append(item_dict)
+        
+        # AUTO-ADD PRODUCT TO CATALOG if code is provided
+        if item.code:
+            existing_product = await db.prodotti.find_one({"code": item.code})
+            if not existing_product:
+                # Create new product in catalog
+                new_product = {
+                    "id": str(uuid.uuid4()),
+                    "code": item.code,
+                    "name": item.description,
+                    "description": item.description,
+                    "unit": item.unit,
+                    "unit_price": item.unit_price,
+                    "category": "Materiali",
+                    "fornitore_id": data.fornitore_id,
+                    "fornitore_name": fornitore["name"],
+                    "active": True,
+                    "created_at": datetime.now(timezone.utc).isoformat()
+                }
+                await db.prodotti.insert_one(new_product)
+            else:
+                # Update price if changed
+                if existing_product.get("unit_price") != item.unit_price:
+                    await db.prodotti.update_one(
+                        {"code": item.code},
+                        {"$set": {"unit_price": item.unit_price, "fornitore_id": data.fornitore_id, "fornitore_name": fornitore["name"]}}
+                    )
     
     fattura = {
         "id": str(uuid.uuid4()),
