@@ -35,6 +35,7 @@ const CantiereDetailPage = () => {
   const [cantiere, setCantiere] = useState(null);
   const [avanzamenti, setAvanzamenti] = useState([]);
   const [materiali, setMateriali] = useState([]);
+  const [materialiRicevuti, setMaterialiRicevuti] = useState([]);
   const [presenze, setPresenze] = useState([]);
   const [operai, setOperai] = useState([]);
   const [documenti, setDocumenti] = useState([]);
@@ -88,18 +89,20 @@ const CantiereDetailPage = () => {
 
   const fetchData = async () => {
     try {
-      const [cantiereRes, avanzamentiRes, materialiRes, presenzeRes, usersRes, documentiRes] = await Promise.all([
+      const [cantiereRes, avanzamentiRes, materialiRes, presenzeRes, usersRes, documentiRes, materialiRicevutiRes] = await Promise.all([
         axios.get(`${API}/cantieri/${id}`),
         axios.get(`${API}/avanzamenti?cantiere_id=${id}`),
         axios.get(`${API}/materiali?cantiere_id=${id}`),
         axios.get(`${API}/presenze?cantiere_id=${id}`),
         axios.get(`${API}/users?role=operaio`),
-        axios.get(`${API}/documenti?cantiere_id=${id}`)
+        axios.get(`${API}/documenti?cantiere_id=${id}`),
+        axios.get(`${API}/cantiere-materiali/${id}`)
       ]);
       
       setCantiere(cantiereRes.data);
       setAvanzamenti(avanzamentiRes.data);
       setMateriali(materialiRes.data);
+      setMaterialiRicevuti(materialiRicevutiRes.data || []);
       setPresenze(presenzeRes.data);
       setOperai(usersRes.data);
       setDocumenti(documentiRes.data || []);
@@ -905,11 +908,12 @@ const CantiereDetailPage = () => {
 
       {/* Tabs */}
       <Tabs defaultValue="avanzamenti" className="w-full">
-        <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="avanzamenti" className="font-barlow uppercase">{t('avanzamenti_tab')}</TabsTrigger>
-          <TabsTrigger value="materiali" className="font-barlow uppercase">{t('materiali_tab')}</TabsTrigger>
-          <TabsTrigger value="presenze" className="font-barlow uppercase">{t('presenze_tab')}</TabsTrigger>
-          <TabsTrigger value="documenti" className="font-barlow uppercase">{t('documents')}</TabsTrigger>
+        <TabsList className="grid w-full grid-cols-5">
+          <TabsTrigger value="avanzamenti" className="font-barlow uppercase text-xs">{t('avanzamenti_tab')}</TabsTrigger>
+          <TabsTrigger value="materiali" className="font-barlow uppercase text-xs">{t('materiali_tab')}</TabsTrigger>
+          <TabsTrigger value="ricevuti" className="font-barlow uppercase text-xs">{t('received_materials') || 'Ricevuti'}</TabsTrigger>
+          <TabsTrigger value="presenze" className="font-barlow uppercase text-xs">{t('presenze_tab')}</TabsTrigger>
+          <TabsTrigger value="documenti" className="font-barlow uppercase text-xs">{t('documents')}</TabsTrigger>
         </TabsList>
         
         <TabsContent value="avanzamenti" className="mt-4">
@@ -991,6 +995,84 @@ const CantiereDetailPage = () => {
                 <CardContent className="p-8 text-center">
                   <Package className="w-12 h-12 mx-auto text-slate-300 mb-2" />
                   <p className="text-slate-500">{t('no_materiali')}</p>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </TabsContent>
+        
+        {/* Materiali Ricevuti Tab */}
+        <TabsContent value="ricevuti" className="mt-4">
+          <div className="space-y-4">
+            {/* Summary */}
+            {materialiRicevuti.length > 0 && (
+              <Card className="bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-900/20 dark:to-emerald-900/20 border-green-200 dark:border-green-800">
+                <CardContent className="p-4">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 bg-green-100 dark:bg-green-800 rounded-lg">
+                      <Receipt className="w-6 h-6 text-green-600 dark:text-green-400" />
+                    </div>
+                    <div>
+                      <p className="text-sm text-green-700 dark:text-green-300">{t('received_from_purchases') || 'Materiali da fatture acquisto'}</p>
+                      <p className="text-2xl font-bold text-green-800 dark:text-green-200">
+                        {materialiRicevuti.length} {t('items') || 'articoli'}
+                      </p>
+                    </div>
+                    <div className="ml-auto text-right">
+                      <p className="text-sm text-green-700 dark:text-green-300">{t('total_value') || 'Valore totale'}</p>
+                      <p className="text-xl font-bold text-green-800 dark:text-green-200">
+                        €{materialiRicevuti.reduce((sum, m) => sum + (m.quantity * m.unit_price), 0).toFixed(2)}
+                      </p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+            
+            {/* Items List */}
+            {materialiRicevuti.length > 0 ? (
+              <div className="grid gap-3">
+                {materialiRicevuti.map((m) => (
+                  <Card key={m.id} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+                    <CardContent className="p-4">
+                      <div className="flex items-center justify-between">
+                        <div className="flex-1">
+                          <p className="font-manrope font-medium text-slate-800 dark:text-white">{m.description}</p>
+                          <div className="flex items-center gap-4 mt-1 text-sm text-slate-500">
+                            <span className="flex items-center gap-1">
+                              <Package className="w-3 h-3" />
+                              {m.quantity} {m.unit}
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <Euro className="w-3 h-3" />
+                              €{m.unit_price?.toFixed(2)}/{m.unit}
+                            </span>
+                            {m.fornitore_name && (
+                              <span className="text-slate-400">
+                                {t('from') || 'da'}: {m.fornitore_name}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-semibold text-slate-800 dark:text-white">
+                            €{(m.quantity * m.unit_price).toFixed(2)}
+                          </p>
+                          <p className="text-xs text-slate-400">
+                            {new Date(m.created_at).toLocaleDateString()}
+                          </p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : (
+              <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+                <CardContent className="p-8 text-center">
+                  <Receipt className="w-12 h-12 mx-auto text-slate-300 mb-2" />
+                  <p className="text-slate-500">{t('no_received_materials') || 'Nessun materiale ricevuto da fatture acquisto'}</p>
+                  <p className="text-sm text-slate-400 mt-1">{t('add_from_purchase_invoices') || 'Aggiungi materiali dalle fatture di acquisto'}</p>
                 </CardContent>
               </Card>
             )}

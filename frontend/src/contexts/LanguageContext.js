@@ -556,6 +556,14 @@ const translations = {
     quantity_mismatch: "La quantità assegnata non corrisponde al totale",
     unit: "Unità",
     confirm: "Conferma",
+    
+    // Received Materials
+    received_materials: "Ricevuti",
+    received_from_purchases: "Materiali da fatture acquisto",
+    total_value: "Valore totale",
+    no_received_materials: "Nessun materiale ricevuto da fatture acquisto",
+    add_from_purchase_invoices: "Aggiungi materiali dalle fatture di acquisto",
+    from: "da",
   },
   
   al: {
@@ -1110,6 +1118,14 @@ const translations = {
     quantity_mismatch: "Sasia e caktuar nuk përputhet me totalin",
     unit: "Njësia",
     confirm: "Konfirmo",
+    
+    // Received Materials
+    received_materials: "Të marra",
+    received_from_purchases: "Materialet nga faturat e blerjes",
+    total_value: "Vlera totale",
+    no_received_materials: "Nuk ka materiale të marra nga faturat e blerjes",
+    add_from_purchase_invoices: "Shto materiale nga faturat e blerjes",
+    from: "nga",
   },
   
   en: {
@@ -1664,6 +1680,14 @@ const translations = {
     quantity_mismatch: "Assigned quantity doesn't match total",
     unit: "Unit",
     confirm: "Confirm",
+    
+    // Received Materials
+    received_materials: "Received",
+    received_from_purchases: "Materials from purchase invoices",
+    total_value: "Total value",
+    no_received_materials: "No materials received from purchase invoices",
+    add_from_purchase_invoices: "Add materials from purchase invoices",
+    from: "from",
   }
 };
 

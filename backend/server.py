@@ -3805,6 +3805,7 @@ async def create_fattura_acquisto(data: FatturaAcquistoCreate, user: dict = Depe
     del fattura["_id"]
     
     # Update stock for items going to magazzino
+    # Update cantiere_materiali for items going to cantiere
     for item in data.items:
         if item.destination_type == "magazzino":
             # Check if stock item already exists
@@ -3833,6 +3834,34 @@ async def create_fattura_acquisto(data: FatturaAcquistoCreate, user: dict = Depe
                     "created_at": datetime.now(timezone.utc).isoformat()
                 }
                 await db.stock.insert_one(stock_item)
+        
+        elif item.destination_type == "cantiere":
+            # Add material to cantiere
+            existing = await db.cantiere_materiali.find_one({
+                "cantiere_id": item.destination_id,
+                "description": item.description
+            })
+            
+            if existing:
+                # Update quantity
+                await db.cantiere_materiali.update_one(
+                    {"id": existing["id"]},
+                    {"$inc": {"quantity": item.quantity}}
+                )
+            else:
+                # Create new material entry
+                material = {
+                    "id": str(uuid.uuid4()),
+                    "cantiere_id": item.destination_id,
+                    "description": item.description,
+                    "quantity": item.quantity,
+                    "unit": item.unit,
+                    "unit_price": item.unit_price,
+                    "fornitore_id": data.fornitore_id,
+                    "fattura_acquisto_id": fattura["id"],
+                    "created_at": datetime.now(timezone.utc).isoformat()
+                }
+                await db.cantiere_materiali.insert_one(material)
     
     return fattura
 
@@ -3867,6 +3896,19 @@ async def get_magazzino_stock(magazzino_id: str, user: dict = Depends(require_ro
     """Get all stock items in a warehouse"""
     stock = await db.stock.find({"magazzino_id": magazzino_id}, {"_id": 0}).to_list(1000)
     return stock
+
+@api_router.get("/cantiere-materiali/{cantiere_id}")
+async def get_cantiere_materiali(cantiere_id: str, user: dict = Depends(get_current_user)):
+    """Get all materials received by a cantiere from purchase invoices"""
+    materiali = await db.cantiere_materiali.find({"cantiere_id": cantiere_id}, {"_id": 0}).to_list(1000)
+    
+    # Add fornitore names
+    for m in materiali:
+        if m.get("fornitore_id"):
+            fornitore = await db.fornitori.find_one({"id": m["fornitore_id"]}, {"_id": 0, "name": 1})
+            m["fornitore_name"] = fornitore["name"] if fornitore else "N/A"
+    
+    return materiali
 
 @api_router.post("/stock/transfer")
 async def transfer_stock(data: StockMovement, user: dict = Depends(require_role("dirigente", "finanze"))):
