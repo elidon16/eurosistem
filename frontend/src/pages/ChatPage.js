@@ -2,17 +2,17 @@ import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useAuth } from '../contexts/AuthContext';
-import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Badge } from '../components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
 import { ScrollArea } from '../components/ui/scroll-area';
+import { Checkbox } from '../components/ui/checkbox';
 import { 
-  MessageSquare, Plus, Users, Send, Building2,
-  User, Check, CheckCheck
+  MessageSquare, Plus, Users, Send, Search,
+  User, Check, CheckCheck, ArrowLeft, MoreVertical,
+  Phone, Video, Smile, Paperclip, Mic, X
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -30,16 +30,17 @@ const ChatPage = () => {
   const [newMessage, setNewMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [showNewGroupDialog, setShowNewGroupDialog] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showMobileChat, setShowMobileChat] = useState(false);
   const messagesEndRef = useRef(null);
   
   // New group form
   const [groupName, setGroupName] = useState('');
   const [groupMembers, setGroupMembers] = useState([]);
-  const [groupCantiere, setGroupCantiere] = useState('');
 
   useEffect(() => {
     fetchData();
-    const interval = setInterval(fetchMessages, 5000);
+    const interval = setInterval(fetchMessages, 3000);
     return () => clearInterval(interval);
   }, [selectedGroup, selectedUser]);
 
@@ -55,7 +56,7 @@ const ChatPage = () => {
         axios.get(`${API}/cantieri`)
       ]);
       setGroups(groupsRes.data);
-      setUsers(usersRes.data.filter(u => u.id !== user.id));
+      setUsers(usersRes.data.filter(u => u.id !== user.id && u.active));
       setCantieri(cantieriRes.data);
       
       if (selectedGroup || selectedUser) {
@@ -75,6 +76,8 @@ const ChatPage = () => {
         url += `?group_id=${selectedGroup.id}`;
       } else if (selectedUser) {
         url += `?recipient_id=${selectedUser.id}`;
+      } else {
+        return;
       }
       const res = await axios.get(url);
       setMessages(res.data.reverse());
@@ -102,7 +105,7 @@ const ChatPage = () => {
 
   const createGroup = async () => {
     if (!groupName || groupMembers.length === 0) {
-      toast.error(t('fill_required_fields'));
+      toast.error(t('fill_required_fields') || 'Compila i campi obbligatori');
       return;
     }
     
@@ -110,13 +113,12 @@ const ChatPage = () => {
       await axios.post(`${API}/chat/groups`, {
         name: groupName,
         members: [...groupMembers, user.id],
-        cantiere_id: groupCantiere || null
+        cantiere_id: null
       });
-      toast.success(t('saved_successfully'));
+      toast.success(t('group_created') || 'Gruppo creato');
       setShowNewGroupDialog(false);
       setGroupName('');
       setGroupMembers([]);
-      setGroupCantiere('');
       fetchData();
     } catch (err) {
       toast.error(t('error'));
@@ -131,249 +133,378 @@ const ChatPage = () => {
       setSelectedUser(item);
       setSelectedGroup(null);
     }
+    setShowMobileChat(true);
+  };
+
+  const getInitials = (name) => {
+    return name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) || '?';
+  };
+
+  const getAvatarColor = (name) => {
+    const colors = [
+      'bg-emerald-500', 'bg-blue-500', 'bg-purple-500', 'bg-pink-500',
+      'bg-amber-500', 'bg-cyan-500', 'bg-red-500', 'bg-indigo-500'
+    ];
+    const index = name?.charCodeAt(0) % colors.length || 0;
+    return colors[index];
+  };
+
+  // Combine groups and users for display
+  const allConversations = [
+    ...groups.map(g => ({ ...g, type: 'group', name: g.name })),
+    ...users.map(u => ({ ...u, type: 'user', name: u.full_name }))
+  ].filter(c => c.name?.toLowerCase().includes(searchQuery.toLowerCase()));
+
+  const formatTime = (dateStr) => {
+    const date = new Date(dateStr);
+    const today = new Date();
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+    
+    if (date.toDateString() === today.toDateString()) {
+      return date.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+    } else if (date.toDateString() === yesterday.toDateString()) {
+      return 'Ieri';
+    } else {
+      return date.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
+    }
+  };
+
+  const groupMessagesByDate = (msgs) => {
+    const grouped = {};
+    msgs.forEach(msg => {
+      const date = new Date(msg.created_at).toLocaleDateString('it-IT', { 
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' 
+      });
+      if (!grouped[date]) grouped[date] = [];
+      grouped[date].push(msg);
+    });
+    return grouped;
   };
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin w-8 h-8 border-4 border-brand-blue border-t-transparent rounded-full"></div>
+      <div className="flex items-center justify-center h-[calc(100vh-120px)]">
+        <div className="animate-spin w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full"></div>
       </div>
     );
   }
 
   return (
-    <div className="h-[calc(100vh-120px)]" data-testid="chat-page">
-      <div className="flex h-full gap-4">
-        {/* Sidebar - Conversations */}
-        <div className="w-80 flex-shrink-0">
-          <Card className="h-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
-            <CardHeader className="pb-2 border-b border-slate-200 dark:border-slate-700">
-              <div className="flex items-center justify-between">
-                <CardTitle className="font-barlow text-lg uppercase tracking-tight">
-                  {t('chat')}
-                </CardTitle>
-                <Dialog open={showNewGroupDialog} onOpenChange={setShowNewGroupDialog}>
-                  <DialogTrigger asChild>
-                    <Button size="sm" variant="outline" data-testid="new-group-btn">
-                      <Plus className="w-4 h-4" />
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent>
-                    <DialogHeader>
-                      <DialogTitle className="font-barlow uppercase">{t('new_group')}</DialogTitle>
-                    </DialogHeader>
-                    <div className="space-y-4 pt-4">
-                      <div>
-                        <Label>{t('group_name')} *</Label>
-                        <Input
-                          value={groupName}
-                          onChange={(e) => setGroupName(e.target.value)}
-                          placeholder={t('group_name_ph')}
-                          data-testid="group-name-input"
-                        />
-                      </div>
-                      <div>
-                        <Label>{t('cantieri')} ({t('optional_label')})</Label>
-                        <Select value={groupCantiere} onValueChange={setGroupCantiere}>
-                          <SelectTrigger>
-                            <SelectValue placeholder={t('associate_cantiere')} />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="">{t('none_option')}</SelectItem>
-                            {cantieri.map((c) => (
-                              <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div>
-                        <Label>{t('members')} *</Label>
-                        <div className="space-y-2 max-h-48 overflow-y-auto border rounded-sm p-2">
-                          {users.map((u) => (
-                            <label key={u.id} className="flex items-center gap-2 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 p-2 rounded">
-                              <input
-                                type="checkbox"
-                                checked={groupMembers.includes(u.id)}
-                                onChange={(e) => {
-                                  if (e.target.checked) {
-                                    setGroupMembers([...groupMembers, u.id]);
-                                  } else {
-                                    setGroupMembers(groupMembers.filter(id => id !== u.id));
-                                  }
-                                }}
-                                className="rounded"
-                              />
-                              <span className="text-sm">{u.full_name}</span>
-                              <Badge variant="secondary" className="text-xs ml-auto">{u.role}</Badge>
-                            </label>
-                          ))}
-                        </div>
-                      </div>
-                      <Button onClick={createGroup} className="w-full bg-brand-blue" data-testid="create-group-btn">
-                        {t('create')}
-                      </Button>
-                    </div>
-                  </DialogContent>
-                </Dialog>
+    <div className="h-[calc(100vh-120px)] bg-slate-100 dark:bg-slate-900 rounded-lg overflow-hidden" data-testid="chat-page">
+      <div className="flex h-full">
+        {/* Sidebar - Chat List (WhatsApp style) */}
+        <div className={`w-full md:w-96 flex-shrink-0 bg-white dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700 flex flex-col ${showMobileChat ? 'hidden md:flex' : 'flex'}`}>
+          {/* Header */}
+          <div className="p-4 bg-slate-100 dark:bg-slate-900 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className={`w-10 h-10 rounded-full ${getAvatarColor(user?.full_name)} flex items-center justify-center text-white font-semibold`}>
+                {getInitials(user?.full_name)}
               </div>
-            </CardHeader>
-            <CardContent className="p-0">
-              <ScrollArea className="h-[calc(100%-60px)]">
-                {/* Groups */}
-                {groups.length > 0 && (
-                  <div className="p-2">
-                    <p className="text-xs font-medium text-slate-500 uppercase px-2 mb-2">{t('groups')}</p>
-                    {groups.map((group) => (
-                      <button
-                        key={group.id}
-                        onClick={() => selectConversation('group', group)}
-                        className={`w-full text-left p-3 rounded-sm transition-colors ${
-                          selectedGroup?.id === group.id 
-                            ? 'bg-brand-blue/10 border-l-2 border-brand-blue' 
-                            : 'hover:bg-slate-50 dark:hover:bg-slate-800'
-                        }`}
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 bg-brand-blue/10 rounded-sm flex items-center justify-center">
-                            <Users className="w-5 h-5 text-brand-blue" />
+            </div>
+            <div className="flex items-center gap-2">
+              <Dialog open={showNewGroupDialog} onOpenChange={setShowNewGroupDialog}>
+                <DialogTrigger asChild>
+                  <Button size="icon" variant="ghost" className="rounded-full" data-testid="new-group-btn">
+                    <Users className="w-5 h-5 text-slate-600 dark:text-slate-300" />
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-md">
+                  <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2">
+                      <Users className="w-5 h-5 text-emerald-500" />
+                      {t('new_group') || 'Nuovo Gruppo'}
+                    </DialogTitle>
+                  </DialogHeader>
+                  <div className="space-y-4 pt-4">
+                    <div>
+                      <Label>{t('group_name') || 'Nome Gruppo'} *</Label>
+                      <Input
+                        value={groupName}
+                        onChange={(e) => setGroupName(e.target.value)}
+                        placeholder="Es: Team Cantiere Milano"
+                        className="mt-1"
+                        data-testid="group-name-input"
+                      />
+                    </div>
+                    <div>
+                      <Label>{t('add_members') || 'Aggiungi Partecipanti'} *</Label>
+                      <ScrollArea className="h-64 mt-2 border rounded-lg p-2">
+                        {users.map((u) => (
+                          <div
+                            key={u.id}
+                            className="flex items-center gap-3 p-2 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg cursor-pointer"
+                            onClick={() => {
+                              if (groupMembers.includes(u.id)) {
+                                setGroupMembers(groupMembers.filter(id => id !== u.id));
+                              } else {
+                                setGroupMembers([...groupMembers, u.id]);
+                              }
+                            }}
+                          >
+                            <Checkbox checked={groupMembers.includes(u.id)} />
+                            <div className={`w-10 h-10 rounded-full ${getAvatarColor(u.full_name)} flex items-center justify-center text-white font-semibold text-sm`}>
+                              {getInitials(u.full_name)}
+                            </div>
+                            <div className="flex-1">
+                              <p className="font-medium text-sm">{u.full_name}</p>
+                              <p className="text-xs text-slate-500">{u.role}</p>
+                            </div>
                           </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="font-medium text-sm truncate">{group.name}</p>
-                            <p className="text-xs text-slate-500 truncate">
-                              {group.member_names?.join(', ')}
-                            </p>
-                          </div>
+                        ))}
+                      </ScrollArea>
+                      {groupMembers.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1">
+                          {groupMembers.map(id => {
+                            const member = users.find(u => u.id === id);
+                            return member ? (
+                              <Badge key={id} variant="secondary" className="gap-1">
+                                {member.full_name}
+                                <X className="w-3 h-3 cursor-pointer" onClick={() => setGroupMembers(groupMembers.filter(m => m !== id))} />
+                              </Badge>
+                            ) : null;
+                          })}
                         </div>
-                      </button>
-                    ))}
+                      )}
+                    </div>
+                    <Button onClick={createGroup} className="w-full bg-emerald-500 hover:bg-emerald-600" data-testid="create-group-btn">
+                      <Users className="w-4 h-4 mr-2" />
+                      {t('create_group') || 'Crea Gruppo'}
+                    </Button>
                   </div>
-                )}
-                
-                {/* Direct Messages */}
-                <div className="p-2">
-                  <p className="text-xs font-medium text-slate-500 uppercase px-2 mb-2">{t('direct_messages')}</p>
-                  {users.map((u) => (
-                    <button
-                      key={u.id}
-                      onClick={() => selectConversation('user', u)}
-                      className={`w-full text-left p-3 rounded-sm transition-colors ${
-                        selectedUser?.id === u.id 
-                          ? 'bg-brand-blue/10 border-l-2 border-brand-blue' 
-                          : 'hover:bg-slate-50 dark:hover:bg-slate-800'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 bg-slate-200 dark:bg-slate-700 rounded-sm flex items-center justify-center">
-                          <User className="w-5 h-5 text-slate-500" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="font-medium text-sm truncate">{u.full_name}</p>
-                          <Badge variant="secondary" className="text-xs">{u.role}</Badge>
-                        </div>
-                      </div>
-                    </button>
-                  ))}
+                </DialogContent>
+              </Dialog>
+              <Button size="icon" variant="ghost" className="rounded-full">
+                <MoreVertical className="w-5 h-5 text-slate-600 dark:text-slate-300" />
+              </Button>
+            </div>
+          </div>
+          
+          {/* Search */}
+          <div className="p-2 bg-white dark:bg-slate-800">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <Input
+                placeholder={t('search') || 'Cerca o inizia una nuova chat'}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-10 bg-slate-100 dark:bg-slate-900 border-0 rounded-lg"
+              />
+            </div>
+          </div>
+          
+          {/* Chat List */}
+          <ScrollArea className="flex-1">
+            {allConversations.map((conv) => {
+              const isSelected = conv.type === 'group' 
+                ? selectedGroup?.id === conv.id 
+                : selectedUser?.id === conv.id;
+              
+              return (
+                <div
+                  key={`${conv.type}-${conv.id}`}
+                  onClick={() => selectConversation(conv.type, conv)}
+                  className={`flex items-center gap-3 p-3 cursor-pointer border-b border-slate-100 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/50 ${
+                    isSelected ? 'bg-slate-100 dark:bg-slate-700' : ''
+                  }`}
+                >
+                  <div className={`w-12 h-12 rounded-full ${getAvatarColor(conv.name)} flex items-center justify-center text-white font-semibold`}>
+                    {conv.type === 'group' ? (
+                      <Users className="w-6 h-6" />
+                    ) : (
+                      getInitials(conv.name)
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between">
+                      <p className="font-semibold text-slate-800 dark:text-white truncate">{conv.name}</p>
+                      <span className="text-xs text-slate-500">
+                        {conv.last_message_at ? formatTime(conv.last_message_at) : ''}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm text-slate-500 truncate">
+                        {conv.type === 'group' ? (
+                          <span className="flex items-center gap-1">
+                            <Users className="w-3 h-3" />
+                            {conv.member_names?.length || 0} {t('members') || 'membri'}
+                          </span>
+                        ) : (
+                          <Badge variant="outline" className="text-xs">{conv.role}</Badge>
+                        )}
+                      </p>
+                      {conv.unread_count > 0 && (
+                        <span className="bg-emerald-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
+                          {conv.unread_count}
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 </div>
-              </ScrollArea>
-            </CardContent>
-          </Card>
+              );
+            })}
+          </ScrollArea>
         </div>
 
-        {/* Main Chat Area */}
-        <Card className="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm flex flex-col">
+        {/* Main Chat Area (WhatsApp style) */}
+        <div className={`flex-1 flex flex-col ${!showMobileChat ? 'hidden md:flex' : 'flex'}`}>
           {(selectedGroup || selectedUser) ? (
             <>
               {/* Chat Header */}
-              <CardHeader className="pb-2 border-b border-slate-200 dark:border-slate-700 flex-shrink-0">
-                <div className="flex items-center gap-3">
-                  <div className={`w-10 h-10 rounded-sm flex items-center justify-center ${
-                    selectedGroup ? 'bg-brand-blue/10' : 'bg-slate-200 dark:bg-slate-700'
-                  }`}>
-                    {selectedGroup ? (
-                      <Users className="w-5 h-5 text-brand-blue" />
-                    ) : (
-                      <User className="w-5 h-5 text-slate-500" />
-                    )}
-                  </div>
-                  <div>
-                    <CardTitle className="font-barlow text-lg uppercase tracking-tight">
-                      {selectedGroup?.name || selectedUser?.full_name}
-                    </CardTitle>
-                    {selectedGroup?.cantiere_name && (
-                      <p className="text-xs text-slate-500 flex items-center gap-1">
-                        <Building2 className="w-3 h-3" />
-                        {selectedGroup.cantiere_name}
-                      </p>
-                    )}
-                  </div>
+              <div className="bg-slate-100 dark:bg-slate-900 p-3 flex items-center gap-3 border-b border-slate-200 dark:border-slate-700">
+                <Button 
+                  size="icon" 
+                  variant="ghost" 
+                  className="md:hidden rounded-full"
+                  onClick={() => setShowMobileChat(false)}
+                >
+                  <ArrowLeft className="w-5 h-5" />
+                </Button>
+                <div className={`w-10 h-10 rounded-full ${getAvatarColor(selectedGroup?.name || selectedUser?.full_name)} flex items-center justify-center text-white font-semibold`}>
+                  {selectedGroup ? (
+                    <Users className="w-5 h-5" />
+                  ) : (
+                    getInitials(selectedUser?.full_name)
+                  )}
                 </div>
-              </CardHeader>
+                <div className="flex-1">
+                  <p className="font-semibold text-slate-800 dark:text-white">
+                    {selectedGroup?.name || selectedUser?.full_name}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {selectedGroup 
+                      ? `${selectedGroup.member_names?.length || 0} partecipanti` 
+                      : selectedUser?.role}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1">
+                  <Button size="icon" variant="ghost" className="rounded-full">
+                    <Video className="w-5 h-5 text-slate-600 dark:text-slate-300" />
+                  </Button>
+                  <Button size="icon" variant="ghost" className="rounded-full">
+                    <Phone className="w-5 h-5 text-slate-600 dark:text-slate-300" />
+                  </Button>
+                  <Button size="icon" variant="ghost" className="rounded-full">
+                    <MoreVertical className="w-5 h-5 text-slate-600 dark:text-slate-300" />
+                  </Button>
+                </div>
+              </div>
               
-              {/* Messages */}
-              <CardContent className="flex-1 overflow-hidden p-0">
+              {/* Messages Area - WhatsApp Background */}
+              <div 
+                className="flex-1 overflow-hidden"
+                style={{
+                  backgroundColor: '#efeae2',
+                  backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23d5ded6' fill-opacity='0.4'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
+                }}
+              >
                 <ScrollArea className="h-full p-4">
-                  <div className="space-y-4">
-                    {messages.map((msg) => {
-                      const isOwn = msg.sender_id === user.id;
-                      return (
-                        <div key={msg.id} className={`flex ${isOwn ? 'justify-end' : 'justify-start'}`}>
-                          <div className={`max-w-[70%] ${isOwn ? 'order-2' : 'order-1'}`}>
-                            {!isOwn && (
-                              <p className="text-xs text-slate-500 mb-1 px-1">{msg.sender_name}</p>
-                            )}
-                            <div className={`p-3 rounded-lg ${
-                              isOwn 
-                                ? 'bg-brand-blue text-white' 
-                                : 'bg-slate-100 dark:bg-slate-800'
-                            }`}>
-                              <p className="text-sm">{msg.content}</p>
-                            </div>
-                            <p className={`text-xs text-slate-400 mt-1 px-1 ${isOwn ? 'text-right' : ''}`}>
-                              {new Date(msg.created_at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}
-                              {isOwn && (
-                                <span className="ml-1">
-                                  {msg.read_by?.length > 1 ? (
-                                    <CheckCheck className="w-3 h-3 inline text-brand-blue" />
-                                  ) : (
-                                    <Check className="w-3 h-3 inline" />
-                                  )}
-                                </span>
+                  {Object.entries(groupMessagesByDate(messages)).map(([date, msgs]) => (
+                    <div key={date}>
+                      {/* Date Divider */}
+                      <div className="flex justify-center my-4">
+                        <span className="bg-white/90 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs px-3 py-1 rounded-lg shadow-sm">
+                          {date}
+                        </span>
+                      </div>
+                      
+                      {/* Messages */}
+                      {msgs.map((msg) => {
+                        const isOwn = msg.sender_id === user.id;
+                        return (
+                          <div key={msg.id} className={`flex ${isOwn ? 'justify-end' : 'justify-start'} mb-2`}>
+                            <div 
+                              className={`max-w-[75%] md:max-w-[65%] px-3 py-2 rounded-lg shadow-sm relative ${
+                                isOwn 
+                                  ? 'bg-[#d9fdd3] dark:bg-emerald-700 rounded-tr-none' 
+                                  : 'bg-white dark:bg-slate-700 rounded-tl-none'
+                              }`}
+                              style={{
+                                minWidth: '80px'
+                              }}
+                            >
+                              {/* Sender name for group chats */}
+                              {selectedGroup && !isOwn && (
+                                <p className={`text-xs font-semibold mb-1 ${getAvatarColor(msg.sender_name).replace('bg-', 'text-')}`}>
+                                  {msg.sender_name}
+                                </p>
                               )}
-                            </p>
+                              
+                              {/* Message content */}
+                              <p className="text-sm text-slate-800 dark:text-white whitespace-pre-wrap break-words pr-12">
+                                {msg.content}
+                              </p>
+                              
+                              {/* Time and read status */}
+                              <div className={`absolute bottom-1 right-2 flex items-center gap-1`}>
+                                <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                                  {new Date(msg.created_at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}
+                                </span>
+                                {isOwn && (
+                                  <span className="text-emerald-600 dark:text-emerald-400">
+                                    {msg.read_by?.length > 1 ? (
+                                      <CheckCheck className="w-4 h-4" />
+                                    ) : (
+                                      <Check className="w-4 h-4" />
+                                    )}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
                           </div>
-                        </div>
-                      );
-                    })}
-                    <div ref={messagesEndRef} />
-                  </div>
+                        );
+                      })}
+                    </div>
+                  ))}
+                  <div ref={messagesEndRef} />
                 </ScrollArea>
-              </CardContent>
+              </div>
               
-              {/* Input */}
-              <div className="p-4 border-t border-slate-200 dark:border-slate-700 flex-shrink-0">
-                <form onSubmit={sendMessage} className="flex gap-2">
+              {/* Input Area - WhatsApp style */}
+              <div className="bg-slate-100 dark:bg-slate-900 p-2 flex items-center gap-2">
+                <Button size="icon" variant="ghost" className="rounded-full flex-shrink-0">
+                  <Smile className="w-6 h-6 text-slate-500" />
+                </Button>
+                <Button size="icon" variant="ghost" className="rounded-full flex-shrink-0">
+                  <Paperclip className="w-6 h-6 text-slate-500" />
+                </Button>
+                <form onSubmit={sendMessage} className="flex-1 flex items-center gap-2">
                   <Input
                     value={newMessage}
                     onChange={(e) => setNewMessage(e.target.value)}
-                    placeholder={t('type_message')}
-                    className="flex-1"
+                    placeholder={t('type_message') || 'Scrivi un messaggio'}
+                    className="flex-1 rounded-full bg-white dark:bg-slate-800 border-0"
                     data-testid="chat-message-input"
                   />
-                  <Button type="submit" className="bg-brand-blue" data-testid="send-message-btn">
-                    <Send className="w-4 h-4" />
-                  </Button>
+                  {newMessage.trim() ? (
+                    <Button type="submit" size="icon" className="rounded-full bg-emerald-500 hover:bg-emerald-600 flex-shrink-0" data-testid="send-message-btn">
+                      <Send className="w-5 h-5" />
+                    </Button>
+                  ) : (
+                    <Button type="button" size="icon" variant="ghost" className="rounded-full flex-shrink-0">
+                      <Mic className="w-6 h-6 text-slate-500" />
+                    </Button>
+                  )}
                 </form>
               </div>
             </>
           ) : (
-            <CardContent className="flex-1 flex items-center justify-center">
-              <div className="text-center">
-                <MessageSquare className="w-16 h-16 mx-auto text-slate-300 mb-4" />
-                <p className="text-slate-500">{t('select_conversation')}</p>
+            /* Empty State */
+            <div className="flex-1 flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-800">
+              <div className="w-64 h-64 mb-4">
+                <svg viewBox="0 0 303 172" className="w-full h-full text-slate-300 dark:text-slate-600">
+                  <path fill="currentColor" d="M229.565 160.229c32.647-12.996 53.696-45.352 53.696-82.229 0-49.023-41.923-88.741-93.651-88.741-51.728 0-93.651 39.718-93.651 88.741 0 36.877 21.049 69.233 53.696 82.229l-16.653 11.771 48.462-.332 48.462.332z"/>
+                </svg>
               </div>
-            </CardContent>
+              <h2 className="text-2xl font-light text-slate-600 dark:text-slate-300 mb-2">
+                EURO SISTEM Chat
+              </h2>
+              <p className="text-sm text-slate-500 text-center max-w-md">
+                {t('select_conversation') || 'Seleziona una conversazione dalla lista per iniziare a chattare'}
+              </p>
+            </div>
           )}
-        </Card>
+        </div>
       </div>
     </div>
   );
