@@ -244,6 +244,10 @@ const translations = {
     assignments_failed: "assegnazioni fallite",
     hours_worked: "Ore Lavorative",
     week: "Settimana",
+    more: "altri",
+    workers: "Operai",
+    total_hours: "Ore Totali",
+    assignments: "Assegnazioni",
     
     // Additional UI strings
     total_invoices: "fatture totali",
@@ -710,6 +714,10 @@ const translations = {
     assignments_failed: "caktime të dështuara",
     hours_worked: "Orët e Punës",
     week: "Java",
+    more: "të tjerë",
+    workers: "Punëtorët",
+    total_hours: "Orët Totale",
+    assignments: "Caktimet",
     
     // Additional UI strings
     total_invoices: "fatura totale",
@@ -1173,6 +1181,10 @@ const translations = {
     assignments_failed: "assignments failed",
     hours_worked: "Work Hours",
     week: "Week",
+    more: "more",
+    workers: "Workers",
+    total_hours: "Total Hours",
+    assignments: "Assignments",
     
     // Additional UI strings
     total_invoices: "total invoices",

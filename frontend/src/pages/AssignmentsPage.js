@@ -10,7 +10,7 @@ import { Badge } from '../components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
 import { 
   CalendarDays, Plus, Building2, User, MapPin, Clock,
-  Trash2, ChevronLeft, ChevronRight, Users, AlertCircle, Edit
+  Trash2, ChevronLeft, ChevronRight, Users, AlertCircle, Edit, X, Eye
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format, addDays, startOfWeek, endOfWeek, parseISO } from 'date-fns';
@@ -27,13 +27,14 @@ const AssignmentsPage = () => {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [showNewDialog, setShowNewDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
+  const [showDayDetailDialog, setShowDayDetailDialog] = useState(false);
+  const [selectedDayForDetail, setSelectedDayForDetail] = useState(null);
   const [editingAssignment, setEditingAssignment] = useState(null);
   
-  // Form state - supporto selezione multipla
+  // Form state - supporto selezione multipla con ore individuali
   const [formCantiere, setFormCantiere] = useState('');
-  const [formSelectedOperai, setFormSelectedOperai] = useState([]);
+  const [formSelectedOperai, setFormSelectedOperai] = useState([]); // [{id, hours}]
   const [formDate, setFormDate] = useState(new Date());
-  const [formHoursWorked, setFormHoursWorked] = useState(8);
   const [formNotes, setFormNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   
@@ -96,15 +97,23 @@ const AssignmentsPage = () => {
     return operai.filter(o => !assignedOperaiForDate.includes(o.id));
   }, [operai, assignedOperaiForDate]);
 
-  // Toggle selezione operaio
+  // Toggle selezione operaio con ore di default
   const toggleOperaioSelection = (operaioId) => {
     setFormSelectedOperai(prev => {
-      if (prev.includes(operaioId)) {
-        return prev.filter(id => id !== operaioId);
+      const existing = prev.find(o => o.id === operaioId);
+      if (existing) {
+        return prev.filter(o => o.id !== operaioId);
       } else {
-        return [...prev, operaioId];
+        return [...prev, { id: operaioId, hours: 8 }];
       }
     });
+  };
+
+  // Aggiorna ore per un operaio specifico
+  const updateOperaioHours = (operaioId, hours) => {
+    setFormSelectedOperai(prev => 
+      prev.map(o => o.id === operaioId ? { ...o, hours: parseFloat(hours) || 0 } : o)
+    );
   };
 
   // Seleziona/deseleziona tutti
@@ -112,7 +121,7 @@ const AssignmentsPage = () => {
     if (formSelectedOperai.length === availableOperai.length) {
       setFormSelectedOperai([]);
     } else {
-      setFormSelectedOperai(availableOperai.map(o => o.id));
+      setFormSelectedOperai(availableOperai.map(o => ({ id: o.id, hours: 8 })));
     }
   };
 
@@ -134,14 +143,14 @@ const AssignmentsPage = () => {
     let successCount = 0;
     let errorCount = 0;
 
-    // Crea assegnazioni per ogni operaio selezionato
-    for (const operaioId of formSelectedOperai) {
+    // Crea assegnazioni per ogni operaio con le sue ore specifiche
+    for (const operaio of formSelectedOperai) {
       try {
         await axios.post(`${API}/assegnazioni`, {
           cantiere_id: formCantiere,
-          operaio_id: operaioId,
+          operaio_id: operaio.id,
           date: dateStr,
-          hours_worked: formHoursWorked,
+          hours_worked: operaio.hours,
           notes: formNotes
         });
         successCount++;
@@ -169,7 +178,6 @@ const AssignmentsPage = () => {
     setFormCantiere('');
     setFormSelectedOperai([]);
     setFormNotes('');
-    setFormHoursWorked(8);
   };
 
   const deleteAssegnazione = async (id) => {
@@ -219,6 +227,18 @@ const AssignmentsPage = () => {
     }
   };
 
+  // Open day detail dialog
+  const openDayDetail = (day) => {
+    setSelectedDayForDetail(day);
+    setShowDayDetailDialog(true);
+  };
+
+  // Get assignments for a specific date
+  const getAssignmentsForDate = (date) => {
+    const dateStr = format(date, 'yyyy-MM-dd');
+    return assegnazioni.filter(a => a.date === dateStr);
+  };
+
   const navigateWeek = (direction) => {
     setSelectedDate(addDays(selectedDate, direction * 7));
   };
@@ -227,10 +247,10 @@ const AssignmentsPage = () => {
   const weekStart = startOfWeek(selectedDate, { weekStartsOn: 1 });
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 
-  // Group assignments by date
-  const getAssignmentsForDate = (date) => {
-    const dateStr = format(date, 'yyyy-MM-dd');
-    return assegnazioni.filter(a => a.date === dateStr);
+  // Get operaio name by id
+  const getOperaioName = (operaioId) => {
+    const op = operai.find(o => o.id === operaioId);
+    return op ? op.full_name : operaioId;
   };
 
   if (loading) {
@@ -303,47 +323,28 @@ const AssignmentsPage = () => {
                   </Select>
                 </div>
 
-                {/* Date and Hours */}
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label className="text-base font-semibold">{t('date')} *</Label>
-                    <div className="flex items-center gap-2 mt-2">
-                      <CalendarDays className="w-4 h-4 text-brand-blue" />
-                      <Input
-                        type="date"
-                        value={format(formDate, 'yyyy-MM-dd')}
-                        onChange={(e) => {
-                          if (e.target.value) {
-                            const newDate = new Date(e.target.value + 'T12:00:00');
-                            setFormDate(newDate);
-                            setFormSelectedOperai([]);
-                          }
-                        }}
-                        className="flex-1"
-                        data-testid="assignment-date-picker"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <Label className="text-base font-semibold">{t('hours_worked')} *</Label>
-                    <div className="flex items-center gap-2 mt-2">
-                      <Clock className="w-4 h-4 text-brand-blue" />
-                      <Input
-                        type="number"
-                        min="1"
-                        max="24"
-                        step="0.5"
-                        value={formHoursWorked}
-                        onChange={(e) => setFormHoursWorked(parseFloat(e.target.value) || 8)}
-                        className="w-24"
-                        data-testid="assignment-hours-input"
-                      />
-                      <span className="text-slate-500">ore</span>
-                    </div>
+                {/* Date */}
+                <div>
+                  <Label className="text-base font-semibold">{t('date')} *</Label>
+                  <div className="flex items-center gap-2 mt-2">
+                    <CalendarDays className="w-4 h-4 text-brand-blue" />
+                    <Input
+                      type="date"
+                      value={format(formDate, 'yyyy-MM-dd')}
+                      onChange={(e) => {
+                        if (e.target.value) {
+                          const newDate = new Date(e.target.value + 'T12:00:00');
+                          setFormDate(newDate);
+                          setFormSelectedOperai([]);
+                        }
+                      }}
+                      className="flex-1"
+                      data-testid="assignment-date-picker"
+                    />
                   </div>
                 </div>
 
-                {/* Workers Selection */}
+                {/* Workers Selection with Individual Hours */}
                 <div>
                   <div className="flex items-center justify-between mb-3">
                     <Label className="text-base font-semibold">{t('select_workers')} *</Label>
@@ -372,36 +373,58 @@ const AssignmentsPage = () => {
                   )}
 
                   {availableOperai.length > 0 ? (
-                    <div className="grid grid-cols-2 gap-2 max-h-60 overflow-y-auto p-1">
+                    <div className="space-y-2 max-h-60 overflow-y-auto p-1">
                       {availableOperai.map((operaio) => {
-                        const isSelected = formSelectedOperai.includes(operaio.id);
+                        const selection = formSelectedOperai.find(o => o.id === operaio.id);
+                        const isSelected = !!selection;
                         return (
                           <div
                             key={operaio.id}
-                            onClick={() => toggleOperaioSelection(operaio.id)}
-                            className={`p-3 rounded-sm border cursor-pointer transition-all ${
+                            className={`p-3 rounded-sm border transition-all ${
                               isSelected
                                 ? 'bg-brand-blue/10 border-brand-blue'
-                                : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-brand-blue/50'
+                                : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
                             }`}
-                            data-testid={`operaio-checkbox-${operaio.id}`}
                           >
-                            <div className="flex items-center gap-3">
-                              <div className={`w-5 h-5 rounded border-2 flex items-center justify-center ${
-                                isSelected 
-                                  ? 'bg-brand-blue border-brand-blue' 
-                                  : 'border-slate-300 dark:border-slate-600'
-                              }`}>
-                                {isSelected && (
-                                  <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                                  </svg>
-                                )}
+                            <div className="flex items-center justify-between gap-3">
+                              <div 
+                                className="flex items-center gap-3 flex-1 cursor-pointer"
+                                onClick={() => toggleOperaioSelection(operaio.id)}
+                              >
+                                <div className={`w-5 h-5 rounded border-2 flex items-center justify-center flex-shrink-0 ${
+                                  isSelected 
+                                    ? 'bg-brand-blue border-brand-blue' 
+                                    : 'border-slate-300 dark:border-slate-600'
+                                }`}>
+                                  {isSelected && (
+                                    <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                                    </svg>
+                                  )}
+                                </div>
+                                <div>
+                                  <p className="font-medium text-sm">{operaio.full_name}</p>
+                                  <p className="text-xs text-slate-500">@{operaio.username}</p>
+                                </div>
                               </div>
-                              <div>
-                                <p className="font-medium text-sm">{operaio.full_name}</p>
-                                <p className="text-xs text-slate-500">@{operaio.username}</p>
-                              </div>
+                              
+                              {/* Individual hours input */}
+                              {isSelected && (
+                                <div className="flex items-center gap-2">
+                                  <Clock className="w-4 h-4 text-brand-blue" />
+                                  <Input
+                                    type="number"
+                                    min="0.5"
+                                    max="24"
+                                    step="0.5"
+                                    value={selection.hours}
+                                    onChange={(e) => updateOperaioHours(operaio.id, e.target.value)}
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="w-20 h-8 text-center"
+                                  />
+                                  <span className="text-xs text-slate-500">h</span>
+                                </div>
+                              )}
                             </div>
                           </div>
                         );
@@ -415,9 +438,12 @@ const AssignmentsPage = () => {
                   )}
 
                   {formSelectedOperai.length > 0 && (
-                    <p className="mt-2 text-sm text-brand-blue font-medium">
-                      {formSelectedOperai.length} {t('workers_selected')}
-                    </p>
+                    <div className="mt-3 p-3 bg-brand-blue/10 rounded-sm">
+                      <p className="text-sm text-brand-blue font-medium">
+                        {formSelectedOperai.length} {t('workers_selected')} - 
+                        {t('total')}: {formSelectedOperai.reduce((sum, o) => sum + o.hours, 0)}h
+                      </p>
+                    </div>
                   )}
                 </div>
 
@@ -458,18 +484,21 @@ const AssignmentsPage = () => {
         </div>
       </div>
 
-      {/* Week Calendar View */}
+      {/* Week Calendar View - Clickable Days */}
       <div className="grid grid-cols-7 gap-2">
         {weekDays.map((day) => {
           const isToday = format(day, 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd');
           const dayAssignments = getAssignmentsForDate(day);
+          const totalHours = dayAssignments.reduce((sum, a) => sum + (a.hours_worked || 0), 0);
           
           return (
             <Card 
               key={day.toISOString()} 
-              className={`bg-white dark:bg-slate-900 border rounded-sm min-h-[200px] ${
+              className={`bg-white dark:bg-slate-900 border rounded-sm min-h-[200px] cursor-pointer hover:shadow-md transition-shadow ${
                 isToday ? 'border-brand-blue border-2' : 'border-slate-200 dark:border-slate-800'
               }`}
+              onClick={() => openDayDetail(day)}
+              data-testid={`day-card-${format(day, 'yyyy-MM-dd')}`}
             >
               <CardHeader className={`pb-2 ${isToday ? 'bg-brand-blue/10' : ''}`}>
                 <CardTitle className="text-center">
@@ -483,48 +512,31 @@ const AssignmentsPage = () => {
               </CardHeader>
               <CardContent className="p-2 space-y-2">
                 {dayAssignments.length > 0 ? (
-                  dayAssignments.map((a) => (
-                    <div 
-                      key={a.id} 
-                      className="p-2 bg-slate-50 dark:bg-slate-800 rounded-sm text-xs group relative"
-                      data-testid={`assignment-card-${a.id}`}
-                    >
-                      <div className="flex items-center gap-1 mb-1">
-                        <User className="w-3 h-3 text-brand-blue" />
-                        <span className="font-medium truncate">{a.operaio_name}</span>
-                      </div>
-                      <div className="flex items-center gap-1 text-slate-500">
-                        <Building2 className="w-3 h-3" />
-                        <span className="truncate">{a.cantiere_name}</span>
-                      </div>
-                      {a.hours_worked && (
-                        <div className="flex items-center gap-1 text-slate-400 mt-1">
-                          <Clock className="w-3 h-3" />
-                          <span>{a.hours_worked}h</span>
+                  <>
+                    {dayAssignments.slice(0, 3).map((a) => (
+                      <div 
+                        key={a.id} 
+                        className="p-2 bg-slate-50 dark:bg-slate-800 rounded-sm text-xs"
+                      >
+                        <div className="flex items-center gap-1 mb-1">
+                          <User className="w-3 h-3 text-brand-blue" />
+                          <span className="font-medium truncate">{a.operaio_name}</span>
                         </div>
-                      )}
-                      <div className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 flex gap-1">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-6 w-6 p-0"
-                          onClick={() => openEditDialog(a)}
-                          data-testid={`edit-assignment-${a.id}`}
-                        >
-                          <Edit className="w-3 h-3 text-brand-blue" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-6 w-6 p-0"
-                          onClick={() => deleteAssegnazione(a.id)}
-                          data-testid={`delete-assignment-${a.id}`}
-                        >
-                          <Trash2 className="w-3 h-3 text-red-500" />
-                        </Button>
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500 truncate">{a.cantiere_name}</span>
+                          <Badge variant="secondary" className="text-xs">{a.hours_worked}h</Badge>
+                        </div>
                       </div>
+                    ))}
+                    {dayAssignments.length > 3 && (
+                      <p className="text-xs text-center text-brand-blue font-medium">
+                        +{dayAssignments.length - 3} {t('more')}
+                      </p>
+                    )}
+                    <div className="pt-2 border-t text-center">
+                      <Badge className="bg-brand-blue">{totalHours}h {t('total').toLowerCase()}</Badge>
                     </div>
-                  ))
+                  </>
                 ) : (
                   <p className="text-xs text-center text-slate-400 py-4">
                     {t('no_assignments')}
@@ -536,60 +548,128 @@ const AssignmentsPage = () => {
         })}
       </div>
 
-      {/* Summary by Cantiere */}
-      <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
-        <CardHeader>
-          <CardTitle className="font-barlow text-lg uppercase tracking-tight">
-            {t('weekly_summary')}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            {cantieri.map((cantiere) => {
-              const cantiereAssignments = assegnazioni.filter(a => a.cantiere_id === cantiere.id);
-              const uniqueWorkers = [...new Set(cantiereAssignments.map(a => a.operaio_name))];
-              const totalHours = cantiereAssignments.reduce((sum, a) => sum + (a.hours_worked || 0), 0);
-              
-              if (cantiereAssignments.length === 0) return null;
-              
-              return (
-                <div key={cantiere.id} className="p-4 bg-slate-50 dark:bg-slate-800 rounded-sm">
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2">
-                      <Building2 className="w-5 h-5 text-brand-blue" />
-                      <span className="font-barlow font-bold uppercase">{cantiere.name}</span>
+      {/* Day Detail Dialog */}
+      <Dialog open={showDayDetailDialog} onOpenChange={setShowDayDetailDialog}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="font-barlow uppercase flex items-center gap-2">
+              <CalendarDays className="w-5 h-5 text-brand-blue" />
+              {selectedDayForDetail && format(selectedDayForDetail, 'd MMMM yyyy', { locale: it })}
+            </DialogTitle>
+          </DialogHeader>
+          {selectedDayForDetail && (
+            <div className="space-y-4 pt-4">
+              {(() => {
+                const dayAssignments = getAssignmentsForDate(selectedDayForDetail);
+                const totalHours = dayAssignments.reduce((sum, a) => sum + (a.hours_worked || 0), 0);
+                const uniqueCantieri = [...new Set(dayAssignments.map(a => a.cantiere_name))];
+                const uniqueWorkers = [...new Set(dayAssignments.map(a => a.operaio_name))];
+                
+                return (
+                  <>
+                    {/* Summary */}
+                    <div className="grid grid-cols-3 gap-4">
+                      <div className="p-3 bg-brand-blue/10 rounded-sm text-center">
+                        <p className="text-xs text-slate-500 uppercase">{t('workers')}</p>
+                        <p className="font-mono text-2xl font-bold text-brand-blue">{uniqueWorkers.length}</p>
+                      </div>
+                      <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-sm text-center">
+                        <p className="text-xs text-slate-500 uppercase">{t('cantieri')}</p>
+                        <p className="font-mono text-2xl font-bold">{uniqueCantieri.length}</p>
+                      </div>
+                      <div className="p-3 bg-brand-orange/10 rounded-sm text-center">
+                        <p className="text-xs text-slate-500 uppercase">{t('total_hours')}</p>
+                        <p className="font-mono text-2xl font-bold text-brand-orange">{totalHours}h</p>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Badge>{cantiereAssignments.length} {t('assignments').toLowerCase()}</Badge>
-                      {totalHours > 0 && (
-                        <Badge variant="secondary">
-                          <Clock className="w-3 h-3 mr-1" />
-                          {totalHours}h
-                        </Badge>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1 text-sm text-slate-500 mb-2">
-                    <MapPin className="w-4 h-4" />
-                    {cantiere.address}
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {uniqueWorkers.map((worker) => (
-                      <Badge key={worker} variant="secondary" className="text-xs">
-                        <User className="w-3 h-3 mr-1" />
-                        {worker}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-            {cantieri.every(c => assegnazioni.filter(a => a.cantiere_id === c.id).length === 0) && (
-              <p className="text-center text-slate-500 py-4">{t('no_assignments_this_week')}</p>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+                    
+                    {/* Assignments List */}
+                    {dayAssignments.length > 0 ? (
+                      <div className="space-y-3">
+                        <h3 className="font-semibold text-slate-700 dark:text-slate-300">{t('assignments')}</h3>
+                        {dayAssignments.map((a) => (
+                          <div 
+                            key={a.id} 
+                            className="p-4 bg-slate-50 dark:bg-slate-800 rounded-sm flex items-center justify-between group"
+                          >
+                            <div className="flex-1">
+                              <div className="flex items-center gap-3 mb-2">
+                                <User className="w-5 h-5 text-brand-blue" />
+                                <span className="font-medium text-lg">{a.operaio_name}</span>
+                                <Badge className="bg-brand-orange">{a.hours_worked}h</Badge>
+                              </div>
+                              <div className="flex items-center gap-2 text-sm text-slate-500">
+                                <Building2 className="w-4 h-4" />
+                                <span>{a.cantiere_name}</span>
+                              </div>
+                              {a.notes && (
+                                <p className="text-xs text-slate-400 mt-2 italic">{a.notes}</p>
+                              )}
+                            </div>
+                            <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                              <Button size="sm" variant="outline" onClick={() => {
+                                setShowDayDetailDialog(false);
+                                openEditDialog(a);
+                              }}>
+                                <Edit className="w-4 h-4" />
+                              </Button>
+                              <Button size="sm" variant="outline" className="text-red-500" onClick={() => deleteAssegnazione(a.id)}>
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="p-8 text-center bg-slate-50 dark:bg-slate-800 rounded-sm">
+                        <CalendarDays className="w-12 h-12 mx-auto text-slate-300 mb-2" />
+                        <p className="text-slate-500">{t('no_assignments')}</p>
+                        <Button 
+                          className="mt-4 bg-brand-blue hover:bg-brand-blue/90"
+                          onClick={() => {
+                            setShowDayDetailDialog(false);
+                            setFormDate(selectedDayForDetail);
+                            setFormSelectedOperai([]);
+                            setShowNewDialog(true);
+                          }}
+                        >
+                          <Plus className="w-4 h-4 mr-2" />
+                          {t('assign_workers')}
+                        </Button>
+                      </div>
+                    )}
+                    
+                    {/* By Cantiere Breakdown */}
+                    {uniqueCantieri.length > 0 && (
+                      <div className="border-t pt-4">
+                        <h3 className="font-semibold text-slate-700 dark:text-slate-300 mb-3">{t('hours_per_site')}</h3>
+                        <div className="space-y-2">
+                          {uniqueCantieri.map(cantiereName => {
+                            const cantiereAssignments = dayAssignments.filter(a => a.cantiere_name === cantiereName);
+                            const cantiereHours = cantiereAssignments.reduce((sum, a) => sum + (a.hours_worked || 0), 0);
+                            return (
+                              <div key={cantiereName} className="flex items-center justify-between p-3 bg-white dark:bg-slate-900 border rounded-sm">
+                                <div className="flex items-center gap-2">
+                                  <Building2 className="w-4 h-4 text-brand-orange" />
+                                  <span className="font-medium">{cantiereName}</span>
+                                </div>
+                                <div className="flex items-center gap-4">
+                                  <span className="text-sm text-slate-500">{cantiereAssignments.length} {t('workers').toLowerCase()}</span>
+                                  <Badge className="bg-brand-blue">{cantiereHours}h</Badge>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Edit Assignment Dialog */}
       <Dialog open={showEditDialog} onOpenChange={(open) => {
@@ -701,6 +781,59 @@ const AssignmentsPage = () => {
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* Summary by Cantiere */}
+      <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+        <CardHeader>
+          <CardTitle className="font-barlow text-lg uppercase tracking-tight">
+            {t('weekly_summary')}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-4">
+            {cantieri.map((cantiere) => {
+              const cantiereAssignments = assegnazioni.filter(a => a.cantiere_id === cantiere.id);
+              const uniqueWorkers = [...new Set(cantiereAssignments.map(a => a.operaio_name))];
+              const totalHours = cantiereAssignments.reduce((sum, a) => sum + (a.hours_worked || 0), 0);
+              
+              if (cantiereAssignments.length === 0) return null;
+              
+              return (
+                <div key={cantiere.id} className="p-4 bg-slate-50 dark:bg-slate-800 rounded-sm">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <Building2 className="w-5 h-5 text-brand-blue" />
+                      <span className="font-barlow font-bold uppercase">{cantiere.name}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge>{cantiereAssignments.length} {t('assignments').toLowerCase()}</Badge>
+                      <Badge variant="secondary">
+                        <Clock className="w-3 h-3 mr-1" />
+                        {totalHours}h
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 text-sm text-slate-500 mb-2">
+                    <MapPin className="w-4 h-4" />
+                    {cantiere.address}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {uniqueWorkers.map((worker) => (
+                      <Badge key={worker} variant="secondary" className="text-xs">
+                        <User className="w-3 h-3 mr-1" />
+                        {worker}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+            {cantieri.every(c => assegnazioni.filter(a => a.cantiere_id === c.id).length === 0) && (
+              <p className="text-center text-slate-500 py-4">{t('no_assignments_this_week')}</p>
+            )}
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 };
