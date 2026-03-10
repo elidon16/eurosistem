@@ -10,7 +10,7 @@ import {
   LayoutDashboard, Building2, Users, Package, Clock,
   FileText, Settings, LogOut, Menu, X, Bell, Zap,
   MessageSquare, ChevronDown, AlertTriangle, CalendarDays,
-  Euro, DollarSign, TrendingUp, Wallet
+  Euro, DollarSign, TrendingUp, Wallet, ClipboardList
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -74,6 +74,7 @@ const MainLayout = ({ children }) => {
       links.push({ to: '/invoices', icon: Euro, label: t('invoices') });
       links.push({ to: '/fixed-costs', icon: DollarSign, label: t('fixed_costs') });
       links.push({ to: '/payroll', icon: Wallet, label: t('payroll') });
+      links.push({ to: '/attendance-report', icon: ClipboardList, label: t('attendance_report') });
       links.push({ to: '/cost-report', icon: TrendingUp, label: t('cost_report') });
     }
 

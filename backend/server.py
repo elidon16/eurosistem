@@ -2616,7 +2616,260 @@ async def get_report_schedules(user: dict = Depends(require_role("dirigente", "f
     schedules = await db.report_schedules.find({"user_id": user["id"]}, {"_id": 0}).to_list(100)
     return schedules
 
-# ============ NOTIFICHE ============
+# ============ REPORT PRESENZE DIPENDENTI ============
+
+@api_router.get("/reports/attendance")
+async def get_attendance_report(
+    month: int,
+    year: int,
+    employee_id: Optional[str] = None,
+    user: dict = Depends(require_role("dirigente", "finanze", "supervisor"))
+):
+    """
+    Report presenze mensile per dipendente con calcolo automatico stipendio.
+    Se employee_id non è specificato, restituisce report per tutti i dipendenti.
+    """
+    start_date = f"{year}-{str(month).zfill(2)}-01"
+    if month == 12:
+        end_date = f"{year + 1}-01-01"
+    else:
+        end_date = f"{year}-{str(month + 1).zfill(2)}-01"
+    
+    # Get employees
+    query = {"role": {"$in": ["operaio", "capo_cantiere", "supervisor", "finanze"]}, "active": True}
+    if employee_id:
+        query["id"] = employee_id
+    
+    employees = await db.users.find(query, {"_id": 0}).to_list(500)
+    
+    report = []
+    
+    for emp in employees:
+        emp_id = emp["id"]
+        
+        # Get presenze from presenze collection
+        presenze = await db.presenze.find({
+            "operaio_id": emp_id,
+            "date": {"$gte": start_date, "$lt": end_date}
+        }, {"_id": 0}).to_list(100)
+        
+        # Get presenze from assegnazioni collection
+        assegnazioni = await db.assegnazioni.find({
+            "operaio_id": emp_id,
+            "date": {"$gte": start_date, "$lt": end_date}
+        }, {"_id": 0}).to_list(100)
+        
+        # Calculate total hours
+        total_hours_presenze = sum(p.get("hours_worked", 8) for p in presenze)
+        total_hours_assegnazioni = sum(a.get("hours_worked", 8) for a in assegnazioni)
+        total_hours = total_hours_presenze + total_hours_assegnazioni
+        
+        # Count days worked
+        dates_presenze = set(p.get("date") for p in presenze)
+        dates_assegnazioni = set(a.get("date") for a in assegnazioni)
+        unique_work_days = len(dates_presenze.union(dates_assegnazioni))
+        
+        # Get salary config
+        salary_config = await db.employee_salaries.find_one({"user_id": emp_id}, {"_id": 0})
+        
+        # Calculate salary
+        gross_salary = 0
+        salary_type = None
+        hourly_rate = None
+        monthly_salary = None
+        
+        if salary_config:
+            salary_type = salary_config.get("salary_type")
+            if salary_type == "hourly":
+                hourly_rate = salary_config.get("hourly_rate", 0)
+                gross_salary = total_hours * hourly_rate
+            else:
+                monthly_salary = salary_config.get("monthly_salary", 0)
+                gross_salary = monthly_salary
+        
+        # Group hours by cantiere
+        cantiere_hours = {}
+        for a in assegnazioni:
+            c_name = a.get("cantiere_name", "N/A")
+            if c_name not in cantiere_hours:
+                cantiere_hours[c_name] = {"hours": 0, "days": 0, "dates": set()}
+            cantiere_hours[c_name]["hours"] += a.get("hours_worked", 8)
+            cantiere_hours[c_name]["dates"].add(a.get("date"))
+        
+        for c_name in cantiere_hours:
+            cantiere_hours[c_name]["days"] = len(cantiere_hours[c_name]["dates"])
+            del cantiere_hours[c_name]["dates"]  # Remove set before returning
+        
+        # Daily breakdown
+        daily_records = []
+        all_dates = {}
+        
+        for p in presenze:
+            date = p.get("date")
+            if date not in all_dates:
+                all_dates[date] = {"hours": 0, "cantiere": p.get("cantiere_name", "-"), "source": "presenze"}
+            all_dates[date]["hours"] += p.get("hours_worked", 8)
+        
+        for a in assegnazioni:
+            date = a.get("date")
+            if date not in all_dates:
+                all_dates[date] = {"hours": 0, "cantiere": a.get("cantiere_name", "-"), "source": "assegnazioni"}
+            all_dates[date]["hours"] += a.get("hours_worked", 8)
+            all_dates[date]["cantiere"] = a.get("cantiere_name", "-")
+        
+        for date, data in sorted(all_dates.items()):
+            daily_records.append({
+                "date": date,
+                "hours": data["hours"],
+                "cantiere": data["cantiere"]
+            })
+        
+        report.append({
+            "employee_id": emp_id,
+            "employee_name": emp.get("full_name", emp.get("username")),
+            "role": emp.get("role"),
+            "month": month,
+            "year": year,
+            "total_hours": total_hours,
+            "work_days": unique_work_days,
+            "salary_type": salary_type,
+            "hourly_rate": hourly_rate,
+            "monthly_salary": monthly_salary,
+            "gross_salary": gross_salary,
+            "cantiere_breakdown": cantiere_hours,
+            "daily_records": daily_records
+        })
+    
+    return {
+        "month": month,
+        "year": year,
+        "employees": report,
+        "total_employees": len(report),
+        "total_hours_all": sum(r["total_hours"] for r in report),
+        "total_salary_all": sum(r["gross_salary"] for r in report)
+    }
+
+@api_router.get("/reports/attendance/{employee_id}/export/pdf")
+async def export_attendance_pdf(
+    employee_id: str,
+    month: int,
+    year: int,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Export attendance report as PDF for a single employee"""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib import colors
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+    from reportlab.lib.units import cm
+    
+    # Get report data
+    report_data = await get_attendance_report(month, year, employee_id, user)
+    
+    if not report_data["employees"]:
+        raise HTTPException(status_code=404, detail="Dipendente non trovato")
+    
+    emp_report = report_data["employees"][0]
+    
+    # Get company info
+    company_config = await db.config.find_one({"key": "company"}, {"_id": 0})
+    company = company_config.get("data", {}) if company_config else {}
+    company_name = company.get("name", "EURO SISTEM SHPK")
+    
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=1.5*cm, rightMargin=1.5*cm, topMargin=2*cm, bottomMargin=2*cm)
+    
+    styles = getSampleStyleSheet()
+    elements = []
+    
+    title_style = ParagraphStyle('Title', parent=styles['Heading1'], fontSize=16, textColor=colors.HexColor('#F57B00'))
+    
+    # Header
+    elements.append(Paragraph(f"<b>{company_name}</b>", styles['Heading2']))
+    elements.append(Paragraph(f"REPORT PRESENZE - {month}/{year}", title_style))
+    elements.append(Spacer(1, 0.5*cm))
+    
+    # Employee info
+    elements.append(Paragraph(f"<b>Dipendente:</b> {emp_report['employee_name']}", styles['Normal']))
+    elements.append(Paragraph(f"<b>Ruolo:</b> {emp_report['role']}", styles['Normal']))
+    elements.append(Spacer(1, 0.5*cm))
+    
+    # Summary
+    summary_data = [
+        ['RIEPILOGO', ''],
+        ['Giorni Lavorati', str(emp_report['work_days'])],
+        ['Ore Totali', f"{emp_report['total_hours']:.1f}"],
+        ['Tipo Retribuzione', 'Oraria' if emp_report['salary_type'] == 'hourly' else 'Mensile'],
+    ]
+    
+    if emp_report['salary_type'] == 'hourly':
+        summary_data.append(['Tariffa Oraria', f"€ {emp_report['hourly_rate']:.2f}"])
+    else:
+        summary_data.append(['Stipendio Mensile', f"€ {emp_report['monthly_salary']:.2f}"])
+    
+    summary_data.append(['LORDO MATURATO', f"€ {emp_report['gross_salary']:.2f}"])
+    
+    summary_table = Table(summary_data, colWidths=[10*cm, 6*cm])
+    summary_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#F57B00')),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+        ('ALIGN', (1, 0), (-1, -1), 'RIGHT'),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, -1), 10),
+        ('GRID', (0, 0), (-1, -1), 0.5, colors.gray),
+        ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#FFF5EB')),
+        ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+    ]))
+    elements.append(summary_table)
+    elements.append(Spacer(1, 0.5*cm))
+    
+    # Cantiere breakdown
+    if emp_report['cantiere_breakdown']:
+        elements.append(Paragraph("<b>Dettaglio per Cantiere:</b>", styles['Heading3']))
+        cantiere_data = [['Cantiere', 'Giorni', 'Ore']]
+        for cantiere, data in emp_report['cantiere_breakdown'].items():
+            cantiere_data.append([cantiere, str(data['days']), f"{data['hours']:.1f}"])
+        
+        cantiere_table = Table(cantiere_data, colWidths=[10*cm, 3*cm, 3*cm])
+        cantiere_table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#2563eb')),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+            ('ALIGN', (1, 0), (-1, -1), 'CENTER'),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.gray),
+        ]))
+        elements.append(cantiere_table)
+        elements.append(Spacer(1, 0.5*cm))
+    
+    # Daily records
+    if emp_report['daily_records']:
+        elements.append(Paragraph("<b>Dettaglio Giornaliero:</b>", styles['Heading3']))
+        daily_data = [['Data', 'Cantiere', 'Ore']]
+        for record in emp_report['daily_records']:
+            daily_data.append([record['date'], record['cantiere'], f"{record['hours']:.1f}"])
+        
+        daily_table = Table(daily_data, colWidths=[4*cm, 9*cm, 3*cm])
+        daily_table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#64748b')),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, -1), 9),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.lightgrey),
+            ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f8fafc')]),
+        ]))
+        elements.append(daily_table)
+    
+    doc.build(elements)
+    buffer.seek(0)
+    
+    filename = f"ReportPresenze_{emp_report['employee_name'].replace(' ', '_')}_{month}_{year}.pdf"
+    
+    return StreamingResponse(
+        buffer,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )
 
 async def create_notification_for_roles(roles: List[str], title: str, message: str, notif_type: str):
     users = await db.users.find({"role": {"$in": roles}, "active": True}, {"_id": 0}).to_list(1000)

@@ -81,6 +81,13 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
   - Generazione automatica buste paga per mese
   - Workflow approvazione (Bozza → Approvato → Pagato)
   - Export PDF busta paga con branding EURO SISTEM
+- ✅ **Report Presenze Mensile**:
+  - Panoramica presenze per tutti i dipendenti
+  - Calcolo automatico stipendio lordo basato su ore/configurazione paga
+  - Dettaglio ore per cantiere
+  - Dettaglio giornaliero espandibile
+  - Export PDF report individuale
+  - Card riepilogative (dipendenti, ore totali, media, costo totale)
 - ✅ **Modifica Assegnazioni**:
   - Pulsante Edit sulle assegnazioni nel calendario
   - Dialog per modificare cantiere, operaio, data, ore

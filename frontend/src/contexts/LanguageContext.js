@@ -434,6 +434,19 @@ const translations = {
     // New: Assignment Edit
     edit_assignment: "Modifica Assegnazione",
     assignment_updated: "Assegnazione aggiornata",
+    
+    // New: Attendance Report
+    attendance_report: "Report Presenze",
+    monthly_attendance_overview: "Panoramica presenze mensili per dipendente",
+    employees: "Dipendenti",
+    avg_hours_per_employee: "Media Ore/Dipendente",
+    total_salary: "Costo Totale",
+    days: "Giorni",
+    hours: "Ore",
+    work_days: "Giorni Lavorati",
+    salary_info: "Info Retribuzione",
+    daily_detail: "Dettaglio Giornaliero",
+    no_attendance_data: "Nessun dato presenza per questo mese",
   },
   
   al: {
@@ -868,6 +881,19 @@ const translations = {
     // New: Assignment Edit
     edit_assignment: "Ndrysho Caktimin",
     assignment_updated: "Caktimi u përditësua",
+    
+    // New: Attendance Report
+    attendance_report: "Raporti i Prezencave",
+    monthly_attendance_overview: "Përmbledhje e prezencave mujore për punonjës",
+    employees: "Punonjësit",
+    avg_hours_per_employee: "Mesatarja Orësh/Punonjës",
+    total_salary: "Kostoja Totale",
+    days: "Ditë",
+    hours: "Orë",
+    work_days: "Ditë Pune",
+    salary_info: "Info Pagesa",
+    daily_detail: "Detaji Ditor",
+    no_attendance_data: "Nuk ka të dhëna prezence për këtë muaj",
   },
   
   en: {
@@ -1302,6 +1328,19 @@ const translations = {
     // New: Assignment Edit
     edit_assignment: "Edit Assignment",
     assignment_updated: "Assignment updated",
+    
+    // New: Attendance Report
+    attendance_report: "Attendance Report",
+    monthly_attendance_overview: "Monthly attendance overview per employee",
+    employees: "Employees",
+    avg_hours_per_employee: "Avg Hours/Employee",
+    total_salary: "Total Cost",
+    days: "Days",
+    hours: "Hours",
+    work_days: "Work Days",
+    salary_info: "Salary Info",
+    daily_detail: "Daily Detail",
+    no_attendance_data: "No attendance data for this month",
   }
 };
 
