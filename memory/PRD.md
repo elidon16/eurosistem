@@ -74,6 +74,25 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 
 ## Changelog
 
+### v3.5 (Data: 2026-03-10)
+- ✅ **Pagina Dettaglio Fornitore**:
+  - Click su fornitore apre pagina dettaglio con tutte le fatture acquisto
+  - Fatture raggruppate per Settimana/Mese/Anno con toggle
+  - Card statistiche: numero fatture, totale importo, ultima fattura
+  - Informazioni fornitore (indirizzo, telefono, email, referente)
+- ✅ **Pagina Dettaglio Fattura Acquisto**:
+  - Articoli divisi per destinazione (Cantieri vs Magazzini)
+  - Tabella completa con Codice, Descrizione, Quantità, Prezzo, Totale, Destinazione
+  - Pulsante elimina con conferma
+- ✅ **Eliminazione a Cascata**:
+  - Eliminare una fattura acquisto rimuove automaticamente i materiali dai cantieri/magazzini
+  - Eliminazione da collezioni `cantiere_materiali` e `stock`
+- ✅ **Opzione Situazione (SAL) nelle Fatture Vendita**:
+  - Checkbox "Situazione (SAL)" nel form nuova fattura
+  - Genera numerazione progressiva separata per cantiere (SAL 1, SAL 2, ecc.)
+  - Badge SAL visibile nella lista fatture
+- ✅ **Traduzioni aggiornate** per IT, AL, EN per tutte le nuove funzionalità
+
 ### v3.4 (Data: 2026-03-10)
 - ✅ **Miglioramenti Fatture Acquisto**:
   - **Nuovo campo "Codice"**: ogni articolo può avere un codice prodotto
@@ -184,9 +203,12 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 
 ## Known Issues (da verificare)
 - [ ] Pagina Assegnazioni: L'utente ha segnalato problemi con la selezione della data (problema ricorrente, necessita verifica)
+- [ ] Pulsante "+" Costi Fissi: Non apre il dialogo per aggiungere categoria (P0, non ancora risolto)
 
 ## Technical Debt
-- [ ] Refactoring `server.py` (3500+ righe) in moduli separati con APIRouter
+- [ ] Refactoring `server.py` (4800+ righe) in moduli separati con APIRouter
   - Proposta: routers/auth.py, routers/cantieri.py, routers/fatture.py, routers/payroll.py, routers/fornitori.py, routers/magazzini.py
   - models.py per i modelli Pydantic
   - schemas.py per le response
+- [ ] Cleanup file obsoleto: `/app/frontend/src/pages/MissingMaterialsPage.js`
+- [ ] CantiereDetailPage.js supera 1300 righe - scomporre in componenti
