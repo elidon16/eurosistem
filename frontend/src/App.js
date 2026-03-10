@@ -30,6 +30,7 @@ import SupplierDetailPage from "./pages/SupplierDetailPage";
 import WarehousesPage from "./pages/WarehousesPage";
 import PurchaseInvoicesPage from "./pages/PurchaseInvoicesPage";
 import PurchaseInvoiceDetailPage from "./pages/PurchaseInvoiceDetailPage";
+import PreventiviPage from "./pages/PreventiviPage";
 import AIAssistantPage from "./pages/AIAssistantPage";
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
@@ -129,6 +130,12 @@ function AppRoutes() {
       <Route path="/invoices" element={
         <ProtectedRoute allowedRoles={['dirigente', 'finanze']}>
           <InvoicesPage />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/preventivi" element={
+        <ProtectedRoute allowedRoles={['dirigente', 'finanze']}>
+          <PreventiviPage />
         </ProtectedRoute>
       } />
       

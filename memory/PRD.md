@@ -74,6 +74,26 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 
 ## Changelog
 
+### v3.7 (Data: 2026-03-10)
+- ✅ **Sezione Preventivi Completa**:
+  - Nuova pagina `/preventivi` con lista, filtri e statistiche
+  - Form creazione preventivo con:
+    - Selezione cliente esistente o creazione nuovo cliente
+    - Colonne articoli: Nr, FV/V (Fornitura/Vendita), Codice, Descrizione, UM, Qtà, Prezzo, Totale
+    - IVA modificabile (0%, 4%, 10%, 20%, 22%) - default 20%
+    - Validità in giorni (default 30)
+    - Note e condizioni
+  - Stati preventivo: In Attesa, Approvato, Respinto
+  - **Approvazione automatica crea cantiere** con tutti i dati del preventivo
+  - Download/Anteprima PDF
+- ✅ **Gestione Clienti**:
+  - Collezione `clienti` nel database
+  - CRUD clienti (nome, indirizzo, città, P.IVA, telefono, email, referente)
+  - Selezione rapida cliente nel form preventivo
+- ✅ **IVA 20% Default**:
+  - Modificata IVA default da 22% a 20%
+  - Campo modificabile in tutti i form (preventivi, fatture)
+
 ### v3.6 (Data: 2026-03-10)
 - ✅ **Formato Fatture PDF Professionale**:
   - Template PDF con struttura: Header azienda/cliente, tabella articoli, totali EUR/LEK, coordinate bancarie, firme

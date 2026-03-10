@@ -72,6 +72,7 @@ const MainLayout = ({ children }) => {
     if (isDirigente || isFinanze) {
       links.push({ to: '/products', icon: Package, label: t('products') });
       links.push({ to: '/suppliers', icon: Truck, label: t('suppliers') });
+      links.push({ to: '/preventivi', icon: FileText, label: t('preventivi') });
       links.push({ to: '/invoices', icon: Euro, label: t('invoices') });
       links.push({ to: '/purchase-invoices', icon: ShoppingCart, label: t('purchase_invoices') });
       links.push({ to: '/fixed-costs', icon: DollarSign, label: t('fixed_costs') });

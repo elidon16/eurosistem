@@ -311,8 +311,11 @@ class CantiereCreate(BaseModel):
 class CantiereResponse(BaseModel):
     id: str
     name: str
-    address: str
-    client_name: str
+    address: Optional[str] = None
+    location: Optional[str] = None
+    client_name: Optional[str] = None
+    client_address: Optional[str] = None
+    client_vat: Optional[str] = None
     client_phone: Optional[str] = None
     capo_cantiere_id: Optional[str] = None
     capo_cantiere_name: Optional[str] = None
@@ -320,6 +323,9 @@ class CantiereResponse(BaseModel):
     estimated_end_date: Optional[str] = None
     budget: Optional[float] = None
     description: Optional[str] = None
+    notes: Optional[str] = None
+    preventivo_id: Optional[str] = None
+    preventivo_number: Optional[str] = None
     status: str = "attivo"
     progress: int = 0
     created_at: str
@@ -502,7 +508,7 @@ class FatturaResponse(BaseModel):
     labor_rate: Optional[float] = None
     labor_total: Optional[float] = None
     subtotal: float
-    tax_rate: float = 22.0
+    tax_rate: float = 20.0
     tax_amount: float
     total: float
     notes: Optional[str] = None
@@ -689,6 +695,44 @@ class StockMovement(BaseModel):
     source_id: str
     destination_type: str  # "cantiere", "magazzino"
     destination_id: str
+
+# ============ CLIENTI MODELS ============
+
+class ClienteCreate(BaseModel):
+    name: str
+    address: Optional[str] = None
+    city: Optional[str] = None
+    vat: Optional[str] = None
+    phone: Optional[str] = None
+    email: Optional[str] = None
+    contact_person: Optional[str] = None
+
+# ============ PREVENTIVI MODELS ============
+
+class PreventivoLineItem(BaseModel):
+    description: str
+    quantity: float
+    unit_price: float
+    unit: str = "pz"
+    code: Optional[str] = None
+    item_type: str = "FV"  # FV or V
+
+class PreventivoCreate(BaseModel):
+    client_id: Optional[str] = None
+    client_name: str
+    client_address: Optional[str] = None
+    client_vat: Optional[str] = None
+    client_phone: Optional[str] = None
+    client_email: Optional[str] = None
+    title: str
+    description: Optional[str] = None
+    validity_days: int = 30
+    notes: Optional[str] = None
+    items: List[PreventivoLineItem]
+    subtotal: float
+    tax_rate: float = 20
+    tax_amount: float
+    total: float
 
 # ============ AUTH HELPERS ============
 
@@ -1889,7 +1933,7 @@ async def create_fattura(data: FatturaCreate, user: dict = Depends(require_role(
     
     # Calculate tax on materials + labor
     base_for_tax = subtotal + (labor_total or 0)
-    tax_rate = 22.0
+    tax_rate = 20.0
     tax_amount = base_for_tax * (tax_rate / 100)
     total = base_for_tax + tax_amount
     
@@ -2045,7 +2089,7 @@ async def genera_bozza_fattura(cantiere_id: str, data: dict, user: dict = Depend
         })
     
     subtotal = sum(item["quantity"] * item["unit_price"] for item in items)
-    tax_rate = 22.0
+    tax_rate = 20.0
     tax_amount = subtotal * (tax_rate / 100)
     total = subtotal + tax_amount
     
@@ -4109,6 +4153,188 @@ async def delete_documento(doc_id: str, current_user: dict = Depends(get_current
         raise HTTPException(status_code=404, detail="Documento non trovato")
     
     return {"message": "Documento eliminato"}
+
+# ============ CLIENTI API ============
+
+@api_router.get("/clienti")
+async def get_clienti(user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Get all clients"""
+    clienti = await db.clienti.find({}, {"_id": 0}).to_list(1000)
+    return clienti
+
+@api_router.get("/clienti/{cliente_id}")
+async def get_cliente(cliente_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    cliente = await db.clienti.find_one({"id": cliente_id}, {"_id": 0})
+    if not cliente:
+        raise HTTPException(status_code=404, detail="Cliente non trovato")
+    return cliente
+
+@api_router.post("/clienti")
+async def create_cliente(data: ClienteCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    cliente = {
+        "id": str(uuid.uuid4()),
+        "name": data.name,
+        "address": data.address,
+        "city": data.city,
+        "vat": data.vat,
+        "phone": data.phone,
+        "email": data.email,
+        "contact_person": data.contact_person,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_by": user["id"]
+    }
+    await db.clienti.insert_one(cliente)
+    cliente.pop("_id", None)
+    return cliente
+
+@api_router.put("/clienti/{cliente_id}")
+async def update_cliente(cliente_id: str, data: ClienteCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    update_data = {k: v for k, v in data.dict().items() if v is not None}
+    result = await db.clienti.update_one({"id": cliente_id}, {"$set": update_data})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Cliente non trovato")
+    return {"message": "Cliente aggiornato"}
+
+@api_router.delete("/clienti/{cliente_id}")
+async def delete_cliente(cliente_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    result = await db.clienti.delete_one({"id": cliente_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Cliente non trovato")
+    return {"message": "Cliente eliminato"}
+
+# ============ PREVENTIVI API ============
+
+@api_router.get("/preventivi")
+async def get_preventivi(user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Get all preventivi"""
+    preventivi = await db.preventivi.find({}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    return preventivi
+
+@api_router.get("/preventivi/{preventivo_id}")
+async def get_preventivo(preventivo_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    preventivo = await db.preventivi.find_one({"id": preventivo_id}, {"_id": 0})
+    if not preventivo:
+        raise HTTPException(status_code=404, detail="Preventivo non trovato")
+    return preventivo
+
+@api_router.post("/preventivi")
+async def create_preventivo(data: PreventivoCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Create a new preventivo"""
+    # Generate unique number
+    year = datetime.now().year
+    count = await db.preventivi.count_documents({"number": {"$regex": f"^PRV-{year}"}})
+    number = f"PRV-{year}-{count + 1:04d}"
+    
+    preventivo = {
+        "id": str(uuid.uuid4()),
+        "number": number,
+        "client_id": data.client_id,
+        "client_name": data.client_name,
+        "client_address": data.client_address,
+        "client_vat": data.client_vat,
+        "client_phone": data.client_phone,
+        "client_email": data.client_email,
+        "title": data.title,
+        "description": data.description,
+        "validity_days": data.validity_days,
+        "notes": data.notes,
+        "items": [item.dict() for item in data.items],
+        "subtotal": data.subtotal,
+        "tax_rate": data.tax_rate,
+        "tax_amount": data.tax_amount,
+        "total": data.total,
+        "status": "pending",  # pending, approved, rejected
+        "cantiere_id": None,  # Set when approved
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_by": user["id"]
+    }
+    
+    await db.preventivi.insert_one(preventivo)
+    preventivo.pop("_id", None)
+    return preventivo
+
+@api_router.put("/preventivi/{preventivo_id}/approve")
+async def approve_preventivo(preventivo_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Approve preventivo and create cantiere automatically"""
+    preventivo = await db.preventivi.find_one({"id": preventivo_id}, {"_id": 0})
+    if not preventivo:
+        raise HTTPException(status_code=404, detail="Preventivo non trovato")
+    
+    if preventivo["status"] != "pending":
+        raise HTTPException(status_code=400, detail="Preventivo già processato")
+    
+    # Create cantiere from preventivo
+    cantiere_id = str(uuid.uuid4())
+    cantiere = {
+        "id": cantiere_id,
+        "name": preventivo["title"],
+        "client_name": preventivo["client_name"],
+        "client_address": preventivo["client_address"],
+        "client_vat": preventivo["client_vat"],
+        "location": preventivo.get("client_address", ""),
+        "status": "active",
+        "start_date": datetime.now(timezone.utc).isoformat(),
+        "budget": preventivo["total"],
+        "preventivo_id": preventivo_id,
+        "preventivo_number": preventivo["number"],
+        "preventivo_items": preventivo["items"],  # Store preventivo items
+        "description": preventivo.get("description", ""),
+        "notes": preventivo.get("notes", ""),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_by": user["id"]
+    }
+    
+    await db.cantieri.insert_one(cantiere)
+    
+    # Update preventivo
+    await db.preventivi.update_one(
+        {"id": preventivo_id},
+        {"$set": {
+            "status": "approved",
+            "cantiere_id": cantiere_id,
+            "approved_at": datetime.now(timezone.utc).isoformat(),
+            "approved_by": user["id"]
+        }}
+    )
+    
+    return {
+        "message": "Preventivo approvato",
+        "cantiere_id": cantiere_id,
+        "cantiere_name": cantiere["name"]
+    }
+
+@api_router.put("/preventivi/{preventivo_id}/reject")
+async def reject_preventivo(preventivo_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Reject a preventivo"""
+    preventivo = await db.preventivi.find_one({"id": preventivo_id})
+    if not preventivo:
+        raise HTTPException(status_code=404, detail="Preventivo non trovato")
+    
+    if preventivo["status"] != "pending":
+        raise HTTPException(status_code=400, detail="Preventivo già processato")
+    
+    await db.preventivi.update_one(
+        {"id": preventivo_id},
+        {"$set": {
+            "status": "rejected",
+            "rejected_at": datetime.now(timezone.utc).isoformat(),
+            "rejected_by": user["id"]
+        }}
+    )
+    
+    return {"message": "Preventivo respinto"}
+
+@api_router.delete("/preventivi/{preventivo_id}")
+async def delete_preventivo(preventivo_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    preventivo = await db.preventivi.find_one({"id": preventivo_id})
+    if not preventivo:
+        raise HTTPException(status_code=404, detail="Preventivo non trovato")
+    
+    if preventivo["status"] == "approved":
+        raise HTTPException(status_code=400, detail="Non puoi eliminare un preventivo approvato")
+    
+    await db.preventivi.delete_one({"id": preventivo_id})
+    return {"message": "Preventivo eliminato"}
 
 # ============ FORNITORI API ============
 
