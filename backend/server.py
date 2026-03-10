@@ -3968,6 +3968,7 @@ async def upload_fattura_acquisto(
     """Upload a purchase invoice PDF/XML and parse it"""
     import pdfplumber
     import xml.etree.ElementTree as ET
+    import re
     
     # Verify fornitore exists
     fornitore = await db.fornitori.find_one({"id": fornitore_id}, {"_id": 0})
@@ -3981,32 +3982,155 @@ async def upload_fattura_acquisto(
     invoice_number = None
     invoice_date = None
     
+    def clean_number(val):
+        """Clean and parse a number from string"""
+        if not val:
+            return 0
+        # Remove currency symbols, spaces
+        cleaned = str(val).strip().replace('€', '').replace('L', '').replace(' ', '')
+        
+        # Handle European number format (1.234,56 -> 1234.56)
+        # or (1,000 as thousand separator -> 1000)
+        if ',' in cleaned and '.' in cleaned:
+            # Format: 1.234,56 (European with thousands)
+            cleaned = cleaned.replace('.', '').replace(',', '.')
+        elif ',' in cleaned:
+            # Could be: 1,000 (thousand separator) or 1,5 (decimal)
+            # Check if comma is followed by 3 digits at end -> thousand separator
+            parts = cleaned.split(',')
+            if len(parts) == 2 and len(parts[1]) == 3 and parts[1].isdigit():
+                # Thousand separator (1,000 -> 1000)
+                cleaned = cleaned.replace(',', '')
+            else:
+                # Decimal separator (1,5 -> 1.5)
+                cleaned = cleaned.replace(',', '.')
+        try:
+            return float(cleaned)
+        except:
+            return 0
+    
+    def is_valid_item_row(row):
+        """Check if row looks like a valid item row"""
+        if not row or len(row) < 3:
+            return False
+        # Check if first cell looks like a row number or code
+        first_cell = str(row[0]).strip() if row[0] else ""
+        # Skip header rows and empty rows
+        skip_keywords = ['nr', 'kodi', 'pershkrim', 'njesi', 'sasia', 'cmimi', 'vleft', 
+                        'description', 'qty', 'price', 'total', '#', 'cod']
+        if any(kw in first_cell.lower() for kw in skip_keywords):
+            return False
+        return True
+    
     try:
         if filename.endswith('.pdf'):
             # Parse PDF
             with pdfplumber.open(io.BytesIO(content)) as pdf:
-                text = ""
+                full_text = ""
                 for page in pdf.pages:
-                    text += page.extract_text() or ""
+                    full_text += (page.extract_text() or "") + "\n"
                 
-                # Extract tables if present
+                # Try to extract invoice number and date from text
+                # Albanian format: Nr.: SQUO252072, DATA: 28/08/2025
+                nr_match = re.search(r'Nr\.?:?\s*(\w+)', full_text, re.IGNORECASE)
+                if nr_match:
+                    invoice_number = nr_match.group(1)
+                
+                date_match = re.search(r'DATA:?\s*(\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})', full_text, re.IGNORECASE)
+                if date_match:
+                    invoice_date = date_match.group(1)
+                
+                # Extract tables
                 for page in pdf.pages:
                     tables = page.extract_tables()
                     for table in tables:
-                        for row in table[1:]:  # Skip header
-                            if row and len(row) >= 3:
-                                try:
-                                    desc = row[0] or ""
-                                    qty = float(row[1]) if row[1] else 1
-                                    price = float(row[2].replace(',', '.').replace('€', '').strip()) if row[2] else 0
-                                    parsed_items.append({
-                                        "description": desc.strip(),
-                                        "quantity": qty,
-                                        "unit_price": price,
-                                        "unit": "pz"
-                                    })
-                                except (ValueError, IndexError):
-                                    continue
+                        if not table or len(table) < 2:
+                            continue
+                        
+                        # Find the header row (contains column names like NR, Kodi, Pershkrimi, etc.)
+                        header_row_idx = -1
+                        for idx, row in enumerate(table):
+                            if row:
+                                row_str = ' '.join([str(c).lower() for c in row if c])
+                                if any(kw in row_str for kw in ['pershkrim', 'njesi', 'sasia', 'cmimi', 'description', 'qty', 'price', 'quantity']):
+                                    header_row_idx = idx
+                                    break
+                        
+                        if header_row_idx == -1:
+                            # No header found, try to parse anyway starting from row 1
+                            header_row_idx = 0
+                        
+                        header = table[header_row_idx] if header_row_idx < len(table) else []
+                        header_str = ' '.join([str(h).lower() for h in header if h])
+                        
+                        # Albanian format detection (Alba Elettrica style)
+                        # Columns: NR | Kodi | Pershkrimi i mallit | (None) | Njesi | Sasia | Cmimi me Tvsh | Vlefta me TVSH
+                        is_albanian_format = any(kw in header_str for kw in ['pershkrim', 'njesi', 'sasia', 'cmimi', 'vleft', 'kodi'])
+                        
+                        # Process data rows (after header)
+                        for row in table[header_row_idx + 1:]:
+                            if not is_valid_item_row(row):
+                                continue
+                            
+                            try:
+                                if is_albanian_format and len(row) >= 7:
+                                    # Albanian format: NR | Kodi | Descrizione | (None) | Unità | Quantità | Prezzo | Totale
+                                    # Columns: 0=NR, 1=Kodi, 2=Descrizione, 3=None, 4=Unità, 5=Quantità, 6=Prezzo, 7=Totale
+                                    desc = str(row[2]).strip() if row[2] else ""
+                                    unit = str(row[4]).strip() if len(row) > 4 and row[4] else "pz"
+                                    qty = clean_number(row[5]) if len(row) > 5 else 1
+                                    price = clean_number(row[6]) if len(row) > 6 else 0
+                                    
+                                    # Skip if no valid description or row looks like a total/summary
+                                    if desc and len(desc) > 2 and qty > 0 and 'total' not in desc.lower() and 'kursi' not in desc.lower():
+                                        parsed_items.append({
+                                            "description": desc.replace('\n', ' ').strip(),
+                                            "quantity": qty,
+                                            "unit_price": price,
+                                            "unit": unit if unit else "pz"
+                                        })
+                                
+                                elif len(row) >= 4:
+                                    # Generic format: try different column arrangements
+                                    # Assume: Description | Unit | Quantity | Price
+                                    desc = str(row[0]).strip() if row[0] else ""
+                                    
+                                    # Skip numeric-only first columns (likely row numbers)
+                                    if desc.isdigit() and len(row) >= 5:
+                                        desc = str(row[1]).strip() if row[1] else ""
+                                        unit = str(row[2]).strip() if len(row) > 2 and row[2] else "pz"
+                                        qty = clean_number(row[3]) if len(row) > 3 else 1
+                                        price = clean_number(row[4]) if len(row) > 4 else 0
+                                    else:
+                                        unit = "pz"
+                                        qty = clean_number(row[1]) if len(row) > 1 else 1
+                                        price = clean_number(row[2]) if len(row) > 2 else 0
+                                    
+                                    if desc and len(desc) > 2 and qty > 0:
+                                        parsed_items.append({
+                                            "description": desc,
+                                            "quantity": qty,
+                                            "unit_price": price,
+                                            "unit": unit
+                                        })
+                                
+                                elif len(row) >= 3:
+                                    # Minimal format: Description | Quantity | Price
+                                    desc = str(row[0]).strip() if row[0] else ""
+                                    qty = clean_number(row[1])
+                                    price = clean_number(row[2])
+                                    
+                                    if desc and len(desc) > 2:
+                                        parsed_items.append({
+                                            "description": desc,
+                                            "quantity": qty if qty > 0 else 1,
+                                            "unit_price": price,
+                                            "unit": "pz"
+                                        })
+                            
+                            except (ValueError, IndexError, TypeError) as e:
+                                logger.debug(f"Skipping row due to parsing error: {e}")
+                                continue
         
         elif filename.endswith('.xml'):
             # Parse XML (Albanian e-invoice format)
