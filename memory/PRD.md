@@ -4,24 +4,24 @@
 EURO SISTEM è un'applicazione web PWA per la gestione cantieri di un'azienda di impianti elettrici.
 
 ## Problem Statement
-App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione cantieri, avanzamenti lavori, materiale mancante, presenze, costi, fatturazione, preventivi, buste paga e comunicazione interna.
+App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione cantieri, avanzamenti lavori, materiale mancante, presenze, costi, fatturazione, preventivi, buste paga, fornitori, magazzini e comunicazione interna.
 
 ## User Personas & Roles
 
 ### 1. Dirigente (Director)
 - **Vede**: TUTTO (costi, prezzi, supervisori, finanze)
 - **Modifica**: Tutto, incluso impostazioni aziendali
-- **Menu**: Dashboard, Cantieri, Utenti, Assegnazioni, Prodotti, Fatture, Costi Fissi, Buste Paga, Report Costi, Report, Feedback, Alert, Chat, Impostazioni
+- **Menu**: Dashboard, Cantieri, Utenti, Assegnazioni, Prodotti, Fornitori, Fatture, Fatture Acquisto, Costi Fissi, Buste Paga, Report Presenze, Report Costi, Magazzini, Report, Feedback, Alert, Chat, Impostazioni
 
 ### 2. Supervisor
 - **Vede**: Tutto TRANNE costi/prezzi
 - **Modifica**: Cantieri, utenti, assegnazioni
-- **Menu**: Dashboard, Cantieri, Utenti, Assegnazioni, Report (solo ore), Feedback, Alert, Chat
+- **Menu**: Dashboard, Cantieri, Utenti, Assegnazioni, Magazzini, Report (solo ore), Feedback, Alert, Chat
 
 ### 3. Finanze (Finance)
 - **Vede**: Tutto
-- **Modifica**: SOLO sezione finanziaria (prodotti, fatture, costi, buste paga)
-- **Menu**: Dashboard, Prodotti, Fatture, Costi Fissi, Buste Paga, Report Costi, Chat, Impostazioni
+- **Modifica**: SOLO sezione finanziaria (prodotti, fatture, costi, buste paga, fornitori, magazzini)
+- **Menu**: Dashboard, Prodotti, Fornitori, Fatture, Fatture Acquisto, Costi Fissi, Buste Paga, Report Presenze, Report Costi, Magazzini, Chat, Impostazioni
 
 ### 4. Capo Cantiere (Site Manager)
 - **Vede**: I suoi cantieri
@@ -34,8 +34,8 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 - **Menu**: Dashboard (con notifiche), Chat
 
 ## Tech Stack
-- **Frontend**: React 18, Tailwind CSS, Shadcn/UI, Recharts
-- **Backend**: FastAPI (Python), reportlab (PDF), openpyxl (Excel), httpx
+- **Frontend**: React 18, Tailwind CSS, Shadcn/UI, Recharts, react-select
+- **Backend**: FastAPI (Python), reportlab (PDF), openpyxl (Excel), httpx, pdfplumber
 - **Database**: MongoDB
 - **Auth**: JWT con bcrypt
 
@@ -47,7 +47,11 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 - `/api/materiali/*` - Materiali
 - `/api/presenze/*` - Presenze
 - `/api/assegnazioni/*` - Assegnazioni giornaliere (con hours_worked, PUT per modifica)
-- `/api/fatture/*` - Fatturazione (tipo F/F.V, con manodopera, export PDF/Excel)
+- `/api/fatture/*` - Fatturazione vendita (tipo F/F.V, con manodopera, export PDF/Excel)
+- `/api/fornitori/*` - Gestione fornitori (CRUD completo)
+- `/api/magazzini/*` - Gestione magazzini con responsabili e stock
+- `/api/fatture-acquisto/*` - Fatture acquisto con distribuzione articoli
+- `/api/stock/*` - Gestione stock e trasferimenti
 - `/api/documenti/*` - Documenti cantiere
 - `/api/fixed-costs/*` - Costi fissi aziendali (con fornitore e info fattura)
 - `/api/cost-categories/*` - Categorie costi personalizzabili
@@ -69,6 +73,29 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 ---
 
 ## Changelog
+
+### v3.3 (Data: 2026-03-10)
+- ✅ **Nuova Sezione Fornitori**:
+  - CRUD completo per fornitori
+  - Campi: nome, NIPT/P.IVA, indirizzo, città, paese, telefono, email, persona contatto, note
+  - Ricerca e filtri
+  - Integrazione con fatture acquisto
+- ✅ **Nuova Sezione Magazzini**:
+  - CRUD completo per magazzini
+  - Selezione multipla responsabili (dai dipendenti)
+  - Visualizzazione stock in tempo reale
+  - Trasferimento stock tra magazzini e verso cantieri
+- ✅ **Nuova Sezione Fatture Acquisto**:
+  - Creazione fatture acquisto da fornitori
+  - Distribuzione articoli: ogni articolo può andare a cantiere O magazzino
+  - Upload PDF/XML con parsing automatico articoli
+  - Gestione stati (In Attesa, Pagata, Annullata)
+  - Aggiornamento automatico stock magazzino
+- ✅ **Gestione Stock**:
+  - Stock automaticamente aggiornato quando fattura acquisto ha articoli per magazzino
+  - Trasferimento stock da magazzino a cantiere o altro magazzino
+  - Tracciamento movimenti stock
+  - Blocco eliminazione magazzini con stock presente
 
 ### v3.2 (Data: 2026-03-10)
 - ✅ **Costi Fissi Potenziati**:
@@ -122,6 +149,9 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 ## P1 Features - COMPLETATE ✅
 - ✅ Upload preventivi da PDF/Excel con parsing automatico articoli
 - ✅ Logica generazione bozza fattura con prezzi da preventivo
+- ✅ Sezione Fornitori completa
+- ✅ Sezione Magazzini con stock e trasferimenti
+- ✅ Fatture Acquisto con distribuzione articoli
 
 ## P2 Features (Future/Backlog)
 - [ ] App mobile nativa (React Native o Flutter)
@@ -133,8 +163,11 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 - [ ] Firma digitale documenti
 - [ ] GPS tracking operai
 
+## Known Issues (da verificare)
+- [ ] Pagina Assegnazioni: L'utente ha segnalato problemi con la selezione della data (problema ricorrente, necessita verifica)
+
 ## Technical Debt
-- [ ] Refactoring `server.py` (2700+ righe) in moduli separati con APIRouter
-  - Proposta: routers/auth.py, routers/cantieri.py, routers/fatture.py, routers/payroll.py
+- [ ] Refactoring `server.py` (3500+ righe) in moduli separati con APIRouter
+  - Proposta: routers/auth.py, routers/cantieri.py, routers/fatture.py, routers/payroll.py, routers/fornitori.py, routers/magazzini.py
   - models.py per i modelli Pydantic
   - schemas.py per le response
