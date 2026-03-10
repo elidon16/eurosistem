@@ -556,6 +556,19 @@ const translations = {
     file: "File",
     item: "Articolo",
     
+    // Purchase Invoice Detail Page
+    sent_to_sites: "Inviato ai Cantieri",
+    sent_to_warehouses: "Inviato ai Magazzini",
+    no_items_to_sites: "Nessun articolo inviato ai cantieri",
+    no_items_to_warehouses: "Nessun articolo inviato ai magazzini",
+    all_items: "Tutti gli Articoli",
+    invoice: "Fattura",
+    confirm_delete_invoice: "Sei sicuro di voler eliminare questa fattura? I materiali verranno rimossi anche dai cantieri/magazzini.",
+    
+    // Situazione SAL
+    situazione_sal: "Situazione (SAL)",
+    situazione_description: "Attiva per generare un numero progressivo separato per questo cantiere (es. SAL 1, SAL 2...)",
+    
     // Dashboard Financial Charts
     stock_value: "Valore Stock",
     sales_6m: "Vendite 6 Mesi",
@@ -1133,6 +1146,19 @@ const translations = {
     file: "Skedari",
     item: "Artikulli",
     
+    // Purchase Invoice Detail Page
+    sent_to_sites: "Dërguar në Kantiere",
+    sent_to_warehouses: "Dërguar në Magazina",
+    no_items_to_sites: "Asnjë artikull i dërguar në kantiere",
+    no_items_to_warehouses: "Asnjë artikull i dërguar në magazina",
+    all_items: "Të gjithë Artikujt",
+    invoice: "Fatura",
+    confirm_delete_invoice: "Jeni të sigurt që dëshironi të fshini këtë faturë? Materialet do të hiqen edhe nga kantieret/magazinat.",
+    
+    // Situazione SAL
+    situazione_sal: "Situatë (SAL)",
+    situazione_description: "Aktivizo për të gjeneruar një numër progresiv të veçantë për këtë kantier (p.sh. SAL 1, SAL 2...)",
+    
     // Dashboard Financial Charts
     stock_value: "Vlera e Stokut",
     sales_6m: "Shitjet 6 Muaj",
@@ -1709,6 +1735,19 @@ const translations = {
     upload_error: "Upload error",
     file: "File",
     item: "Item",
+    
+    // Purchase Invoice Detail Page
+    sent_to_sites: "Sent to Sites",
+    sent_to_warehouses: "Sent to Warehouses",
+    no_items_to_sites: "No items sent to sites",
+    no_items_to_warehouses: "No items sent to warehouses",
+    all_items: "All Items",
+    invoice: "Invoice",
+    confirm_delete_invoice: "Are you sure you want to delete this invoice? Materials will also be removed from sites/warehouses.",
+    
+    // Situazione SAL
+    situazione_sal: "Progress Statement (SAL)",
+    situazione_description: "Enable to generate a separate progressive number for this site (e.g., SAL 1, SAL 2...)",
     
     // Dashboard Financial Charts
     stock_value: "Stock Value",

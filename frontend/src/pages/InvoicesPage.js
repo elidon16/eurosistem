@@ -48,6 +48,7 @@ const InvoicesPage = () => {
     invoice_type: 'F', // F = Fornitura, FV = Fornitura + Manodopera
     labor_hours: 0,
     labor_rate: 25,
+    is_situazione: false, // SAL - Stato Avanzamento Lavori
     items: [{ description: '', quantity: 1, unit_price: 0, unit: 'pz' }]
   });
 
@@ -158,6 +159,7 @@ const InvoicesPage = () => {
       admin_costs_enabled: false,
       admin_costs_rate: 5,
       currency: 'EUR',
+      is_situazione: false,
       items: [{ description: '', quantity: 1, unit_price: 0, unit: 'pz' }]
     });
   };
@@ -426,6 +428,26 @@ const InvoicesPage = () => {
         </div>
       </div>
 
+      {/* Situazione (SAL) Option */}
+      <div className="flex items-center gap-3 p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg">
+        <input
+          type="checkbox"
+          id="is_situazione"
+          checked={formData.is_situazione}
+          onChange={(e) => setFormData({...formData, is_situazione: e.target.checked})}
+          className="w-5 h-5 rounded border-amber-300 text-amber-600 focus:ring-amber-500"
+          data-testid="is-situazione-checkbox"
+        />
+        <div>
+          <Label htmlFor="is_situazione" className="font-semibold text-amber-700 dark:text-amber-400 cursor-pointer">
+            {t('situazione_sal') || 'Situazione (SAL)'}
+          </Label>
+          <p className="text-sm text-amber-600 dark:text-amber-500">
+            {t('situazione_description') || 'Attiva per generare un numero progressivo separato per questo cantiere (es. SAL 1, SAL 2...)'}
+          </p>
+        </div>
+      </div>
+
       {/* Labor Section (only for FV type) */}
       {formData.invoice_type === 'FV' && (
         <div className="p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-sm">
@@ -684,8 +706,13 @@ const InvoicesPage = () => {
                       <FileText className="w-6 h-6 text-brand-orange" />
                     </div>
                     <div>
-                      <h3 className="font-manrope font-bold text-slate-800 dark:text-white">
+                      <h3 className="font-manrope font-bold text-slate-800 dark:text-white flex items-center gap-2">
                         {fattura.number}
+                        {fattura.is_situazione && fattura.situazione_number && (
+                          <Badge className="bg-amber-500 text-white text-xs">
+                            SAL {fattura.situazione_number}
+                          </Badge>
+                        )}
                       </h3>
                       <p className="text-sm text-slate-500">{fattura.cantiere_name || fattura.client_name}</p>
                       <p className="text-xs text-slate-400">{new Date(fattura.created_at).toLocaleDateString()}</p>
