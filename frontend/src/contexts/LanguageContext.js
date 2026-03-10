@@ -564,6 +564,17 @@ const translations = {
     no_received_materials: "Nessun materiale ricevuto da fatture acquisto",
     add_from_purchase_invoices: "Aggiungi materiali dalle fatture di acquisto",
     from: "da",
+    
+    // AI Assistant
+    ai_assistant: "Assistente IA",
+    ai_suggestions: "Suggerimenti IA",
+    chat_with_ai: "Chatta con IA",
+    clear_history: "Cancella",
+    confirm_clear_history: "Vuoi eliminare la cronologia della chat?",
+    history_cleared: "Cronologia eliminata",
+    type_message: "Scrivi un messaggio...",
+    thinking: "Sto pensando...",
+    ai_disclaimer: "L'IA analizza i dati aziendali per fornirti consigli personalizzati",
   },
   
   al: {
@@ -1126,6 +1137,17 @@ const translations = {
     no_received_materials: "Nuk ka materiale të marra nga faturat e blerjes",
     add_from_purchase_invoices: "Shto materiale nga faturat e blerjes",
     from: "nga",
+    
+    // AI Assistant
+    ai_assistant: "Asistenti IA",
+    ai_suggestions: "Sugjerimet IA",
+    chat_with_ai: "Bisedo me IA",
+    clear_history: "Pastro",
+    confirm_clear_history: "Dëshironi të fshini historikun e bisedës?",
+    history_cleared: "Historiku u fshi",
+    type_message: "Shkruaj një mesazh...",
+    thinking: "Po mendoj...",
+    ai_disclaimer: "IA analizon të dhënat e biznesit për të dhënë këshilla të personalizuara",
   },
   
   en: {
@@ -1688,6 +1710,17 @@ const translations = {
     no_received_materials: "No materials received from purchase invoices",
     add_from_purchase_invoices: "Add materials from purchase invoices",
     from: "from",
+    
+    // AI Assistant
+    ai_assistant: "AI Assistant",
+    ai_suggestions: "AI Suggestions",
+    chat_with_ai: "Chat with AI",
+    clear_history: "Clear",
+    confirm_clear_history: "Do you want to clear the chat history?",
+    history_cleared: "History cleared",
+    type_message: "Type a message...",
+    thinking: "Thinking...",
+    ai_disclaimer: "AI analyzes business data to provide personalized advice",
   }
 };
 

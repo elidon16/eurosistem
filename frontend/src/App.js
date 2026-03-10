@@ -28,6 +28,7 @@ import AttendanceReportPage from "./pages/AttendanceReportPage";
 import SuppliersPage from "./pages/SuppliersPage";
 import WarehousesPage from "./pages/WarehousesPage";
 import PurchaseInvoicesPage from "./pages/PurchaseInvoicesPage";
+import AIAssistantPage from "./pages/AIAssistantPage";
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
   const { isAuthenticated, user, loading } = useAuth();
@@ -204,6 +205,12 @@ function AppRoutes() {
       <Route path="/purchase-invoices" element={
         <ProtectedRoute allowedRoles={['dirigente', 'finanze']}>
           <PurchaseInvoicesPage />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/ai-assistant" element={
+        <ProtectedRoute allowedRoles={['dirigente', 'finanze']}>
+          <AIAssistantPage />
         </ProtectedRoute>
       } />
       

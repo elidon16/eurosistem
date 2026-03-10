@@ -9,7 +9,7 @@ import { Badge } from '../components/ui/badge';
 import { 
   Building2, Users, Package, MessageSquare, TrendingUp, 
   AlertTriangle, Clock, Euro, ChevronRight, Plus, Warehouse,
-  ShoppingCart, DollarSign
+  ShoppingCart, DollarSign, Bot, Sparkles, Lightbulb, CheckCircle, Info
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { 
@@ -25,6 +25,7 @@ const SupervisorDashboard = () => {
   const navigate = useNavigate();
   const [stats, setStats] = useState(null);
   const [financialStats, setFinancialStats] = useState(null);
+  const [aiSuggestions, setAiSuggestions] = useState(null);
   const [cantieri, setCantieri] = useState([]);
   const [materialiPending, setMaterialiPending] = useState([]);
   const [recentFeedback, setRecentFeedback] = useState([]);
@@ -48,6 +49,7 @@ const SupervisorDashboard = () => {
       // Add financial stats request for dirigente/finanze
       if (canViewFinancials) {
         requests.push(axios.get(`${API}/stats/financial-dashboard`));
+        requests.push(axios.get(`${API}/ai/suggestions`).catch(() => ({ data: null })));
       }
       
       const results = await Promise.all(requests);
@@ -59,6 +61,9 @@ const SupervisorDashboard = () => {
       
       if (canViewFinancials && results[4]) {
         setFinancialStats(results[4].data);
+      }
+      if (canViewFinancials && results[5]?.data) {
+        setAiSuggestions(results[5].data);
       }
     } catch (err) {
       console.error('Error fetching dashboard data:', err);
@@ -448,6 +453,62 @@ const SupervisorDashboard = () => {
             </Card>
           </div>
         </div>
+      )}
+
+      {/* AI Suggestions Widget - Only for Dirigente/Finanze */}
+      {canViewFinancials && aiSuggestions?.suggestions && (
+        <Card className="bg-gradient-to-br from-purple-50 to-blue-50 dark:from-purple-900/20 dark:to-blue-900/20 border border-purple-200 dark:border-purple-800 rounded-sm">
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between">
+              <CardTitle className="font-barlow text-lg font-bold text-purple-800 dark:text-purple-200 uppercase tracking-tight flex items-center gap-2">
+                <Bot className="w-5 h-5" />
+                {t('ai_suggestions') || 'Suggerimenti IA'}
+                <Sparkles className="w-4 h-4 text-yellow-500" />
+              </CardTitle>
+              <Button 
+                variant="outline" 
+                size="sm"
+                onClick={() => navigate('/ai-assistant')}
+                className="border-purple-300 text-purple-700 hover:bg-purple-100"
+              >
+                <MessageSquare className="w-4 h-4 mr-1" />
+                {t('chat_with_ai') || 'Chatta con IA'}
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+              {aiSuggestions.suggestions.map((suggestion, idx) => {
+                const icons = {
+                  warning: <AlertTriangle className="w-5 h-5 text-amber-500" />,
+                  success: <CheckCircle className="w-5 h-5 text-green-500" />,
+                  info: <Info className="w-5 h-5 text-blue-500" />,
+                  tip: <Lightbulb className="w-5 h-5 text-yellow-500" />
+                };
+                const colors = {
+                  warning: 'bg-amber-50 border-amber-200 dark:bg-amber-900/20 dark:border-amber-800',
+                  success: 'bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-800',
+                  info: 'bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-800',
+                  tip: 'bg-yellow-50 border-yellow-200 dark:bg-yellow-900/20 dark:border-yellow-800'
+                };
+                return (
+                  <div 
+                    key={idx}
+                    className={`p-3 rounded-lg border ${colors[suggestion.type] || colors.info}`}
+                  >
+                    <div className="flex items-start gap-2">
+                      {icons[suggestion.type] || icons.info}
+                      <div className="flex-1 min-w-0">
+                        <p className="font-semibold text-sm text-slate-800 dark:text-white">{suggestion.title}</p>
+                        <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">{suggestion.message}</p>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
       )}
 
       {/* Bottom Row - Lists */}

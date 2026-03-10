@@ -4212,6 +4212,267 @@ async def upload_fattura_acquisto(
         "message": f"Trovati {len(parsed_items)} articoli"
     }
 
+# ============ AI ASSISTANT ============
+
+from emergentintegrations.llm.chat import LlmChat, UserMessage
+
+EMERGENT_LLM_KEY = os.environ.get('EMERGENT_LLM_KEY')
+
+class AIChatRequest(BaseModel):
+    message: str
+    session_id: Optional[str] = None
+
+class AIAnalysisRequest(BaseModel):
+    analysis_type: str  # "financial", "cantieri", "suppliers", "general"
+
+async def get_business_context():
+    """Gather all business data for AI context"""
+    
+    # Get summary data
+    cantieri = await db.cantieri.find({}, {"_id": 0}).to_list(100)
+    cantieri_attivi = [c for c in cantieri if c.get("status") == "attivo"]
+    cantieri_completati = [c for c in cantieri if c.get("progress", 0) == 100]
+    
+    fornitori = await db.fornitori.find({}, {"_id": 0}).to_list(100)
+    
+    # Financial data - last 6 months
+    six_months_ago = (datetime.now(timezone.utc) - timedelta(days=180)).isoformat()
+    
+    fatture_vendita = await db.fatture.find(
+        {"status": {"$ne": "cancelled"}},
+        {"_id": 0, "total": 1, "status": 1, "currency": 1}
+    ).to_list(1000)
+    
+    fatture_acquisto = await db.fatture_acquisto.find(
+        {},
+        {"_id": 0, "subtotal": 1, "status": 1, "fornitore_name": 1}
+    ).to_list(1000)
+    
+    costi_fissi = await db.fixed_costs.find({}, {"_id": 0, "amount": 1, "category": 1}).to_list(1000)
+    
+    # Stock
+    stock = await db.stock.find({}, {"_id": 0}).to_list(1000)
+    stock_value = sum(s.get("quantity", 0) * s.get("unit_price", 0) for s in stock)
+    
+    # Employees
+    users = await db.users.find({"active": True}, {"_id": 0, "role": 1}).to_list(100)
+    operai = [u for u in users if u.get("role") == "operaio"]
+    
+    # Calculate totals
+    totale_vendite = sum(f.get("total", 0) for f in fatture_vendita)
+    totale_acquisti = sum(f.get("subtotal", 0) for f in fatture_acquisto)
+    totale_costi_fissi = sum(c.get("amount", 0) for c in costi_fissi)
+    fatture_non_pagate = [f for f in fatture_vendita if f.get("status") != "paid"]
+    
+    # Acquisti per fornitore
+    acquisti_per_fornitore = {}
+    for f in fatture_acquisto:
+        nome = f.get("fornitore_name", "N/A")
+        acquisti_per_fornitore[nome] = acquisti_per_fornitore.get(nome, 0) + f.get("subtotal", 0)
+    
+    context = f"""
+DATI AZIENDALI EURO SISTEM (Impianti Elettrici):
+
+📊 PANORAMICA GENERALE:
+- Cantieri attivi: {len(cantieri_attivi)}
+- Cantieri completati: {len(cantieri_completati)}
+- Totale cantieri: {len(cantieri)}
+- Fornitori registrati: {len(fornitori)}
+- Operai attivi: {len(operai)}
+- Dipendenti totali: {len(users)}
+
+💰 SITUAZIONE FINANZIARIA:
+- Totale Vendite (fatture): €{totale_vendite:,.2f}
+- Totale Acquisti (fatture): €{totale_acquisti:,.2f}
+- Costi Fissi: €{totale_costi_fissi:,.2f}
+- MARGINE LORDO: €{totale_vendite - totale_acquisti:,.2f}
+- MARGINE NETTO (dopo costi fissi): €{totale_vendite - totale_acquisti - totale_costi_fissi:,.2f}
+- Fatture non pagate: {len(fatture_non_pagate)} (€{sum(f.get('total', 0) for f in fatture_non_pagate):,.2f})
+- Valore Stock in magazzino: €{stock_value:,.2f}
+
+🏗️ CANTIERI ATTIVI:
+"""
+    for c in cantieri_attivi[:10]:
+        context += f"- {c.get('name', 'N/A')}: {c.get('progress', 0)}% completato\n"
+    
+    context += f"""
+📦 TOP FORNITORI PER ACQUISTI:
+"""
+    for nome, totale in sorted(acquisti_per_fornitore.items(), key=lambda x: -x[1])[:5]:
+        context += f"- {nome}: €{totale:,.2f}\n"
+    
+    return context
+
+@api_router.post("/ai/chat")
+async def ai_chat(request: AIChatRequest, user: dict = Depends(get_current_user)):
+    """Chat with AI assistant"""
+    if not EMERGENT_LLM_KEY:
+        raise HTTPException(status_code=500, detail="AI non configurata")
+    
+    # Get business context
+    business_context = await get_business_context()
+    
+    # Get or create session
+    session_id = request.session_id or f"user_{user['id']}_{datetime.now().strftime('%Y%m%d')}"
+    
+    # Get chat history from DB
+    chat_history = await db.ai_chat_history.find(
+        {"session_id": session_id},
+        {"_id": 0}
+    ).sort("created_at", 1).to_list(50)
+    
+    # Build system message
+    system_message = f"""Sei l'assistente IA di EURO SISTEM, un'azienda di impianti elettrici in Albania.
+Il tuo ruolo è:
+1. Analizzare i dati aziendali e fornire consigli utili
+2. Rispondere a domande su cantieri, fornitori, finanze
+3. Suggerire ottimizzazioni e miglioramenti
+4. Segnalare problemi o anomalie nei dati
+
+Rispondi SEMPRE in italiano. Sii conciso ma completo.
+Usa emoji per rendere le risposte più leggibili.
+
+{business_context}
+
+L'utente che ti sta parlando è: {user.get('full_name', user['username'])} (Ruolo: {user['role']})
+"""
+    
+    try:
+        chat = LlmChat(
+            api_key=EMERGENT_LLM_KEY,
+            session_id=session_id,
+            system_message=system_message
+        ).with_model("openai", "gpt-5.2")
+        
+        # Add history to chat context
+        for msg in chat_history[-10:]:  # Last 10 messages
+            if msg.get("role") == "user":
+                chat.messages.append({"role": "user", "content": msg["content"]})
+            else:
+                chat.messages.append({"role": "assistant", "content": msg["content"]})
+        
+        # Send message
+        user_message = UserMessage(text=request.message)
+        response = await chat.send_message(user_message)
+        
+        # Save to history
+        await db.ai_chat_history.insert_one({
+            "session_id": session_id,
+            "user_id": user["id"],
+            "role": "user",
+            "content": request.message,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        })
+        await db.ai_chat_history.insert_one({
+            "session_id": session_id,
+            "user_id": user["id"],
+            "role": "assistant",
+            "content": response,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        })
+        
+        return {
+            "response": response,
+            "session_id": session_id
+        }
+    
+    except Exception as e:
+        logger.error(f"AI Chat error: {e}")
+        raise HTTPException(status_code=500, detail=f"Errore AI: {str(e)}")
+
+@api_router.get("/ai/chat-history/{session_id}")
+async def get_ai_chat_history(session_id: str, user: dict = Depends(get_current_user)):
+    """Get chat history for a session"""
+    history = await db.ai_chat_history.find(
+        {"session_id": session_id},
+        {"_id": 0}
+    ).sort("created_at", 1).to_list(100)
+    return history
+
+@api_router.get("/ai/suggestions")
+async def get_ai_suggestions(user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Get AI-generated suggestions for the dashboard"""
+    if not EMERGENT_LLM_KEY:
+        raise HTTPException(status_code=500, detail="AI non configurata")
+    
+    # Check cache (suggestions generated in last hour)
+    cached = await db.ai_suggestions_cache.find_one(
+        {"created_at": {"$gte": (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()}},
+        {"_id": 0}
+    )
+    if cached:
+        return cached
+    
+    business_context = await get_business_context()
+    
+    system_message = f"""Sei un consulente aziendale esperto. Analizza i dati di EURO SISTEM e genera ESATTAMENTE 4 suggerimenti/consigli brevi e azionabili.
+
+{business_context}
+
+FORMATO RISPOSTA (JSON array):
+[
+  {{"type": "warning|success|info|tip", "title": "Titolo breve", "message": "Descrizione in 1-2 frasi"}},
+  ...
+]
+
+Tipi:
+- warning: Problemi o rischi da affrontare
+- success: Cose che vanno bene, da mantenere
+- info: Informazioni utili
+- tip: Suggerimenti per migliorare
+
+Rispondi SOLO con il JSON, nient'altro.
+"""
+    
+    try:
+        chat = LlmChat(
+            api_key=EMERGENT_LLM_KEY,
+            session_id="suggestions_" + datetime.now().strftime('%Y%m%d%H'),
+            system_message=system_message
+        ).with_model("openai", "gpt-5.2")
+        
+        user_message = UserMessage(text="Genera i 4 suggerimenti per il dashboard basandoti sui dati forniti.")
+        response = await chat.send_message(user_message)
+        
+        # Parse JSON response
+        try:
+            # Clean response (remove markdown code blocks if present)
+            clean_response = response.strip()
+            if clean_response.startswith("```"):
+                clean_response = clean_response.split("```")[1]
+                if clean_response.startswith("json"):
+                    clean_response = clean_response[4:]
+            suggestions = json.loads(clean_response)
+        except:
+            suggestions = [
+                {"type": "info", "title": "Analisi in corso", "message": "L'assistente sta analizzando i tuoi dati..."}
+            ]
+        
+        # Cache the result
+        result = {
+            "suggestions": suggestions,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.ai_suggestions_cache.delete_many({})
+        await db.ai_suggestions_cache.insert_one(result)
+        
+        return result
+    
+    except Exception as e:
+        logger.error(f"AI Suggestions error: {e}")
+        return {
+            "suggestions": [
+                {"type": "info", "title": "Assistente IA", "message": "Suggerimenti temporaneamente non disponibili"}
+            ],
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+
+@api_router.delete("/ai/chat-history/{session_id}")
+async def clear_ai_chat_history(session_id: str, user: dict = Depends(get_current_user)):
+    """Clear chat history for a session"""
+    await db.ai_chat_history.delete_many({"session_id": session_id})
+    return {"message": "Cronologia eliminata"}
+
 # ============ MAIN ============
 
 app.include_router(api_router)
