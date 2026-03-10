@@ -956,6 +956,53 @@ async def get_fattura(fattura_id: str, user: dict = Depends(require_role("dirige
         raise HTTPException(status_code=404, detail="Fattura non trovata")
     return FatturaResponse(**fattura)
 
+@api_router.put("/fatture/{fattura_id}")
+async def update_fattura(fattura_id: str, data: dict, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Update an existing invoice"""
+    existing = await db.fatture.find_one({"id": fattura_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Fattura non trovata")
+    
+    update_data = {
+        "cantiere_id": data.get("cantiere_id", existing.get("cantiere_id")),
+        "client_name": data.get("client_name", existing.get("client_name")),
+        "client_address": data.get("client_address", existing.get("client_address")),
+        "client_vat": data.get("client_vat", existing.get("client_vat")),
+        "items": data.get("items", existing.get("items")),
+        "subtotal": data.get("subtotal", existing.get("subtotal")),
+        "tax_rate": data.get("tax_rate", existing.get("tax_rate")),
+        "tax_amount": data.get("tax_amount", existing.get("tax_amount")),
+        "admin_costs_amount": data.get("admin_costs_amount", 0),
+        "total": data.get("total", existing.get("total")),
+        "currency": data.get("currency", existing.get("currency", "EUR")),
+        "notes": data.get("notes", existing.get("notes")),
+        "due_date": data.get("due_date", existing.get("due_date")),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    # Update cantiere name if cantiere_id changed
+    if update_data["cantiere_id"]:
+        cantiere = await db.cantieri.find_one({"id": update_data["cantiere_id"]}, {"_id": 0, "name": 1})
+        if cantiere:
+            update_data["cantiere_name"] = cantiere["name"]
+    
+    await db.fatture.update_one({"id": fattura_id}, {"$set": update_data})
+    return {"message": "Fattura aggiornata"}
+
+@api_router.delete("/fatture/{fattura_id}")
+async def delete_fattura(fattura_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Delete an invoice (only drafts can be deleted by finanze, dirigente can delete any)"""
+    fattura = await db.fatture.find_one({"id": fattura_id}, {"_id": 0})
+    if not fattura:
+        raise HTTPException(status_code=404, detail="Fattura non trovata")
+    
+    # Only dirigente can delete non-draft invoices
+    if fattura.get("status") != "draft" and user["role"] != "dirigente":
+        raise HTTPException(status_code=403, detail="Solo il Dirigente può eliminare fatture non in bozza")
+    
+    await db.fatture.delete_one({"id": fattura_id})
+    return {"message": "Fattura eliminata"}
+
 @api_router.get("/fatture/{fattura_id}/export/pdf")
 async def export_fattura_pdf(fattura_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
     """Export invoice as PDF"""
@@ -1237,10 +1284,22 @@ async def generate_monthly_draft(data: dict, user: dict = Depends(require_role("
     if not cantiere:
         raise HTTPException(status_code=404, detail="Cantiere non trovato")
     
-    # Get current month materials
+    # Get current month
     now = datetime.now(timezone.utc)
     start_of_month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    month_year = now.strftime('%Y-%m')
     
+    # Check if draft already exists for this cantiere/month
+    existing_draft = await db.fatture.find_one({
+        "cantiere_id": cantiere_id,
+        "status": "draft",
+        "month_year": month_year
+    }, {"_id": 0})
+    
+    if existing_draft:
+        return {"items_count": 0, "already_exists": True, "message": f"Bozza già esistente per {month_year}. Elimina prima quella esistente."}
+    
+    # Get materials for this month
     materials = await db.materiali.find({
         "cantiere_id": cantiere_id,
         "created_at": {"$gte": start_of_month.isoformat()}
@@ -1249,12 +1308,23 @@ async def generate_monthly_draft(data: dict, user: dict = Depends(require_role("
     if not materials:
         return {"items_count": 0, "message": "Nessun materiale questo mese"}
     
+    # Check if preventivo exists to use sell prices
+    has_preventivo = bool(cantiere.get("preventivo_items"))
+    use_cost_prices = not has_preventivo
+    
     # Create invoice items from materials
     items = []
     for m in materials:
         # Try to find product price
         product = await db.prodotti.find_one({"name": {"$regex": m.get("name", ""), "$options": "i"}}, {"_id": 0})
-        unit_price = product.get("sell_price") or product.get("cost_price") if product else 0
+        
+        if product:
+            if has_preventivo and product.get("sell_price"):
+                unit_price = product.get("sell_price")
+            else:
+                unit_price = product.get("cost_price", 0)
+        else:
+            unit_price = 0
         
         items.append({
             "description": m.get("name", "Materiale"),
@@ -1287,8 +1357,10 @@ async def generate_monthly_draft(data: dict, user: dict = Depends(require_role("
         "tax_amount": tax_amount,
         "total": total,
         "currency": "EUR",
-        "notes": f"Bozza automatica - {now.strftime('%B %Y')}",
+        "notes": f"Bozza automatica - {now.strftime('%B %Y')}" + (" (PREZZI COSTO - nessun preventivo)" if use_cost_prices else ""),
         "status": "draft",
+        "month_year": month_year,
+        "use_cost_prices": use_cost_prices,
         "due_date": "",
         "created_at": now.isoformat()
     }

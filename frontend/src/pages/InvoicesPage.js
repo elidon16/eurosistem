@@ -10,10 +10,11 @@ import { Textarea } from '../components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Badge } from '../components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
+import { ScrollArea } from '../components/ui/scroll-area';
 import { 
   FileText, Plus, Building2, Euro, Calendar, Download,
-  Send, CheckCircle, Clock, Trash2, RefreshCw, AlertCircle
+  Send, CheckCircle, Clock, Trash2, RefreshCw, AlertCircle,
+  Eye, Edit, X, FileSpreadsheet
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -26,8 +27,11 @@ const InvoicesPage = () => {
   const [cantieri, setCantieri] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showNewDialog, setShowNewDialog] = useState(false);
+  const [showViewDialog, setShowViewDialog] = useState(false);
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  const [selectedFattura, setSelectedFattura] = useState(null);
   const [statusFilter, setStatusFilter] = useState('all');
-  const [exchangeRate, setExchangeRate] = useState(100); // Default 1€ = 100 Lek
+  const [exchangeRate, setExchangeRate] = useState(100);
   
   // Form state
   const [formData, setFormData] = useState({
@@ -75,35 +79,6 @@ const InvoicesPage = () => {
     }
   };
 
-  const handleCantiereChange = (cantiereId) => {
-    const cantiere = cantieri.find(c => c.id === cantiereId);
-    if (cantiere) {
-      setFormData({
-        ...formData,
-        cantiere_id: cantiereId,
-        client_name: cantiere.client_name
-      });
-    }
-  };
-
-  const addItem = () => {
-    setFormData({
-      ...formData,
-      items: [...formData.items, { description: '', quantity: 1, unit_price: 0, unit: 'pz' }]
-    });
-  };
-
-  const removeItem = (index) => {
-    const newItems = formData.items.filter((_, i) => i !== index);
-    setFormData({ ...formData, items: newItems });
-  };
-
-  const updateItem = (index, field, value) => {
-    const newItems = [...formData.items];
-    newItems[index][field] = value;
-    setFormData({ ...formData, items: newItems });
-  };
-
   const calculateTotal = () => {
     const subtotal = formData.items.reduce((sum, item) => 
       sum + (item.quantity * item.unit_price), 0
@@ -118,33 +93,112 @@ const InvoicesPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const totals = calculateTotal();
+    
     try {
-      await axios.post(`${API}/fatture`, formData);
+      await axios.post(`${API}/fatture`, {
+        ...formData,
+        subtotal: totals.subtotal,
+        tax_rate: totals.ivaRate,
+        tax_amount: totals.tax,
+        admin_costs_amount: totals.adminCosts,
+        total: totals.total
+      });
       toast.success(t('saved_successfully'));
       setShowNewDialog(false);
-      setFormData({
-        cantiere_id: '',
-        client_name: '',
-        client_address: '',
-        client_vat: '',
-        due_date: '',
-        notes: '',
-        iva_rate: 20,
-        admin_costs_enabled: false,
-        admin_costs_rate: 5,
-        currency: 'EUR',
-        items: [{ description: '', quantity: 1, unit_price: 0, unit: 'pz' }]
-      });
+      resetForm();
       fetchData();
     } catch (err) {
       toast.error(t('error'));
     }
   };
 
+  const handleUpdateFattura = async () => {
+    if (!selectedFattura) return;
+    const totals = calculateTotal();
+    
+    try {
+      await axios.put(`${API}/fatture/${selectedFattura.id}`, {
+        ...formData,
+        subtotal: totals.subtotal,
+        tax_rate: totals.ivaRate,
+        tax_amount: totals.tax,
+        admin_costs_amount: totals.adminCosts,
+        total: totals.total
+      });
+      toast.success(t('saved_successfully'));
+      setShowEditDialog(false);
+      setSelectedFattura(null);
+      resetForm();
+      fetchData();
+    } catch (err) {
+      toast.error(t('error'));
+    }
+  };
+
+  const resetForm = () => {
+    setFormData({
+      cantiere_id: '',
+      client_name: '',
+      client_address: '',
+      client_vat: '',
+      due_date: '',
+      notes: '',
+      iva_rate: 20,
+      admin_costs_enabled: false,
+      admin_costs_rate: 5,
+      currency: 'EUR',
+      items: [{ description: '', quantity: 1, unit_price: 0, unit: 'pz' }]
+    });
+  };
+
+  const openEditDialog = (fattura) => {
+    setSelectedFattura(fattura);
+    setFormData({
+      cantiere_id: fattura.cantiere_id || '',
+      client_name: fattura.client_name || '',
+      client_address: fattura.client_address || '',
+      client_vat: fattura.client_vat || '',
+      due_date: fattura.due_date || '',
+      notes: fattura.notes || '',
+      iva_rate: fattura.tax_rate || 20,
+      admin_costs_enabled: fattura.admin_costs_amount > 0,
+      admin_costs_rate: fattura.admin_costs_rate || 5,
+      currency: fattura.currency || 'EUR',
+      items: fattura.items || [{ description: '', quantity: 1, unit_price: 0, unit: 'pz' }]
+    });
+    setShowEditDialog(true);
+  };
+
+  const openViewDialog = (fattura) => {
+    setSelectedFattura(fattura);
+    setShowViewDialog(true);
+  };
+
+  const addItem = () => {
+    setFormData({
+      ...formData,
+      items: [...formData.items, { description: '', quantity: 1, unit_price: 0, unit: 'pz' }]
+    });
+  };
+
+  const removeItem = (index) => {
+    if (formData.items.length > 1) {
+      setFormData({
+        ...formData,
+        items: formData.items.filter((_, i) => i !== index)
+      });
+    }
+  };
+
+  const updateItem = (index, field, value) => {
+    const newItems = [...formData.items];
+    newItems[index][field] = value;
+    setFormData({ ...formData, items: newItems });
+  };
+
   const updateStatus = async (id, status) => {
-    // Solo Dirigente può cambiare direttamente lo status a paid/klering
     if ((status === 'paid' || status === 'klering') && !isDirigente) {
-      // Finanze può richiedere ma non cambiare direttamente
       if (isFinanze) {
         try {
           await axios.post(`${API}/fatture/${id}/request-status-change`, { requested_status: status });
@@ -168,6 +222,17 @@ const InvoicesPage = () => {
     }
   };
 
+  const deleteFattura = async (id) => {
+    if (!window.confirm(t('delete_confirm'))) return;
+    try {
+      await axios.delete(`${API}/fatture/${id}`);
+      toast.success(t('deleted'));
+      fetchData();
+    } catch (err) {
+      toast.error(t('error'));
+    }
+  };
+
   const approveStatusChange = async (id) => {
     try {
       await axios.post(`${API}/fatture/${id}/approve-status-change`);
@@ -184,11 +249,57 @@ const InvoicesPage = () => {
       if (res.data.items_count > 0) {
         toast.success(t('draft_generated'));
         fetchData();
+      } else if (res.data.already_exists) {
+        toast.warning('Bozza già esistente per questo mese. Elimina prima quella esistente.');
       } else {
         toast.info(t('no_materials_this_month'));
       }
     } catch (err) {
-      toast.error(t('error'));
+      if (err.response?.data?.detail?.includes('già esiste')) {
+        toast.warning('Bozza già esistente per questo mese');
+      } else {
+        toast.error(t('error'));
+      }
+    }
+  };
+
+  const exportPDF = async (fatturaId) => {
+    try {
+      const response = await axios.get(`${API}/fatture/${fatturaId}/export/pdf`, {
+        responseType: 'blob'
+      });
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `Fattura_${fatturaId}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      toast.success('PDF scaricato');
+    } catch (err) {
+      console.error('PDF export error:', err);
+      toast.error('Errore export PDF');
+    }
+  };
+
+  const exportExcel = async (fatturaId) => {
+    try {
+      const response = await axios.get(`${API}/fatture/${fatturaId}/export/excel`, {
+        responseType: 'blob'
+      });
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `Fattura_${fatturaId}.xlsx`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      toast.success('Excel scaricato');
+    } catch (err) {
+      console.error('Excel export error:', err);
+      toast.error('Errore export Excel');
     }
   };
 
@@ -205,7 +316,7 @@ const InvoicesPage = () => {
     }
     switch (status) {
       case 'draft': return <Badge variant="secondary">{t('draft')}</Badge>;
-      case 'sent': return <Badge className="bg-brand-blue">{t('sent')}</Badge>;
+      case 'sent': return <Badge className="bg-brand-orange">{t('sent')}</Badge>;
       case 'paid': return <Badge className="bg-emerald-500">{t('paid')}</Badge>;
       case 'klering': return <Badge className="bg-purple-500">{t('klering')}</Badge>;
       default: return <Badge variant="secondary">{status}</Badge>;
@@ -221,10 +332,220 @@ const InvoicesPage = () => {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="animate-spin w-8 h-8 border-4 border-brand-blue border-t-transparent rounded-full"></div>
+        <div className="animate-spin w-8 h-8 border-4 border-brand-orange border-t-transparent rounded-full"></div>
       </div>
     );
   }
+
+  // Form Component (reused for create and edit)
+  const InvoiceForm = ({ isEdit = false }) => (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <Label>{t('cantieri')} *</Label>
+          <Select value={formData.cantiere_id} onValueChange={(v) => {
+            const cantiere = cantieri.find(c => c.id === v);
+            setFormData({
+              ...formData, 
+              cantiere_id: v,
+              client_name: cantiere?.client_name || formData.client_name
+            });
+          }}>
+            <SelectTrigger>
+              <SelectValue placeholder={t('select_cantiere')} />
+            </SelectTrigger>
+            <SelectContent>
+              {cantieri.map((c) => (
+                <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Label>{t('client')}</Label>
+          <Input
+            value={formData.client_name}
+            onChange={(e) => setFormData({...formData, client_name: e.target.value})}
+          />
+        </div>
+        <div>
+          <Label>{t('address')}</Label>
+          <Input
+            value={formData.client_address}
+            onChange={(e) => setFormData({...formData, client_address: e.target.value})}
+          />
+        </div>
+        <div>
+          <Label>P.IVA</Label>
+          <Input
+            value={formData.client_vat}
+            onChange={(e) => setFormData({...formData, client_vat: e.target.value})}
+          />
+        </div>
+        <div>
+          <Label>{t('due_date')}</Label>
+          <Input
+            type="date"
+            value={formData.due_date}
+            onChange={(e) => setFormData({...formData, due_date: e.target.value})}
+          />
+        </div>
+        <div>
+          <Label>{t('currency')}</Label>
+          <Select value={formData.currency} onValueChange={(v) => setFormData({...formData, currency: v})}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="EUR">{t('euro')}</SelectItem>
+              <SelectItem value="ALL">{t('lek')}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      {/* Items */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <Label className="text-lg">{t('invoice_items')}</Label>
+          <Button type="button" variant="outline" size="sm" onClick={addItem}>
+            <Plus className="w-4 h-4 mr-1" /> {t('add_invoice_item')}
+          </Button>
+        </div>
+        
+        {formData.items.map((item, index) => (
+          <div key={index} className="grid grid-cols-12 gap-2 items-end p-3 bg-slate-50 dark:bg-slate-800 rounded-sm">
+            <div className="col-span-5">
+              <Label className="text-xs">{t('description')}</Label>
+              <Input
+                value={item.description}
+                onChange={(e) => updateItem(index, 'description', e.target.value)}
+                placeholder={t('description')}
+              />
+            </div>
+            <div className="col-span-2">
+              <Label className="text-xs">{t('quantity')}</Label>
+              <Input
+                type="number"
+                value={item.quantity}
+                onChange={(e) => updateItem(index, 'quantity', parseFloat(e.target.value) || 0)}
+              />
+            </div>
+            <div className="col-span-2">
+              <Label className="text-xs">{t('unit_price_short')}</Label>
+              <Input
+                type="number"
+                step="0.01"
+                value={item.unit_price}
+                onChange={(e) => updateItem(index, 'unit_price', parseFloat(e.target.value) || 0)}
+              />
+            </div>
+            <div className="col-span-2">
+              <Label className="text-xs">{t('total_line')}</Label>
+              <div className="h-10 flex items-center font-mono text-sm">
+                €{(item.quantity * item.unit_price).toFixed(2)}
+              </div>
+            </div>
+            <div className="col-span-1">
+              <Button type="button" variant="ghost" size="sm" onClick={() => removeItem(index)} className="text-red-500">
+                <Trash2 className="w-4 h-4" />
+              </Button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Totals */}
+      <div className="border-t pt-4 space-y-3">
+        <div className="flex justify-between text-sm">
+          <span>{t('subtotal')}</span>
+          <span className="font-mono">{formatCurrency(totals.subtotal)}</span>
+        </div>
+        <div className="flex items-center justify-between text-sm">
+          <div className="flex items-center gap-2">
+            <span>{t('iva_percentage')}</span>
+            <Input
+              type="number"
+              min="0"
+              max="100"
+              step="0.5"
+              value={formData.iva_rate}
+              onChange={(e) => setFormData({...formData, iva_rate: parseFloat(e.target.value) || 0})}
+              className="w-20 h-8 text-center"
+            />
+            <span className="text-slate-500">%</span>
+          </div>
+          <span className="font-mono">{formatCurrency(totals.tax)}</span>
+        </div>
+        
+        {/* Admin Costs */}
+        <div className="flex items-center justify-between text-sm py-2 border-t border-dashed">
+          <div className="flex items-center gap-3">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={formData.admin_costs_enabled}
+                onChange={(e) => setFormData({...formData, admin_costs_enabled: e.target.checked})}
+                className="w-4 h-4 rounded border-slate-300"
+              />
+              <span className={formData.admin_costs_enabled ? 'text-slate-800 dark:text-white' : 'text-slate-400'}>
+                {t('admin_costs')}
+              </span>
+            </label>
+            {formData.admin_costs_enabled && (
+              <div className="flex items-center gap-1">
+                <Input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.5"
+                  value={formData.admin_costs_rate}
+                  onChange={(e) => setFormData({...formData, admin_costs_rate: parseFloat(e.target.value) || 0})}
+                  className="w-20 h-8 text-center"
+                />
+                <span className="text-slate-500">%</span>
+              </div>
+            )}
+          </div>
+          <span className={`font-mono ${formData.admin_costs_enabled ? '' : 'text-slate-400'}`}>
+            {formatCurrency(totals.adminCosts)}
+          </span>
+        </div>
+        
+        <div className="flex justify-between text-lg font-bold border-t pt-2">
+          <span>{t('total')}</span>
+          <span className="font-mono text-brand-orange">{formatCurrency(totals.total)}</span>
+        </div>
+      </div>
+
+      <div>
+        <Label>{t('notes')}</Label>
+        <Textarea
+          value={formData.notes}
+          onChange={(e) => setFormData({...formData, notes: e.target.value})}
+          placeholder={t('additional_notes')}
+          rows={2}
+        />
+      </div>
+
+      <div className="flex justify-end gap-3 pt-4 border-t">
+        <Button type="button" variant="outline" onClick={() => {
+          if (isEdit) setShowEditDialog(false);
+          else setShowNewDialog(false);
+          resetForm();
+        }}>
+          {t('cancel')}
+        </Button>
+        <Button 
+          type={isEdit ? 'button' : 'submit'}
+          onClick={isEdit ? handleUpdateFattura : undefined}
+          className="bg-brand-orange hover:bg-brand-orange/90"
+        >
+          {t('save')}
+        </Button>
+      </div>
+    </div>
+  );
 
   return (
     <div className="space-y-6" data-testid="invoices-page">
@@ -240,7 +561,7 @@ const InvoicesPage = () => {
         {canEditFinances && (
           <Dialog open={showNewDialog} onOpenChange={setShowNewDialog}>
             <DialogTrigger asChild>
-              <Button className="bg-brand-blue hover:bg-brand-blue/90 font-barlow uppercase tracking-wide" data-testid="new-invoice-btn">
+              <Button className="bg-brand-orange hover:bg-brand-orange/90 font-barlow uppercase tracking-wide" data-testid="new-invoice-btn">
                 <Plus className="w-4 h-4 mr-2" />
                 {t('new_invoice')}
               </Button>
@@ -249,204 +570,8 @@ const InvoicesPage = () => {
               <DialogHeader>
                 <DialogTitle className="font-barlow uppercase">{t('new_invoice')}</DialogTitle>
               </DialogHeader>
-              <form onSubmit={handleSubmit} className="space-y-4 pt-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <Label>{t('cantieri')} *</Label>
-                    <Select value={formData.cantiere_id} onValueChange={handleCantiereChange}>
-                      <SelectTrigger data-testid="invoice-cantiere-select">
-                        <SelectValue placeholder={t('select_cantiere')} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {cantieri.map((c) => (
-                          <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div>
-                    <Label>{t('client_name')} *</Label>
-                    <Input
-                      value={formData.client_name}
-                      onChange={(e) => setFormData({...formData, client_name: e.target.value})}
-                      required
-                    />
-                  </div>
-                  <div>
-                    <Label>{t('address')}</Label>
-                    <Input
-                      value={formData.client_address}
-                      onChange={(e) => setFormData({...formData, client_address: e.target.value})}
-                    />
-                  </div>
-                  <div>
-                    <Label>{t('client_vat')}</Label>
-                    <Input
-                      value={formData.client_vat}
-                      onChange={(e) => setFormData({...formData, client_vat: e.target.value})}
-                      placeholder="IT12345678901"
-                    />
-                  </div>
-                  <div>
-                    <Label>{t('due_date')}</Label>
-                    <Input
-                      type="date"
-                      value={formData.due_date}
-                      onChange={(e) => setFormData({...formData, due_date: e.target.value})}
-                    />
-                  </div>
-                  <div>
-                    <Label>{t('currency')}</Label>
-                    <Select value={formData.currency} onValueChange={(v) => setFormData({...formData, currency: v})}>
-                      <SelectTrigger data-testid="invoice-currency-select">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="EUR">{t('euro')}</SelectItem>
-                        <SelectItem value="ALL">{t('lek')}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-
-                {/* Items */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-lg">{t('invoice_items')}</Label>
-                    <Button type="button" variant="outline" size="sm" onClick={addItem}>
-                      <Plus className="w-4 h-4 mr-1" /> {t('add_invoice_item')}
-                    </Button>
-                  </div>
-                  
-                  {formData.items.map((item, index) => (
-                    <div key={index} className="grid grid-cols-12 gap-2 items-end p-3 bg-slate-50 dark:bg-slate-800 rounded-sm">
-                      <div className="col-span-5">
-                        <Label className="text-xs">{t('description')}</Label>
-                        <Input
-                          value={item.description}
-                          onChange={(e) => updateItem(index, 'description', e.target.value)}
-                          placeholder={t('description')}
-                        />
-                      </div>
-                      <div className="col-span-2">
-                        <Label className="text-xs">{t('quantity')}</Label>
-                        <Input
-                          type="number"
-                          value={item.quantity}
-                          onChange={(e) => updateItem(index, 'quantity', parseFloat(e.target.value))}
-                        />
-                      </div>
-                      <div className="col-span-2">
-                        <Label className="text-xs">{t('unit_price_short')}</Label>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          value={item.unit_price}
-                          onChange={(e) => updateItem(index, 'unit_price', parseFloat(e.target.value))}
-                        />
-                      </div>
-                      <div className="col-span-2">
-                        <Label className="text-xs">{t('total_line')}</Label>
-                        <div className="font-mono text-sm py-2">
-                          {formatCurrency(item.quantity * item.unit_price)}
-                        </div>
-                      </div>
-                      <div className="col-span-1">
-                        {formData.items.length > 1 && (
-                          <Button type="button" variant="ghost" size="sm" onClick={() => removeItem(index)}>
-                            <Trash2 className="w-4 h-4 text-red-500" />
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Totals */}
-                <div className="border-t pt-4 space-y-3">
-                  <div className="flex justify-between text-sm">
-                    <span>{t('subtotal')}</span>
-                    <span className="font-mono">{formatCurrency(totals.subtotal)}</span>
-                  </div>
-                  <div className="flex items-center justify-between text-sm">
-                    <div className="flex items-center gap-2">
-                      <span>{t('iva_percentage')}</span>
-                      <div className="flex items-center gap-1">
-                        <Input
-                          type="number"
-                          min="0"
-                          max="100"
-                          step="0.5"
-                          value={formData.iva_rate}
-                          onChange={(e) => setFormData({...formData, iva_rate: parseFloat(e.target.value) || 0})}
-                          className="w-20 h-8 text-center"
-                          data-testid="iva-rate-input"
-                        />
-                        <span className="text-slate-500">%</span>
-                      </div>
-                    </div>
-                    <span className="font-mono">{formatCurrency(totals.tax)}</span>
-                  </div>
-                  
-                  {/* Admin Costs */}
-                  <div className="flex items-center justify-between text-sm py-2 border-t border-dashed">
-                    <div className="flex items-center gap-3">
-                      <label className="flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={formData.admin_costs_enabled}
-                          onChange={(e) => setFormData({...formData, admin_costs_enabled: e.target.checked})}
-                          className="w-4 h-4 rounded border-slate-300"
-                          data-testid="admin-costs-checkbox"
-                        />
-                        <span className={formData.admin_costs_enabled ? 'text-slate-800 dark:text-white' : 'text-slate-400'}>
-                          {t('admin_costs')}
-                        </span>
-                      </label>
-                      {formData.admin_costs_enabled && (
-                        <div className="flex items-center gap-1">
-                          <Input
-                            type="number"
-                            min="0"
-                            max="100"
-                            step="0.5"
-                            value={formData.admin_costs_rate}
-                            onChange={(e) => setFormData({...formData, admin_costs_rate: parseFloat(e.target.value) || 0})}
-                            className="w-20 h-8 text-center"
-                            data-testid="admin-costs-rate-input"
-                          />
-                          <span className="text-slate-500">%</span>
-                        </div>
-                      )}
-                    </div>
-                    <span className={`font-mono ${formData.admin_costs_enabled ? '' : 'text-slate-400'}`}>
-                      {formatCurrency(totals.adminCosts)}
-                    </span>
-                  </div>
-                  
-                  <div className="flex justify-between text-lg font-bold border-t pt-2">
-                    <span>{t('total')}</span>
-                    <span className="font-mono text-brand-blue">{formatCurrency(totals.total)}</span>
-                  </div>
-                </div>
-
-                <div>
-                  <Label>{t('notes')}</Label>
-                  <Textarea
-                    value={formData.notes}
-                    onChange={(e) => setFormData({...formData, notes: e.target.value})}
-                    placeholder={t('additional_notes')}
-                  />
-                </div>
-
-                <div className="flex justify-end gap-3 pt-4">
-                  <Button type="button" variant="outline" onClick={() => setShowNewDialog(false)}>
-                    {t('cancel')}
-                  </Button>
-                  <Button type="submit" className="bg-brand-blue hover:bg-brand-blue/90" data-testid="submit-invoice-btn">
-                    {t('create')}
-                  </Button>
-                </div>
+              <form onSubmit={handleSubmit}>
+                <InvoiceForm isEdit={false} />
               </form>
             </DialogContent>
           </Dialog>
@@ -454,9 +579,9 @@ const InvoicesPage = () => {
       </div>
 
       {/* Filters */}
-      <div className="flex gap-4">
+      <div className="flex flex-wrap gap-4">
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-48">
+          <SelectTrigger className="w-40">
             <SelectValue placeholder={t('status')} />
           </SelectTrigger>
           <SelectContent>
@@ -471,7 +596,7 @@ const InvoicesPage = () => {
         {/* Generate Monthly Draft Button */}
         {canEditFinances && (
           <Select onValueChange={generateMonthlyDraft}>
-            <SelectTrigger className="w-64" data-testid="generate-draft-select">
+            <SelectTrigger className="w-64">
               <RefreshCw className="w-4 h-4 mr-2" />
               <SelectValue placeholder={t('generate_monthly_draft')} />
             </SelectTrigger>
@@ -484,101 +609,93 @@ const InvoicesPage = () => {
         )}
       </div>
 
-      {/* Invoices List */}
+      {/* Invoice List */}
       <div className="space-y-4">
         {filteredFatture.length > 0 ? (
           filteredFatture.map((fattura) => (
-            <Card key={fattura.id} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
-              <CardContent className="p-6">
+            <Card key={fattura.id} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm hover:border-brand-orange/50 transition-colors cursor-pointer" onClick={() => openViewDialog(fattura)}>
+              <CardContent className="p-4">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  <div className="flex items-start gap-4">
-                    <div className="w-12 h-12 bg-brand-blue/10 rounded-sm flex items-center justify-center">
-                      <FileText className="w-6 h-6 text-brand-blue" />
+                  <div className="flex items-center gap-4">
+                    <div className="w-12 h-12 bg-brand-orange/10 rounded-sm flex items-center justify-center">
+                      <FileText className="w-6 h-6 text-brand-orange" />
                     </div>
                     <div>
-                      <div className="flex items-center gap-3 mb-1">
-                        <h3 className="font-barlow text-lg font-bold text-slate-800 dark:text-white uppercase">
-                          {fattura.number}
-                        </h3>
-                        {getStatusBadge(fattura.status)}
-                      </div>
-                      <p className="text-sm text-slate-500">{fattura.client_name}</p>
-                      <div className="flex items-center gap-4 mt-2 text-sm text-slate-400">
-                        <span className="flex items-center gap-1">
-                          <Building2 className="w-4 h-4" />
-                          {fattura.cantiere_name}
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <Calendar className="w-4 h-4" />
-                          {new Date(fattura.created_at).toLocaleDateString()}
-                        </span>
-                      </div>
+                      <h3 className="font-manrope font-bold text-slate-800 dark:text-white">
+                        {fattura.number}
+                      </h3>
+                      <p className="text-sm text-slate-500">{fattura.cantiere_name || fattura.client_name}</p>
+                      <p className="text-xs text-slate-400">{new Date(fattura.created_at).toLocaleDateString()}</p>
                     </div>
                   </div>
                   
-                  <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-4 flex-wrap">
+                    {getStatusBadge(fattura.status, fattura.pending_status_change)}
+                    
                     <div className="text-right">
                       <p className="text-sm text-slate-500">{t('total')}</p>
-                      <p className="font-mono text-2xl font-bold text-brand-blue">
+                      <p className="font-mono text-xl font-bold text-brand-orange">
                         {formatCurrency(fattura.total, fattura.currency)}
                       </p>
-                      {fattura.currency === 'EUR' && (
-                        <p className="text-xs text-slate-400">{formatCurrency(fattura.total, 'ALL')}</p>
-                      )}
                     </div>
                     
-                    {canEditFinances && fattura.status === 'draft' && (
-                      <div className="flex gap-2">
-                        <Button size="sm" variant="outline" onClick={() => updateStatus(fattura.id, 'sent')}>
-                          <Send className="w-4 h-4 mr-1" />
-                          {t('send_invoice')}
-                        </Button>
-                      </div>
-                    )}
-                    {canEditFinances && fattura.status === 'sent' && (
-                      <div className="flex gap-2 flex-wrap">
-                        <Button size="sm" className="bg-emerald-500" onClick={() => updateStatus(fattura.id, 'paid')}>
-                          <CheckCircle className="w-4 h-4 mr-1" />
-                          {t('paid')}
-                        </Button>
-                        <Button size="sm" className="bg-purple-500" onClick={() => updateStatus(fattura.id, 'klering')}>
-                          <RefreshCw className="w-4 h-4 mr-1" />
-                          {t('klering')}
-                        </Button>
-                      </div>
-                    )}
-                    {/* Pending approval indicator */}
-                    {fattura.pending_status_change && isDirigente && (
-                      <div className="flex gap-2">
-                        <Button size="sm" className="bg-emerald-500" onClick={() => approveStatusChange(fattura.id)}>
-                          {t('approve')} ({fattura.pending_status_change})
-                        </Button>
-                      </div>
-                    )}
-                    
-                    {/* Export buttons */}
-                    <div className="flex gap-1">
-                      <Button 
-                        size="sm" 
-                        variant="outline"
-                        onClick={() => window.open(`${API}/fatture/${fattura.id}/export/pdf`, '_blank')}
-                        data-testid={`export-pdf-${fattura.id}`}
-                      >
-                        <Download className="w-4 h-4 mr-1" />
-                        PDF
+                    {/* Action Buttons */}
+                    <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
+                      <Button size="sm" variant="outline" onClick={() => openViewDialog(fattura)} title="Visualizza">
+                        <Eye className="w-4 h-4" />
                       </Button>
-                      <Button 
-                        size="sm" 
-                        variant="outline"
-                        onClick={() => window.open(`${API}/fatture/${fattura.id}/export/excel`, '_blank')}
-                        data-testid={`export-excel-${fattura.id}`}
-                      >
-                        <Download className="w-4 h-4 mr-1" />
-                        Excel
+                      
+                      {canEditFinances && (
+                        <Button size="sm" variant="outline" onClick={() => openEditDialog(fattura)} title="Modifica">
+                          <Edit className="w-4 h-4" />
+                        </Button>
+                      )}
+                      
+                      <Button size="sm" variant="outline" onClick={() => exportPDF(fattura.id)} title="PDF">
+                        <Download className="w-4 h-4" />
                       </Button>
+                      
+                      <Button size="sm" variant="outline" onClick={() => exportExcel(fattura.id)} title="Excel">
+                        <FileSpreadsheet className="w-4 h-4" />
+                      </Button>
+                      
+                      {canEditFinances && fattura.status === 'draft' && (
+                        <Button size="sm" variant="ghost" className="text-red-500" onClick={() => deleteFattura(fattura.id)} title="Elimina">
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      )}
                     </div>
                   </div>
                 </div>
+                
+                {/* Quick Status Actions */}
+                {canEditFinances && (
+                  <div className="flex gap-2 mt-4 pt-4 border-t border-slate-100 dark:border-slate-800" onClick={(e) => e.stopPropagation()}>
+                    {fattura.status === 'draft' && (
+                      <Button size="sm" variant="outline" onClick={() => updateStatus(fattura.id, 'sent')}>
+                        <Send className="w-4 h-4 mr-1" />
+                        {t('send_invoice')}
+                      </Button>
+                    )}
+                    {(fattura.status === 'sent' || fattura.status === 'paid' || fattura.status === 'klering') && (
+                      <>
+                        <Button size="sm" className={`${fattura.status === 'paid' ? 'bg-emerald-500' : ''}`} onClick={() => updateStatus(fattura.id, 'paid')}>
+                          <CheckCircle className="w-4 h-4 mr-1" />
+                          {t('paid')}
+                        </Button>
+                        <Button size="sm" className={`${fattura.status === 'klering' ? 'bg-purple-500' : ''}`} onClick={() => updateStatus(fattura.id, 'klering')}>
+                          <RefreshCw className="w-4 h-4 mr-1" />
+                          {t('klering')}
+                        </Button>
+                      </>
+                    )}
+                    {fattura.pending_status_change && isDirigente && (
+                      <Button size="sm" className="bg-emerald-500" onClick={() => approveStatusChange(fattura.id)}>
+                        {t('approve')} ({fattura.pending_status_change})
+                      </Button>
+                    )}
+                  </div>
+                )}
               </CardContent>
             </Card>
           ))
@@ -591,6 +708,133 @@ const InvoicesPage = () => {
           </Card>
         )}
       </div>
+
+      {/* View Dialog */}
+      <Dialog open={showViewDialog} onOpenChange={setShowViewDialog}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="font-barlow uppercase flex items-center gap-3">
+              <FileText className="w-6 h-6 text-brand-orange" />
+              {selectedFattura?.number}
+            </DialogTitle>
+          </DialogHeader>
+          
+          {selectedFattura && (
+            <div className="space-y-6 pt-4">
+              {/* Header Info */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <p className="text-sm text-slate-500">{t('client')}</p>
+                  <p className="font-medium">{selectedFattura.client_name}</p>
+                  <p className="text-sm text-slate-500">{selectedFattura.client_address}</p>
+                  <p className="text-sm text-slate-500">P.IVA: {selectedFattura.client_vat}</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm text-slate-500">Data</p>
+                  <p className="font-medium">{new Date(selectedFattura.created_at).toLocaleDateString()}</p>
+                  <p className="text-sm text-slate-500 mt-2">{t('status')}</p>
+                  {getStatusBadge(selectedFattura.status)}
+                </div>
+              </div>
+
+              {/* Items Table */}
+              <div className="border rounded-sm overflow-hidden">
+                <table className="w-full">
+                  <thead className="bg-brand-orange text-white">
+                    <tr>
+                      <th className="p-3 text-left">{t('description')}</th>
+                      <th className="p-3 text-right">{t('quantity')}</th>
+                      <th className="p-3 text-right">{t('unit_price_short')}</th>
+                      <th className="p-3 text-right">{t('total')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {selectedFattura.items?.map((item, idx) => (
+                      <tr key={idx} className="border-b">
+                        <td className="p-3">{item.description}</td>
+                        <td className="p-3 text-right">{item.quantity} {item.unit}</td>
+                        <td className="p-3 text-right font-mono">€{item.unit_price?.toFixed(2)}</td>
+                        <td className="p-3 text-right font-mono">€{(item.quantity * item.unit_price).toFixed(2)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Totals */}
+              <div className="space-y-2 pt-4 border-t">
+                <div className="flex justify-between">
+                  <span>{t('subtotal')}</span>
+                  <span className="font-mono">€{selectedFattura.subtotal?.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>{t('iva_percentage')} ({selectedFattura.tax_rate}%)</span>
+                  <span className="font-mono">€{selectedFattura.tax_amount?.toFixed(2)}</span>
+                </div>
+                {selectedFattura.admin_costs_amount > 0 && (
+                  <div className="flex justify-between">
+                    <span>{t('admin_costs')}</span>
+                    <span className="font-mono">€{selectedFattura.admin_costs_amount?.toFixed(2)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-xl font-bold pt-2 border-t">
+                  <span>{t('total')}</span>
+                  <span className="font-mono text-brand-orange">€{selectedFattura.total?.toFixed(2)}</span>
+                </div>
+              </div>
+
+              {/* Notes */}
+              {selectedFattura.notes && (
+                <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-sm">
+                  <p className="text-sm text-slate-500">{t('notes')}</p>
+                  <p>{selectedFattura.notes}</p>
+                </div>
+              )}
+
+              {/* Actions */}
+              <div className="flex justify-between pt-4 border-t">
+                <div className="flex gap-2">
+                  <Button variant="outline" onClick={() => exportPDF(selectedFattura.id)}>
+                    <Download className="w-4 h-4 mr-2" />
+                    PDF
+                  </Button>
+                  <Button variant="outline" onClick={() => exportExcel(selectedFattura.id)}>
+                    <FileSpreadsheet className="w-4 h-4 mr-2" />
+                    Excel
+                  </Button>
+                </div>
+                {canEditFinances && (
+                  <Button onClick={() => {
+                    setShowViewDialog(false);
+                    openEditDialog(selectedFattura);
+                  }} className="bg-brand-orange hover:bg-brand-orange/90">
+                    <Edit className="w-4 h-4 mr-2" />
+                    {t('edit')}
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Dialog */}
+      <Dialog open={showEditDialog} onOpenChange={(open) => {
+        setShowEditDialog(open);
+        if (!open) {
+          setSelectedFattura(null);
+          resetForm();
+        }
+      }}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="font-barlow uppercase">
+              {t('edit')} {selectedFattura?.number}
+            </DialogTitle>
+          </DialogHeader>
+          <InvoiceForm isEdit={true} />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
