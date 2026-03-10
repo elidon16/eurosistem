@@ -26,8 +26,10 @@ import NotificationsPage from "./pages/NotificationsPage";
 import PayrollPage from "./pages/PayrollPage";
 import AttendanceReportPage from "./pages/AttendanceReportPage";
 import SuppliersPage from "./pages/SuppliersPage";
+import SupplierDetailPage from "./pages/SupplierDetailPage";
 import WarehousesPage from "./pages/WarehousesPage";
 import PurchaseInvoicesPage from "./pages/PurchaseInvoicesPage";
+import PurchaseInvoiceDetailPage from "./pages/PurchaseInvoiceDetailPage";
 import AIAssistantPage from "./pages/AIAssistantPage";
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
@@ -196,6 +198,12 @@ function AppRoutes() {
         </ProtectedRoute>
       } />
       
+      <Route path="/suppliers/:id" element={
+        <ProtectedRoute allowedRoles={['dirigente', 'finanze']}>
+          <SupplierDetailPage />
+        </ProtectedRoute>
+      } />
+      
       <Route path="/warehouses" element={
         <ProtectedRoute allowedRoles={['dirigente', 'finanze', 'supervisor']}>
           <WarehousesPage />
@@ -205,6 +213,12 @@ function AppRoutes() {
       <Route path="/purchase-invoices" element={
         <ProtectedRoute allowedRoles={['dirigente', 'finanze']}>
           <PurchaseInvoicesPage />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/purchase-invoices/:id" element={
+        <ProtectedRoute allowedRoles={['dirigente', 'finanze']}>
+          <PurchaseInvoiceDetailPage />
         </ProtectedRoute>
       } />
       

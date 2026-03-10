@@ -1,15 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
+import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../contexts/LanguageContext';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
+import { Badge } from '../components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
 import { ScrollArea } from '../components/ui/scroll-area';
 import { 
-  Building2, Plus, Search, Edit, Trash2, Phone, Mail, MapPin, User, FileText
+  Building2, Plus, Search, Edit, Trash2, Phone, Mail, MapPin, User, FileText, ChevronRight
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -17,6 +19,7 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const SuppliersPage = () => {
   const { t } = useLanguage();
+  const navigate = useNavigate();
   const [fornitori, setFornitori] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showDialog, setShowDialog] = useState(false);
@@ -286,11 +289,16 @@ const SuppliersPage = () => {
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {filteredFornitori.map((fornitore) => (
-            <Card key={fornitore.id} className="hover:shadow-md transition-shadow" data-testid={`supplier-card-${fornitore.id}`}>
+            <Card 
+              key={fornitore.id} 
+              className="hover:shadow-md transition-shadow cursor-pointer" 
+              onClick={() => navigate(`/suppliers/${fornitore.id}`)}
+              data-testid={`supplier-card-${fornitore.id}`}
+            >
               <CardHeader className="pb-2">
                 <div className="flex justify-between items-start">
                   <CardTitle className="text-lg">{fornitore.name}</CardTitle>
-                  <div className="flex gap-1">
+                  <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
                     <Button
                       variant="ghost"
                       size="sm"
@@ -342,6 +350,12 @@ const SuppliersPage = () => {
                     <span>{fornitore.contact_person}</span>
                   </div>
                 )}
+                <div className="flex items-center justify-between pt-2 border-t">
+                  <Badge variant="outline" className="text-xs">
+                    {fornitore.invoice_count || 0} {t('invoices') || 'fatture'}
+                  </Badge>
+                  <ChevronRight className="w-4 h-4 text-slate-400" />
+                </div>
               </CardContent>
             </Card>
           ))}

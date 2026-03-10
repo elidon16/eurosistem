@@ -246,6 +246,7 @@ class FatturaLineItem(BaseModel):
     quantity: float
     unit_price: float
     unit: str = "pz"
+    material_id: Optional[str] = None  # Link al materiale ricevuto se presente
 
 class FatturaCreate(BaseModel):
     cantiere_id: str
@@ -258,10 +259,12 @@ class FatturaCreate(BaseModel):
     labor_rate: Optional[float] = None   # Tariffa oraria manodopera
     notes: Optional[str] = None
     due_date: Optional[str] = None
+    is_situazione: bool = False  # Se attivo, genera numero situazione
 
 class FatturaResponse(BaseModel):
     id: str
     number: str
+    situazione_number: Optional[int] = None  # Numero situazione per cantiere
     cantiere_id: str
     cantiere_name: Optional[str] = None
     client_name: str
@@ -279,6 +282,7 @@ class FatturaResponse(BaseModel):
     notes: Optional[str] = None
     status: str = "draft"
     due_date: Optional[str] = None
+    is_situazione: bool = False
     created_at: str
 
 # ============ CHAT MODELS ============
@@ -1594,14 +1598,46 @@ async def create_fattura(data: FatturaCreate, user: dict = Depends(require_role(
     if not cantiere:
         raise HTTPException(status_code=404, detail="Cantiere non trovato")
     
-    # Generate invoice number
-    count = await db.fatture.count_documents({})
+    # Generate invoice number (starting from 1000)
+    last_fattura = await db.fatture.find_one({}, {"_id": 0, "number": 1}, sort=[("created_at", -1)])
+    if last_fattura and last_fattura.get("number"):
+        # Extract number from format FT-YYYY-XXXX
+        try:
+            last_num = int(last_fattura["number"].split("-")[-1])
+            next_num = max(last_num + 1, 1000)
+        except:
+            next_num = 1000
+    else:
+        next_num = 1000
+    
     year = datetime.now().year
-    number = f"FT-{year}-{str(count + 1).zfill(4)}"
+    number = f"FT-{year}-{str(next_num).zfill(4)}"
+    
+    # Handle situazione number for this cantiere
+    situazione_number = None
+    if data.is_situazione:
+        # Get max situazione number for this cantiere
+        last_situazione = await db.fatture.find_one(
+            {"cantiere_id": data.cantiere_id, "is_situazione": True},
+            {"_id": 0, "situazione_number": 1},
+            sort=[("situazione_number", -1)]
+        )
+        if last_situazione and last_situazione.get("situazione_number"):
+            situazione_number = last_situazione["situazione_number"] + 1
+        else:
+            situazione_number = 1
     
     # Calculate totals
     items = [item.model_dump() for item in data.items]
     subtotal = sum(item["quantity"] * item["unit_price"] for item in items)
+    
+    # Mark materials as invoiced
+    for item in data.items:
+        if item.material_id:
+            await db.cantiere_materiali.update_one(
+                {"id": item.material_id},
+                {"$set": {"invoiced": True, "invoiced_fattura_id": None}}  # Will update with fattura_id after insert
+            )
     
     # Calculate labor total for FV invoices
     labor_total = None
@@ -1617,6 +1653,8 @@ async def create_fattura(data: FatturaCreate, user: dict = Depends(require_role(
     new_fattura = {
         "id": str(uuid.uuid4()),
         "number": number,
+        "situazione_number": situazione_number,
+        "is_situazione": data.is_situazione,
         "cantiere_id": data.cantiere_id,
         "cantiere_name": cantiere["name"],
         "client_name": data.client_name,
@@ -1637,6 +1675,15 @@ async def create_fattura(data: FatturaCreate, user: dict = Depends(require_role(
         "created_at": datetime.now(timezone.utc).isoformat()
     }
     await db.fatture.insert_one(new_fattura)
+    
+    # Update material references with fattura id
+    for item in data.items:
+        if item.material_id:
+            await db.cantiere_materiali.update_one(
+                {"id": item.material_id},
+                {"$set": {"invoiced_fattura_id": new_fattura["id"]}}
+            )
+    
     return FatturaResponse(**new_fattura)
 
 @api_router.get("/fatture", response_model=List[FatturaResponse])
@@ -1689,6 +1736,108 @@ async def update_fattura(fattura_id: str, data: dict, user: dict = Depends(requi
     
     await db.fatture.update_one({"id": fattura_id}, {"$set": update_data})
     return {"message": "Fattura aggiornata"}
+
+@api_router.get("/cantieri/{cantiere_id}/materiali-da-fatturare")
+async def get_materiali_da_fatturare(cantiere_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Get all uninvoiced materials for a cantiere"""
+    materiali = await db.cantiere_materiali.find(
+        {"cantiere_id": cantiere_id, "invoiced": {"$ne": True}},
+        {"_id": 0}
+    ).to_list(1000)
+    return materiali
+
+@api_router.post("/cantieri/{cantiere_id}/genera-bozza-fattura")
+async def genera_bozza_fattura(cantiere_id: str, data: dict, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Generate a draft invoice from uninvoiced materials"""
+    cantiere = await db.cantieri.find_one({"id": cantiere_id}, {"_id": 0})
+    if not cantiere:
+        raise HTTPException(status_code=404, detail="Cantiere non trovato")
+    
+    # Get uninvoiced materials
+    materiali = await db.cantiere_materiali.find(
+        {"cantiere_id": cantiere_id, "invoiced": {"$ne": True}},
+        {"_id": 0}
+    ).to_list(1000)
+    
+    if not materiali:
+        raise HTTPException(status_code=400, detail="Nessun materiale da fatturare")
+    
+    # Generate invoice number (starting from 1000)
+    last_fattura = await db.fatture.find_one({}, {"_id": 0, "number": 1}, sort=[("created_at", -1)])
+    if last_fattura and last_fattura.get("number"):
+        try:
+            last_num = int(last_fattura["number"].split("-")[-1])
+            next_num = max(last_num + 1, 1000)
+        except:
+            next_num = 1000
+    else:
+        next_num = 1000
+    
+    year = datetime.now().year
+    number = f"FT-{year}-{str(next_num).zfill(4)}"
+    
+    # Handle situazione number
+    situazione_number = None
+    is_situazione = data.get("is_situazione", False)
+    if is_situazione:
+        last_situazione = await db.fatture.find_one(
+            {"cantiere_id": cantiere_id, "is_situazione": True},
+            {"_id": 0, "situazione_number": 1},
+            sort=[("situazione_number", -1)]
+        )
+        if last_situazione and last_situazione.get("situazione_number"):
+            situazione_number = last_situazione["situazione_number"] + 1
+        else:
+            situazione_number = 1
+    
+    # Create items from materials
+    items = []
+    for m in materiali:
+        items.append({
+            "description": m.get("description", ""),
+            "quantity": m.get("quantity", 1),
+            "unit_price": m.get("unit_price", 0),
+            "unit": m.get("unit", "pz"),
+            "material_id": m.get("id")
+        })
+    
+    subtotal = sum(item["quantity"] * item["unit_price"] for item in items)
+    tax_rate = 22.0
+    tax_amount = subtotal * (tax_rate / 100)
+    total = subtotal + tax_amount
+    
+    fattura_id = str(uuid.uuid4())
+    new_fattura = {
+        "id": fattura_id,
+        "number": number,
+        "situazione_number": situazione_number,
+        "is_situazione": is_situazione,
+        "cantiere_id": cantiere_id,
+        "cantiere_name": cantiere["name"],
+        "client_name": data.get("client_name", cantiere.get("client_name", "")),
+        "client_address": data.get("client_address", ""),
+        "client_vat": data.get("client_vat", ""),
+        "invoice_type": "F",
+        "items": items,
+        "subtotal": subtotal,
+        "tax_rate": tax_rate,
+        "tax_amount": tax_amount,
+        "total": total,
+        "notes": data.get("notes", "Generata automaticamente dai materiali ricevuti"),
+        "status": "draft",
+        "due_date": data.get("due_date"),
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.fatture.insert_one(new_fattura)
+    
+    # Mark materials as invoiced
+    for m in materiali:
+        await db.cantiere_materiali.update_one(
+            {"id": m["id"]},
+            {"$set": {"invoiced": True, "invoiced_fattura_id": fattura_id}}
+        )
+    
+    return {"message": "Bozza fattura generata", "fattura_id": fattura_id, "number": number, "total": total}
 
 @api_router.delete("/fatture/{fattura_id}")
 async def delete_fattura(fattura_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
@@ -4031,7 +4180,8 @@ async def create_fattura_acquisto(data: FatturaAcquistoCreate, user: dict = Depe
             # Add material to cantiere
             existing = await db.cantiere_materiali.find_one({
                 "cantiere_id": item.destination_id,
-                "description": item.description
+                "description": item.description,
+                "fattura_acquisto_id": fattura["id"]
             })
             
             if existing:
@@ -4045,12 +4195,16 @@ async def create_fattura_acquisto(data: FatturaAcquistoCreate, user: dict = Depe
                 material = {
                     "id": str(uuid.uuid4()),
                     "cantiere_id": item.destination_id,
+                    "code": item.code,
                     "description": item.description,
                     "quantity": item.quantity,
                     "unit": item.unit,
                     "unit_price": item.unit_price,
                     "fornitore_id": data.fornitore_id,
+                    "fornitore_name": fornitore["name"],
                     "fattura_acquisto_id": fattura["id"],
+                    "invoiced": False,  # Non ancora fatturato al cliente
+                    "invoiced_fattura_id": None,
                     "created_at": datetime.now(timezone.utc).isoformat()
                 }
                 await db.cantiere_materiali.insert_one(material)
@@ -4074,12 +4228,23 @@ async def update_fattura_acquisto_status(fattura_id: str, status: str, user: dic
     return {"message": f"Stato aggiornato a {status}"}
 
 @api_router.delete("/fatture-acquisto/{fattura_id}")
-async def delete_fattura_acquisto(fattura_id: str, user: dict = Depends(require_role("dirigente"))):
-    """Delete a purchase invoice (only dirigente)"""
-    result = await db.fatture_acquisto.delete_one({"id": fattura_id})
-    if result.deleted_count == 0:
+async def delete_fattura_acquisto(fattura_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Delete a purchase invoice and remove related materials from cantieri/magazzini"""
+    # Get fattura first to know which items to delete
+    fattura = await db.fatture_acquisto.find_one({"id": fattura_id}, {"_id": 0})
+    if not fattura:
         raise HTTPException(status_code=404, detail="Fattura acquisto non trovata")
-    return {"message": "Fattura acquisto eliminata"}
+    
+    # Delete related materials from cantieri
+    await db.cantiere_materiali.delete_many({"fattura_acquisto_id": fattura_id})
+    
+    # Delete related stock from magazzini
+    await db.stock.delete_many({"fattura_acquisto_id": fattura_id})
+    
+    # Delete the invoice
+    await db.fatture_acquisto.delete_one({"id": fattura_id})
+    
+    return {"message": "Fattura acquisto eliminata e materiali rimossi"}
 
 # ============ STOCK TRANSFER API ============
 
