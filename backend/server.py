@@ -334,6 +334,96 @@ class DocumentoResponse(BaseModel):
     uploaded_by_name: Optional[str] = None
     uploaded_at: str
 
+# ============ FORNITORE MODELS ============
+
+class FornitoreCreate(BaseModel):
+    name: str
+    nipt: Optional[str] = None  # Partita IVA albanese
+    address: Optional[str] = None
+    city: Optional[str] = None
+    country: str = "Albania"
+    phone: Optional[str] = None
+    email: Optional[str] = None
+    contact_person: Optional[str] = None
+    notes: Optional[str] = None
+
+class FornitoreResponse(BaseModel):
+    id: str
+    name: str
+    nipt: Optional[str] = None
+    address: Optional[str] = None
+    city: Optional[str] = None
+    country: str = "Albania"
+    phone: Optional[str] = None
+    email: Optional[str] = None
+    contact_person: Optional[str] = None
+    notes: Optional[str] = None
+    created_at: str
+
+# ============ MAGAZZINO MODELS ============
+
+class MagazzinoCreate(BaseModel):
+    name: str
+    address: Optional[str] = None
+    city: str
+    responsabili_ids: List[str] = []  # IDs dei dipendenti responsabili
+    notes: Optional[str] = None
+
+class MagazzinoResponse(BaseModel):
+    id: str
+    name: str
+    address: Optional[str] = None
+    city: str
+    responsabili_ids: List[str] = []
+    responsabili_names: Optional[List[str]] = None
+    notes: Optional[str] = None
+    created_at: str
+
+# ============ FATTURA ACQUISTO MODELS ============
+
+class FatturaAcquistoLineItem(BaseModel):
+    description: str
+    quantity: float
+    unit_price: float
+    unit: str = "pz"
+    destination_type: str = "cantiere"  # "cantiere" o "magazzino"
+    destination_id: str  # ID del cantiere o magazzino
+
+class FatturaAcquistoCreate(BaseModel):
+    fornitore_id: str
+    invoice_number: Optional[str] = None
+    invoice_date: Optional[str] = None
+    due_date: Optional[str] = None
+    items: List[FatturaAcquistoLineItem]
+    notes: Optional[str] = None
+    currency: str = "EUR"
+
+class FatturaAcquistoResponse(BaseModel):
+    id: str
+    fornitore_id: str
+    fornitore_name: Optional[str] = None
+    invoice_number: Optional[str] = None
+    invoice_date: Optional[str] = None
+    due_date: Optional[str] = None
+    items: List[dict]
+    subtotal: float
+    currency: str = "EUR"
+    notes: Optional[str] = None
+    status: str = "pending"
+    created_at: str
+
+# ============ STOCK MODELS ============
+
+class StockMovement(BaseModel):
+    item_description: str
+    quantity: float
+    unit: str = "pz"
+    unit_price: float
+    source_type: str  # "fornitore", "magazzino"
+    source_id: str
+    destination_type: str  # "cantiere", "magazzino"
+    destination_id: str
+
 # ============ AUTH HELPERS ============
 
 def hash_password(password: str) -> str:
@@ -3363,6 +3453,518 @@ async def delete_documento(doc_id: str, current_user: dict = Depends(get_current
         raise HTTPException(status_code=404, detail="Documento non trovato")
     
     return {"message": "Documento eliminato"}
+
+# ============ FORNITORI API ============
+
+@api_router.get("/fornitori")
+async def get_fornitori(user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Get all suppliers"""
+    fornitori = await db.fornitori.find({}, {"_id": 0}).to_list(1000)
+    return fornitori
+
+@api_router.get("/fornitori/{fornitore_id}")
+async def get_fornitore(fornitore_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Get single supplier"""
+    fornitore = await db.fornitori.find_one({"id": fornitore_id}, {"_id": 0})
+    if not fornitore:
+        raise HTTPException(status_code=404, detail="Fornitore non trovato")
+    return fornitore
+
+@api_router.post("/fornitori")
+async def create_fornitore(data: FornitoreCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Create a new supplier"""
+    fornitore = {
+        "id": str(uuid.uuid4()),
+        "name": data.name,
+        "nipt": data.nipt,
+        "address": data.address,
+        "city": data.city,
+        "country": data.country,
+        "phone": data.phone,
+        "email": data.email,
+        "contact_person": data.contact_person,
+        "notes": data.notes,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.fornitori.insert_one(fornitore)
+    del fornitore["_id"]
+    return fornitore
+
+@api_router.put("/fornitori/{fornitore_id}")
+async def update_fornitore(fornitore_id: str, data: FornitoreCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Update a supplier"""
+    update_data = {
+        "name": data.name,
+        "nipt": data.nipt,
+        "address": data.address,
+        "city": data.city,
+        "country": data.country,
+        "phone": data.phone,
+        "email": data.email,
+        "contact_person": data.contact_person,
+        "notes": data.notes
+    }
+    result = await db.fornitori.update_one({"id": fornitore_id}, {"$set": update_data})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Fornitore non trovato")
+    updated = await db.fornitori.find_one({"id": fornitore_id}, {"_id": 0})
+    return updated
+
+@api_router.delete("/fornitori/{fornitore_id}")
+async def delete_fornitore(fornitore_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Delete a supplier"""
+    result = await db.fornitori.delete_one({"id": fornitore_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Fornitore non trovato")
+    return {"message": "Fornitore eliminato"}
+
+# ============ MAGAZZINI API ============
+
+@api_router.get("/magazzini")
+async def get_magazzini(user: dict = Depends(require_role("dirigente", "finanze", "supervisor"))):
+    """Get all warehouses"""
+    magazzini = await db.magazzini.find({}, {"_id": 0}).to_list(1000)
+    
+    # Add responsabili names
+    for m in magazzini:
+        if m.get("responsabili_ids"):
+            responsabili = await db.users.find(
+                {"id": {"$in": m["responsabili_ids"]}},
+                {"_id": 0, "full_name": 1}
+            ).to_list(100)
+            m["responsabili_names"] = [r["full_name"] for r in responsabili]
+        else:
+            m["responsabili_names"] = []
+    
+    return magazzini
+
+@api_router.get("/magazzini/{magazzino_id}")
+async def get_magazzino(magazzino_id: str, user: dict = Depends(require_role("dirigente", "finanze", "supervisor"))):
+    """Get single warehouse with stock"""
+    magazzino = await db.magazzini.find_one({"id": magazzino_id}, {"_id": 0})
+    if not magazzino:
+        raise HTTPException(status_code=404, detail="Magazzino non trovato")
+    
+    # Get responsabili names
+    if magazzino.get("responsabili_ids"):
+        responsabili = await db.users.find(
+            {"id": {"$in": magazzino["responsabili_ids"]}},
+            {"_id": 0, "full_name": 1}
+        ).to_list(100)
+        magazzino["responsabili_names"] = [r["full_name"] for r in responsabili]
+    
+    # Get stock for this warehouse
+    stock = await db.stock.find({"magazzino_id": magazzino_id}, {"_id": 0}).to_list(1000)
+    magazzino["stock"] = stock
+    
+    return magazzino
+
+@api_router.post("/magazzini")
+async def create_magazzino(data: MagazzinoCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Create a new warehouse"""
+    magazzino = {
+        "id": str(uuid.uuid4()),
+        "name": data.name,
+        "address": data.address,
+        "city": data.city,
+        "responsabili_ids": data.responsabili_ids,
+        "notes": data.notes,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.magazzini.insert_one(magazzino)
+    del magazzino["_id"]
+    
+    # Get responsabili names
+    if data.responsabili_ids:
+        responsabili = await db.users.find(
+            {"id": {"$in": data.responsabili_ids}},
+            {"_id": 0, "full_name": 1}
+        ).to_list(100)
+        magazzino["responsabili_names"] = [r["full_name"] for r in responsabili]
+    else:
+        magazzino["responsabili_names"] = []
+    
+    return magazzino
+
+@api_router.put("/magazzini/{magazzino_id}")
+async def update_magazzino(magazzino_id: str, data: MagazzinoCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Update a warehouse"""
+    update_data = {
+        "name": data.name,
+        "address": data.address,
+        "city": data.city,
+        "responsabili_ids": data.responsabili_ids,
+        "notes": data.notes
+    }
+    result = await db.magazzini.update_one({"id": magazzino_id}, {"$set": update_data})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Magazzino non trovato")
+    
+    updated = await db.magazzini.find_one({"id": magazzino_id}, {"_id": 0})
+    
+    # Get responsabili names
+    if updated.get("responsabili_ids"):
+        responsabili = await db.users.find(
+            {"id": {"$in": updated["responsabili_ids"]}},
+            {"_id": 0, "full_name": 1}
+        ).to_list(100)
+        updated["responsabili_names"] = [r["full_name"] for r in responsabili]
+    
+    return updated
+
+@api_router.delete("/magazzini/{magazzino_id}")
+async def delete_magazzino(magazzino_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Delete a warehouse"""
+    # Check if warehouse has stock
+    stock_count = await db.stock.count_documents({"magazzino_id": magazzino_id})
+    if stock_count > 0:
+        raise HTTPException(status_code=400, detail="Impossibile eliminare magazzino con articoli in stock")
+    
+    result = await db.magazzini.delete_one({"id": magazzino_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Magazzino non trovato")
+    return {"message": "Magazzino eliminato"}
+
+# ============ FATTURE ACQUISTO API ============
+
+@api_router.get("/fatture-acquisto")
+async def get_fatture_acquisto(
+    fornitore_id: Optional[str] = None,
+    status: Optional[str] = None,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Get all purchase invoices"""
+    query = {}
+    if fornitore_id:
+        query["fornitore_id"] = fornitore_id
+    if status:
+        query["status"] = status
+    
+    fatture = await db.fatture_acquisto.find(query, {"_id": 0}).to_list(1000)
+    
+    # Add fornitore names
+    for f in fatture:
+        fornitore = await db.fornitori.find_one({"id": f["fornitore_id"]}, {"_id": 0, "name": 1})
+        f["fornitore_name"] = fornitore["name"] if fornitore else "N/A"
+    
+    return fatture
+
+@api_router.get("/fatture-acquisto/{fattura_id}")
+async def get_fattura_acquisto(fattura_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Get single purchase invoice"""
+    fattura = await db.fatture_acquisto.find_one({"id": fattura_id}, {"_id": 0})
+    if not fattura:
+        raise HTTPException(status_code=404, detail="Fattura acquisto non trovata")
+    
+    fornitore = await db.fornitori.find_one({"id": fattura["fornitore_id"]}, {"_id": 0})
+    fattura["fornitore"] = fornitore
+    
+    # Add destination names to items
+    for item in fattura.get("items", []):
+        if item["destination_type"] == "cantiere":
+            cantiere = await db.cantieri.find_one({"id": item["destination_id"]}, {"_id": 0, "name": 1})
+            item["destination_name"] = cantiere["name"] if cantiere else "N/A"
+        else:
+            magazzino = await db.magazzini.find_one({"id": item["destination_id"]}, {"_id": 0, "name": 1})
+            item["destination_name"] = magazzino["name"] if magazzino else "N/A"
+    
+    return fattura
+
+@api_router.post("/fatture-acquisto")
+async def create_fattura_acquisto(data: FatturaAcquistoCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Create a new purchase invoice and update stock"""
+    
+    # Verify fornitore exists
+    fornitore = await db.fornitori.find_one({"id": data.fornitore_id}, {"_id": 0})
+    if not fornitore:
+        raise HTTPException(status_code=404, detail="Fornitore non trovato")
+    
+    # Calculate subtotal
+    subtotal = sum(item.quantity * item.unit_price for item in data.items)
+    
+    # Prepare items with destination info
+    items = []
+    for item in data.items:
+        item_dict = {
+            "description": item.description,
+            "quantity": item.quantity,
+            "unit_price": item.unit_price,
+            "unit": item.unit,
+            "destination_type": item.destination_type,
+            "destination_id": item.destination_id,
+            "total": item.quantity * item.unit_price
+        }
+        
+        # Get destination name
+        if item.destination_type == "cantiere":
+            cantiere = await db.cantieri.find_one({"id": item.destination_id}, {"_id": 0, "name": 1})
+            item_dict["destination_name"] = cantiere["name"] if cantiere else "N/A"
+        else:
+            magazzino = await db.magazzini.find_one({"id": item.destination_id}, {"_id": 0, "name": 1})
+            item_dict["destination_name"] = magazzino["name"] if magazzino else "N/A"
+        
+        items.append(item_dict)
+    
+    fattura = {
+        "id": str(uuid.uuid4()),
+        "fornitore_id": data.fornitore_id,
+        "fornitore_name": fornitore["name"],
+        "invoice_number": data.invoice_number,
+        "invoice_date": data.invoice_date,
+        "due_date": data.due_date,
+        "items": items,
+        "subtotal": subtotal,
+        "currency": data.currency,
+        "notes": data.notes,
+        "status": "pending",
+        "created_by": user["id"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.fatture_acquisto.insert_one(fattura)
+    del fattura["_id"]
+    
+    # Update stock for items going to magazzino
+    for item in data.items:
+        if item.destination_type == "magazzino":
+            # Check if stock item already exists
+            existing = await db.stock.find_one({
+                "magazzino_id": item.destination_id,
+                "description": item.description
+            })
+            
+            if existing:
+                # Update quantity
+                await db.stock.update_one(
+                    {"id": existing["id"]},
+                    {"$inc": {"quantity": item.quantity}}
+                )
+            else:
+                # Create new stock item
+                stock_item = {
+                    "id": str(uuid.uuid4()),
+                    "magazzino_id": item.destination_id,
+                    "description": item.description,
+                    "quantity": item.quantity,
+                    "unit": item.unit,
+                    "unit_price": item.unit_price,
+                    "fornitore_id": data.fornitore_id,
+                    "fattura_acquisto_id": fattura["id"],
+                    "created_at": datetime.now(timezone.utc).isoformat()
+                }
+                await db.stock.insert_one(stock_item)
+    
+    return fattura
+
+@api_router.put("/fatture-acquisto/{fattura_id}/status")
+async def update_fattura_acquisto_status(fattura_id: str, status: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Update purchase invoice status"""
+    valid_statuses = ["pending", "paid", "cancelled"]
+    if status not in valid_statuses:
+        raise HTTPException(status_code=400, detail=f"Stato non valido. Valori ammessi: {valid_statuses}")
+    
+    result = await db.fatture_acquisto.update_one(
+        {"id": fattura_id},
+        {"$set": {"status": status}}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Fattura acquisto non trovata")
+    
+    return {"message": f"Stato aggiornato a {status}"}
+
+@api_router.delete("/fatture-acquisto/{fattura_id}")
+async def delete_fattura_acquisto(fattura_id: str, user: dict = Depends(require_role("dirigente"))):
+    """Delete a purchase invoice (only dirigente)"""
+    result = await db.fatture_acquisto.delete_one({"id": fattura_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Fattura acquisto non trovata")
+    return {"message": "Fattura acquisto eliminata"}
+
+# ============ STOCK TRANSFER API ============
+
+@api_router.get("/stock/magazzino/{magazzino_id}")
+async def get_magazzino_stock(magazzino_id: str, user: dict = Depends(require_role("dirigente", "finanze", "supervisor"))):
+    """Get all stock items in a warehouse"""
+    stock = await db.stock.find({"magazzino_id": magazzino_id}, {"_id": 0}).to_list(1000)
+    return stock
+
+@api_router.post("/stock/transfer")
+async def transfer_stock(data: StockMovement, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Transfer stock from magazzino to cantiere or another magazzino"""
+    
+    # Verify source magazzino exists and has sufficient stock
+    source_stock = await db.stock.find_one({
+        "magazzino_id": data.source_id,
+        "description": data.item_description
+    })
+    
+    if not source_stock:
+        raise HTTPException(status_code=404, detail="Articolo non trovato nel magazzino sorgente")
+    
+    if source_stock["quantity"] < data.quantity:
+        raise HTTPException(status_code=400, detail=f"Quantità insufficiente. Disponibile: {source_stock['quantity']}")
+    
+    # Reduce quantity in source
+    new_quantity = source_stock["quantity"] - data.quantity
+    if new_quantity == 0:
+        await db.stock.delete_one({"id": source_stock["id"]})
+    else:
+        await db.stock.update_one(
+            {"id": source_stock["id"]},
+            {"$set": {"quantity": new_quantity}}
+        )
+    
+    # If destination is magazzino, add to stock
+    if data.destination_type == "magazzino":
+        existing = await db.stock.find_one({
+            "magazzino_id": data.destination_id,
+            "description": data.item_description
+        })
+        
+        if existing:
+            await db.stock.update_one(
+                {"id": existing["id"]},
+                {"$inc": {"quantity": data.quantity}}
+            )
+        else:
+            new_stock = {
+                "id": str(uuid.uuid4()),
+                "magazzino_id": data.destination_id,
+                "description": data.item_description,
+                "quantity": data.quantity,
+                "unit": data.unit,
+                "unit_price": data.unit_price,
+                "transferred_from": data.source_id,
+                "created_at": datetime.now(timezone.utc).isoformat()
+            }
+            await db.stock.insert_one(new_stock)
+    
+    # Record the movement
+    movement = {
+        "id": str(uuid.uuid4()),
+        "item_description": data.item_description,
+        "quantity": data.quantity,
+        "unit": data.unit,
+        "unit_price": data.unit_price,
+        "source_type": data.source_type,
+        "source_id": data.source_id,
+        "destination_type": data.destination_type,
+        "destination_id": data.destination_id,
+        "created_by": user["id"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.stock_movements.insert_one(movement)
+    
+    return {"message": "Trasferimento completato", "movement_id": movement["id"]}
+
+@api_router.get("/stock/movements")
+async def get_stock_movements(
+    magazzino_id: Optional[str] = None,
+    cantiere_id: Optional[str] = None,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Get stock movement history"""
+    query = {}
+    if magazzino_id:
+        query["$or"] = [
+            {"source_id": magazzino_id},
+            {"destination_id": magazzino_id}
+        ]
+    if cantiere_id:
+        query["destination_id"] = cantiere_id
+        query["destination_type"] = "cantiere"
+    
+    movements = await db.stock_movements.find(query, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    return movements
+
+# ============ UPLOAD FATTURA ACQUISTO FROM FILE ============
+
+@api_router.post("/fatture-acquisto/upload")
+async def upload_fattura_acquisto(
+    file: UploadFile = File(...),
+    fornitore_id: str = Form(...),
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Upload a purchase invoice PDF/XML and parse it"""
+    import pdfplumber
+    import xml.etree.ElementTree as ET
+    
+    # Verify fornitore exists
+    fornitore = await db.fornitori.find_one({"id": fornitore_id}, {"_id": 0})
+    if not fornitore:
+        raise HTTPException(status_code=404, detail="Fornitore non trovato")
+    
+    content = await file.read()
+    filename = file.filename.lower()
+    
+    parsed_items = []
+    invoice_number = None
+    invoice_date = None
+    
+    try:
+        if filename.endswith('.pdf'):
+            # Parse PDF
+            with pdfplumber.open(io.BytesIO(content)) as pdf:
+                text = ""
+                for page in pdf.pages:
+                    text += page.extract_text() or ""
+                
+                # Extract tables if present
+                for page in pdf.pages:
+                    tables = page.extract_tables()
+                    for table in tables:
+                        for row in table[1:]:  # Skip header
+                            if row and len(row) >= 3:
+                                try:
+                                    desc = row[0] or ""
+                                    qty = float(row[1]) if row[1] else 1
+                                    price = float(row[2].replace(',', '.').replace('€', '').strip()) if row[2] else 0
+                                    parsed_items.append({
+                                        "description": desc.strip(),
+                                        "quantity": qty,
+                                        "unit_price": price,
+                                        "unit": "pz"
+                                    })
+                                except (ValueError, IndexError):
+                                    continue
+        
+        elif filename.endswith('.xml'):
+            # Parse XML (Albanian e-invoice format)
+            root = ET.fromstring(content.decode('utf-8'))
+            
+            # Try to find invoice number and date
+            for elem in root.iter():
+                if 'InvoiceNumber' in elem.tag or 'ID' in elem.tag:
+                    invoice_number = elem.text
+                if 'IssueDate' in elem.tag:
+                    invoice_date = elem.text
+            
+            # Parse line items
+            for line in root.iter():
+                if 'InvoiceLine' in line.tag or 'Line' in line.tag:
+                    item = {"unit": "pz"}
+                    for child in line:
+                        if 'Description' in child.tag or 'Name' in child.tag:
+                            item["description"] = child.text
+                        elif 'Quantity' in child.tag:
+                            item["quantity"] = float(child.text) if child.text else 1
+                        elif 'Price' in child.tag or 'Amount' in child.tag:
+                            item["unit_price"] = float(child.text) if child.text else 0
+                    if item.get("description"):
+                        parsed_items.append(item)
+    
+    except Exception as e:
+        logger.error(f"Error parsing file: {e}")
+        raise HTTPException(status_code=400, detail=f"Errore nel parsing del file: {str(e)}")
+    
+    return {
+        "fornitore_id": fornitore_id,
+        "fornitore_name": fornitore["name"],
+        "invoice_number": invoice_number,
+        "invoice_date": invoice_date,
+        "parsed_items": parsed_items,
+        "message": f"Trovati {len(parsed_items)} articoli"
+    }
 
 # ============ MAIN ============
 
