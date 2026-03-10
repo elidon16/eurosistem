@@ -1123,6 +1123,7 @@ async def update_assegnazione(assegnazione_id: str, data: AssegnazioneCreate, us
 class EmployeeSalaryConfig(BaseModel):
     user_id: str
     salary_type: str  # "hourly" or "monthly"
+    currency: str = "EUR"  # "EUR" or "ALL" (Lek)
     hourly_rate: Optional[float] = None
     monthly_salary: Optional[float] = None
     tax_percentage: float = 30.0
@@ -1134,6 +1135,7 @@ class EmployeeSalaryResponse(BaseModel):
     user_name: str
     role: str
     salary_type: str
+    currency: str = "EUR"
     hourly_rate: Optional[float] = None
     monthly_salary: Optional[float] = None
     tax_percentage: float = 30.0
@@ -1169,6 +1171,7 @@ async def create_employee_salary(data: EmployeeSalaryConfig, user: dict = Depend
         "user_name": emp.get("full_name", ""),
         "role": emp.get("role", ""),
         "salary_type": data.salary_type,
+        "currency": data.currency,
         "hourly_rate": data.hourly_rate if data.salary_type == "hourly" else None,
         "monthly_salary": data.monthly_salary if data.salary_type == "monthly" else None,
         "tax_percentage": data.tax_percentage,
@@ -1276,6 +1279,7 @@ async def generate_payslips(data: dict, user: dict = Depends(require_role("dirig
             "tax_percentage": tax_pct,
             "tax_amount": tax_amount,
             "net_salary": net_salary,
+            "currency": config.get("currency", "EUR"),
             "status": "draft",
             "created_at": datetime.now(timezone.utc).isoformat()
         }

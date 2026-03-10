@@ -33,6 +33,7 @@ const PayrollPage = () => {
   const [configForm, setConfigForm] = useState({
     user_id: '',
     salary_type: 'hourly',
+    currency: 'EUR',
     hourly_rate: '',
     monthly_salary: '',
     tax_percentage: '30'
@@ -76,6 +77,7 @@ const PayrollPage = () => {
       await axios.post(`${API}/employee-salaries`, {
         user_id: configForm.user_id,
         salary_type: configForm.salary_type,
+        currency: configForm.currency,
         hourly_rate: configForm.salary_type === 'hourly' ? parseFloat(configForm.hourly_rate) : null,
         monthly_salary: configForm.salary_type === 'monthly' ? parseFloat(configForm.monthly_salary) : null,
         tax_percentage: parseFloat(configForm.tax_percentage)
@@ -93,6 +95,7 @@ const PayrollPage = () => {
     setConfigForm({
       user_id: '',
       salary_type: 'hourly',
+      currency: 'EUR',
       hourly_rate: '',
       monthly_salary: '',
       tax_percentage: '30'
@@ -105,6 +108,7 @@ const PayrollPage = () => {
     setConfigForm({
       user_id: config.user_id,
       salary_type: config.salary_type,
+      currency: config.currency || 'EUR',
       hourly_rate: config.hourly_rate?.toString() || '',
       monthly_salary: config.monthly_salary?.toString() || '',
       tax_percentage: config.tax_percentage?.toString() || '30'
@@ -247,10 +251,20 @@ const PayrollPage = () => {
                       </SelectContent>
                     </Select>
                   </div>
+                  <div>
+                    <Label>{t('currency')} *</Label>
+                    <Select value={configForm.currency} onValueChange={(v) => setConfigForm({...configForm, currency: v})}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="EUR"><Euro className="w-4 h-4 inline mr-2" />EUR (€)</SelectItem>
+                        <SelectItem value="ALL">ALL (Lek)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                   {configForm.salary_type === 'hourly' ? (
-                    <div><Label>{t('hourly_rate')} (€) *</Label><Input type="number" step="0.01" value={configForm.hourly_rate} onChange={(e) => setConfigForm({...configForm, hourly_rate: e.target.value})} required /></div>
+                    <div><Label>{t('hourly_rate')} ({configForm.currency === 'EUR' ? '€' : 'L'}) *</Label><Input type="number" step="0.01" value={configForm.hourly_rate} onChange={(e) => setConfigForm({...configForm, hourly_rate: e.target.value})} required /></div>
                   ) : (
-                    <div><Label>{t('monthly_salary')} (€) *</Label><Input type="number" step="0.01" value={configForm.monthly_salary} onChange={(e) => setConfigForm({...configForm, monthly_salary: e.target.value})} required /></div>
+                    <div><Label>{t('monthly_salary')} ({configForm.currency === 'EUR' ? '€' : 'L'}) *</Label><Input type="number" step="0.01" value={configForm.monthly_salary} onChange={(e) => setConfigForm({...configForm, monthly_salary: e.target.value})} required /></div>
                   )}
                   <div><Label>{t('tax_percentage')} (%)</Label><Input type="number" step="0.1" value={configForm.tax_percentage} onChange={(e) => setConfigForm({...configForm, tax_percentage: e.target.value})} /></div>
                   <div className="flex justify-end gap-3 pt-4">
@@ -281,7 +295,7 @@ const PayrollPage = () => {
                           <>
                             <div className="text-right">
                               <p className="text-sm text-slate-500">{config.salary_type === 'hourly' ? t('hourly_rate') : t('monthly_salary')}</p>
-                              <p className="font-mono text-lg font-bold text-brand-blue">€{config.salary_type === 'hourly' ? `${config.hourly_rate}/h` : config.monthly_salary?.toLocaleString('it-IT')}</p>
+                              <p className="font-mono text-lg font-bold text-brand-blue">{config.currency === 'EUR' ? '€' : 'L'}{config.salary_type === 'hourly' ? `${config.hourly_rate}/h` : config.monthly_salary?.toLocaleString('it-IT')}</p>
                             </div>
                             <div className="flex gap-1">
                               <Button size="sm" variant="ghost" onClick={() => openEditConfig(config)}><Edit className="w-4 h-4" /></Button>
@@ -330,7 +344,7 @@ const PayrollPage = () => {
                     <div className="flex items-center gap-4">
                       <div className="text-right">
                         <p className="text-xs text-slate-500">{t('net_salary')}</p>
-                        <p className="font-mono text-xl font-bold text-brand-orange">€{payslip.net_salary?.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</p>
+                        <p className="font-mono text-xl font-bold text-brand-orange">{payslip.currency === 'ALL' ? 'L' : '€'}{payslip.net_salary?.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</p>
                       </div>
                       <div className="flex gap-1">
                         {payslip.status === 'draft' && <Button size="sm" variant="outline" onClick={() => updatePayslipStatus(payslip.id, 'approved')}><Check className="w-4 h-4" /></Button>}
