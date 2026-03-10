@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import axios from 'axios';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useAuth } from '../contexts/AuthContext';
@@ -12,11 +12,13 @@ import { Checkbox } from '../components/ui/checkbox';
 import { 
   MessageSquare, Plus, Users, Send, Search,
   User, Check, CheckCheck, ArrowLeft, MoreVertical,
-  Phone, Video, Smile, Paperclip, Mic, X
+  Phone, Video, Smile, Paperclip, Mic, X,
+  FileText, Image, Download, Play, Pause, Square, Camera
 } from 'lucide-react';
 import { toast } from 'sonner';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+const WS_URL = `${process.env.REACT_APP_BACKEND_URL.replace('http', 'ws')}/api/ws`;
 
 const ChatPage = () => {
   const { t } = useLanguage();
@@ -38,17 +40,142 @@ const ChatPage = () => {
   const [groupName, setGroupName] = useState('');
   const [groupMembers, setGroupMembers] = useState([]);
 
+  // File & Voice states
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordingTime, setRecordingTime] = useState(0);
+  const [showAttachMenu, setShowAttachMenu] = useState(false);
+
+  // Typing indicator state
+  const [typingUsers, setTypingUsers] = useState([]);
+  const typingTimeoutRef = useRef({});
+
+  // Request notification permission on mount
   useEffect(() => {
-    fetchData();
-    const interval = setInterval(fetchMessages, 3000);
-    return () => clearInterval(interval);
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
+  }, []);
+
+  // Send browser push notification
+  const sendPushNotification = (title, body, icon) => {
+    if ('Notification' in window && Notification.permission === 'granted') {
+      try {
+        new Notification(title, {
+          body: body,
+          icon: icon || '/logo192.png',
+          badge: '/logo192.png',
+          tag: 'eurosistem-chat',
+          renotify: true,
+          silent: false
+        });
+      } catch (err) {
+        console.error('Notification error:', err);
+      }
+    }
+  };
+  const mediaRecorderRef = useRef(null);
+  const audioChunksRef = useRef([]);
+  const recordingIntervalRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const imageInputRef = useRef(null);
+
+  // Voice recording functions
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mediaRecorder = new MediaRecorder(stream);
+      mediaRecorderRef.current = mediaRecorder;
+      audioChunksRef.current = [];
+
+      mediaRecorder.ondataavailable = (event) => {
+        audioChunksRef.current.push(event.data);
+      };
+
+      mediaRecorder.onstop = async () => {
+        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        const audioFile = new File([audioBlob], `voice_${Date.now()}.webm`, { type: 'audio/webm' });
+        stream.getTracks().forEach(track => track.stop());
+        await sendMessage(null, 'voice', audioFile, recordingTime);
+        setRecordingTime(0);
+      };
+
+      mediaRecorder.start();
+      setIsRecording(true);
+      recordingIntervalRef.current = setInterval(() => {
+        setRecordingTime(prev => prev + 1);
+      }, 1000);
+    } catch (err) {
+      console.error('Error starting recording:', err);
+      toast.error('Impossibile avviare la registrazione. Verifica i permessi del microfono.');
+    }
+  };
+
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+      mediaRecorderRef.current.stop();
+    }
+    setIsRecording(false);
+    if (recordingIntervalRef.current) {
+      clearInterval(recordingIntervalRef.current);
+      recordingIntervalRef.current = null;
+    }
+  };
+
+  const cancelRecording = () => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+      mediaRecorderRef.current.ondataavailable = null;
+      mediaRecorderRef.current.onstop = null;
+      mediaRecorderRef.current.stop();
+    }
+    setIsRecording(false);
+    setRecordingTime(0);
+    if (recordingIntervalRef.current) {
+      clearInterval(recordingIntervalRef.current);
+      recordingIntervalRef.current = null;
+    }
+  };
+
+  const formatRecordingTime = (seconds) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  const handleFileSelect = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    setShowAttachMenu(false);
+    const isImage = file.type.startsWith('image/');
+    await sendMessage(null, isImage ? 'image' : 'file', file);
+    e.target.value = '';
+  };
+
+  const handleImageSelect = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    setShowAttachMenu(false);
+    await sendMessage(null, 'image', file);
+    e.target.value = '';
+  };
+
+  const fetchMessagesCallback = useCallback(async () => {
+    if (selectedGroup || selectedUser) {
+      try {
+        let url = `${API}/chat/messages`;
+        if (selectedGroup) {
+          url += `?group_id=${selectedGroup.id}`;
+        } else if (selectedUser) {
+          url += `?recipient_id=${selectedUser.id}`;
+        }
+        const res = await axios.get(url);
+        setMessages(res.data.reverse());
+      } catch (err) {
+        console.error("Error fetching messages:", err);
+      }
+    }
   }, [selectedGroup, selectedUser]);
 
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
-
-  const fetchData = async () => {
+  const fetchDataCallback = useCallback(async () => {
     try {
       const [groupsRes, usersRes, cantieriRes] = await Promise.all([
         axios.get(`${API}/chat/groups`),
@@ -56,50 +183,214 @@ const ChatPage = () => {
         axios.get(`${API}/cantieri`)
       ]);
       setGroups(groupsRes.data);
-      setUsers(usersRes.data.filter(u => u.id !== user.id && u.active));
+      setUsers(usersRes.data.filter(u => u.id !== user?.id && u.active));
       setCantieri(cantieriRes.data);
-      
-      if (selectedGroup || selectedUser) {
-        fetchMessages();
-      }
     } catch (err) {
       console.error('Error:', err);
     } finally {
       setLoading(false);
     }
-  };
+  }, [user?.id]);
 
-  const fetchMessages = async () => {
-    try {
-      let url = `${API}/chat/messages`;
-      if (selectedGroup) {
-        url += `?group_id=${selectedGroup.id}`;
-      } else if (selectedUser) {
-        url += `?recipient_id=${selectedUser.id}`;
-      } else {
+  useEffect(() => {
+    fetchDataCallback();
+  }, [fetchDataCallback]);
+
+  useEffect(() => {
+    fetchMessagesCallback();
+  }, [selectedGroup, selectedUser, fetchMessagesCallback]);
+
+  const ws = useRef(null);
+
+  useEffect(() => {
+    if (!user || !user.token) return;
+
+    const connectWebSocket = () => {
+      ws.current = new WebSocket(`${WS_URL}/${user.token}`);
+
+      ws.current.onopen = () => {
+        console.log('WebSocket connected');
+        if (selectedGroup) {
+          ws.current.send(JSON.stringify({ type: "join_group", group_id: selectedGroup.id }));
+        }
+      };
+
+      ws.current.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        console.log("Received WS data:", data);
+
+        // ---- Gestione eventi speciali ----
+
+        // Typing indicator
+        if (data.event === 'typing') {
+          if (data.sender_id !== user.id) {
+            setTypingUsers(prev => {
+              if (!prev.find(u => u.id === data.sender_id)) {
+                return [...prev, { id: data.sender_id, name: data.sender_name }];
+              }
+              return prev;
+            });
+            // Rimuovi l'indicatore dopo 3 secondi
+            if (typingTimeoutRef.current[data.sender_id]) {
+              clearTimeout(typingTimeoutRef.current[data.sender_id]);
+            }
+            typingTimeoutRef.current[data.sender_id] = setTimeout(() => {
+              setTypingUsers(prev => prev.filter(u => u.id !== data.sender_id));
+            }, 3000);
+          }
+          return;
+        }
+
+        // Read receipt: aggiorna lo stato dei messaggi
+        if (data.event === 'read_receipt') {
+          setMessages(prevMessages => 
+            prevMessages.map(msg => {
+              if (data.message_ids.includes(msg._id || msg.id)) {
+                return {
+                  ...msg,
+                  read_by: [...(msg.read_by || []), data.reader_id]
+                };
+              }
+              return msg;
+            })
+          );
+          return;
+        }
+
+        // Delivery receipt: aggiorna lo stato dei messaggi
+        if (data.event === 'delivery_receipt') {
+          setMessages(prevMessages => 
+            prevMessages.map(msg => {
+              if (data.message_ids.includes(msg._id || msg.id)) {
+                return {
+                  ...msg,
+                  delivered_to: [...(msg.delivered_to || []), data.deliverer_id]
+                };
+              }
+              return msg;
+            })
+          );
+          return;
+        }
+
+        // ---- Messaggio normale ----
+        const receivedMessage = data;
+
+        // Notifica push se il messaggio non è nella conversazione corrente o la finestra non è in focus
+        if (receivedMessage.sender_id !== user.id) {
+          const isCurrentConversation = 
+            (selectedGroup && receivedMessage.group_id === selectedGroup.id) ||
+            (selectedUser && receivedMessage.sender_id === selectedUser.id);
+          
+          if (!isCurrentConversation || document.hidden) {
+            const msgContent = receivedMessage.type === 'voice' ? 'Messaggio vocale' :
+                              receivedMessage.type === 'image' ? 'Foto' :
+                              receivedMessage.type === 'file' ? (receivedMessage.file_name || 'File') :
+                              (receivedMessage.content || '');
+            sendPushNotification(
+              receivedMessage.group_id ? `${receivedMessage.sender_name} in ${receivedMessage.group_name || 'Gruppo'}` : receivedMessage.sender_name,
+              msgContent.substring(0, 100)
+            );
+          }
+
+          // Invia delivery receipt
+          if (ws.current && ws.current.readyState === WebSocket.OPEN) {
+            ws.current.send(JSON.stringify({
+              type: 'delivery_receipt',
+              message_ids: [receivedMessage._id || receivedMessage.id],
+              sender_id: receivedMessage.sender_id
+            }));
+          }
+        }
+
+        // Aggiungi il messaggio solo se appartiene alla conversazione corrente
+        setMessages((prevMessages) => {
+          if ((selectedGroup && receivedMessage.group_id === selectedGroup.id) ||
+              (selectedUser && ((receivedMessage.sender_id === selectedUser.id && receivedMessage.recipient_id === user.id) || (receivedMessage.recipient_id === selectedUser.id && receivedMessage.sender_id === user.id)))) {
+            // Evita duplicati
+            const exists = prevMessages.find(m => (m._id || m.id) === (receivedMessage._id || receivedMessage.id));
+            if (exists) return prevMessages;
+            return [...prevMessages, receivedMessage];
+          }
+          return prevMessages;
+        });
+      };
+
+      ws.current.onclose = () => {
+        console.log('WebSocket disconnected');
+      };
+
+      ws.current.onerror = (error) => {
+        console.error('WebSocket error:', error);
+      };
+    };
+
+    connectWebSocket();
+
+    return () => {
+      if (ws.current) {
+        if (selectedGroup) {
+          ws.current.send(JSON.stringify({ type: "leave_group", group_id: selectedGroup.id }));
+        }
+        ws.current.close();
+      }
+    };
+  }, [user, selectedGroup, selectedUser]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  const sendMessage = async (e, messageType = 'text', file = null, duration = null) => {
+    e?.preventDefault();
+    if (messageType === 'text' && !newMessage.trim()) return;
+    if (messageType !== 'text' && !file) return;
+
+    let fileUrl = null;
+    let fileName = null;
+
+    if (file) {
+      const formData = new FormData();
+      formData.append('file', file);
+      try {
+        const uploadRes = await axios.post(`${API}/chat/upload-file`, formData, {
+          headers: {
+            'Content-Type': 'multipart/form-data',
+          },
+        });
+        fileUrl = uploadRes.data.file_url;
+        fileName = uploadRes.data.file_name;
+      } catch (err) {
+        toast.error(t('file_upload_error') || 'Errore durante l\'upload del file');
+        console.error('File upload error:', err);
         return;
       }
-      const res = await axios.get(url);
-      setMessages(res.data.reverse());
-    } catch (err) {
-      console.error('Error fetching messages:', err);
     }
-  };
 
-  const sendMessage = async (e) => {
-    e.preventDefault();
-    if (!newMessage.trim()) return;
-    
-    try {
-      await axios.post(`${API}/chat/messages`, {
-        group_id: selectedGroup?.id || null,
-        recipient_id: selectedUser?.id || null,
-        content: newMessage
-      });
+    const messagePayload = {
+      group_id: selectedGroup?.id || null,
+      recipient_id: selectedUser?.id || null,
+      content: messageType === 'text' ? newMessage : null,
+      type: messageType,
+      file_url: fileUrl,
+      file_name: fileName,
+      duration: duration,
+      sender_id: user.id,
+      sender_name: user.full_name
+    };
+
+    if (ws.current && ws.current.readyState === WebSocket.OPEN) {
+      ws.current.send(JSON.stringify(messagePayload));
       setNewMessage('');
-      fetchMessages();
-    } catch (err) {
-      toast.error(t('error'));
+      setMessages((prevMessages) => [...prevMessages, { ...messagePayload, created_at: new Date().toISOString(), _id: `temp-${Date.now()}` }]);
+    } else {
+      try {
+        await axios.post(`${API}/chat/messages`, messagePayload);
+        setNewMessage('');
+      } catch (err) {
+        toast.error(t('error'));
+        console.error('HTTP POST message error:', err);
+      }
     }
   };
 
@@ -119,13 +410,37 @@ const ChatPage = () => {
       setShowNewGroupDialog(false);
       setGroupName('');
       setGroupMembers([]);
-      fetchData();
+      fetchDataCallback();
     } catch (err) {
       toast.error(t('error'));
     }
   };
 
+  // Invia typing indicator tramite WebSocket
+  const sendTypingIndicator = () => {
+    if (ws.current && ws.current.readyState === WebSocket.OPEN) {
+      ws.current.send(JSON.stringify({
+        type: 'typing',
+        group_id: selectedGroup?.id || null,
+        recipient_id: selectedUser?.id || null
+      }));
+    }
+  };
+
+  // Invia read receipt tramite WebSocket
+  const sendReadReceipt = (messageIds, senderId, groupId) => {
+    if (ws.current && ws.current.readyState === WebSocket.OPEN && messageIds.length > 0) {
+      ws.current.send(JSON.stringify({
+        type: 'read_receipt',
+        message_ids: messageIds,
+        sender_id: senderId || null,
+        group_id: groupId || null
+      }));
+    }
+  };
+
   const selectConversation = async (type, item) => {
+    setTypingUsers([]); // Reset typing users quando si cambia conversazione
     if (type === 'group') {
       setSelectedGroup(item);
       setSelectedUser(null);
@@ -413,9 +728,17 @@ const ChatPage = () => {
                     {selectedGroup?.name || selectedUser?.full_name}
                   </p>
                   <p className="text-xs text-slate-500">
-                    {selectedGroup 
-                      ? `${selectedGroup.member_names?.length || 0} partecipanti` 
-                      : selectedUser?.role}
+                    {typingUsers.length > 0 ? (
+                      <span className="text-emerald-500 font-medium animate-pulse">
+                        {typingUsers.length === 1 
+                          ? `${typingUsers[0].name} sta scrivendo...` 
+                          : `${typingUsers.map(u => u.name).join(', ')} stanno scrivendo...`}
+                      </span>
+                    ) : (
+                      selectedGroup 
+                        ? `${selectedGroup.member_names?.length || 0} partecipanti` 
+                        : selectedUser?.role
+                    )}
                   </p>
                 </div>
                 <div className="flex items-center gap-1">
@@ -452,8 +775,9 @@ const ChatPage = () => {
                       {/* Messages */}
                       {msgs.map((msg) => {
                         const isOwn = msg.sender_id === user.id;
+                        const msgType = msg.type || 'text';
                         return (
-                          <div key={msg.id} className={`flex ${isOwn ? 'justify-end' : 'justify-start'} mb-2`}>
+                          <div key={msg._id || msg.id} className={`flex ${isOwn ? 'justify-end' : 'justify-start'} mb-2`}>
                             <div 
                               className={`max-w-[75%] md:max-w-[65%] px-3 py-2 rounded-lg shadow-sm relative ${
                                 isOwn 
@@ -471,10 +795,70 @@ const ChatPage = () => {
                                 </p>
                               )}
                               
-                              {/* Message content */}
-                              <p className="text-sm text-slate-800 dark:text-white whitespace-pre-wrap break-words pr-12">
-                                {msg.content}
-                              </p>
+                              {/* Message content based on type */}
+                              {msgType === 'text' && (
+                                <p className="text-sm text-slate-800 dark:text-white whitespace-pre-wrap break-words pr-12">
+                                  {msg.content}
+                                </p>
+                              )}
+
+                              {msgType === 'image' && (
+                                <div className="mb-1">
+                                  <img 
+                                    src={msg.file_url} 
+                                    alt={msg.file_name || 'Immagine'} 
+                                    className="rounded-lg max-w-full max-h-64 object-cover cursor-pointer hover:opacity-90 transition-opacity"
+                                    onClick={() => window.open(msg.file_url, '_blank')}
+                                  />
+                                  {msg.content && (
+                                    <p className="text-sm text-slate-800 dark:text-white whitespace-pre-wrap break-words pr-12 mt-1">
+                                      {msg.content}
+                                    </p>
+                                  )}
+                                </div>
+                              )}
+
+                              {msgType === 'file' && (
+                                <a 
+                                  href={msg.file_url} 
+                                  target="_blank" 
+                                  rel="noopener noreferrer"
+                                  className="flex items-center gap-3 p-2 bg-white/50 dark:bg-slate-600/50 rounded-lg hover:bg-white/80 dark:hover:bg-slate-600/80 transition-colors pr-12"
+                                >
+                                  <div className="w-10 h-10 bg-emerald-100 dark:bg-emerald-800 rounded-lg flex items-center justify-center flex-shrink-0">
+                                    <FileText className="w-5 h-5 text-emerald-600 dark:text-emerald-300" />
+                                  </div>
+                                  <div className="flex-1 min-w-0">
+                                    <p className="text-sm font-medium text-slate-800 dark:text-white truncate">
+                                      {msg.file_name || 'Documento'}
+                                    </p>
+                                    <p className="text-xs text-slate-500">Tocca per scaricare</p>
+                                  </div>
+                                  <Download className="w-5 h-5 text-slate-400 flex-shrink-0" />
+                                </a>
+                              )}
+
+                              {msgType === 'voice' && (
+                                <div className="flex items-center gap-3 pr-12 min-w-[200px]">
+                                  <button 
+                                    className="w-8 h-8 rounded-full bg-emerald-500 flex items-center justify-center flex-shrink-0 hover:bg-emerald-600 transition-colors"
+                                    onClick={() => {
+                                      const audio = new Audio(msg.file_url);
+                                      audio.play();
+                                    }}
+                                  >
+                                    <Play className="w-4 h-4 text-white ml-0.5" />
+                                  </button>
+                                  <div className="flex-1">
+                                    <div className="h-1.5 bg-slate-300 dark:bg-slate-500 rounded-full">
+                                      <div className="h-full w-0 bg-emerald-500 rounded-full"></div>
+                                    </div>
+                                  </div>
+                                  <span className="text-xs text-slate-500 flex-shrink-0">
+                                    {msg.duration ? formatRecordingTime(msg.duration) : '0:00'}
+                                  </span>
+                                </div>
+                              )}
                               
                               {/* Time and read status */}
                               <div className={`absolute bottom-1 right-2 flex items-center gap-1`}>
@@ -507,31 +891,136 @@ const ChatPage = () => {
               </div>
               
               {/* Input Area - WhatsApp style */}
-              <div className="bg-slate-100 dark:bg-slate-900 p-2 flex items-center gap-2">
-                <Button size="icon" variant="ghost" className="rounded-full flex-shrink-0">
-                  <Smile className="w-6 h-6 text-slate-500" />
-                </Button>
-                <Button size="icon" variant="ghost" className="rounded-full flex-shrink-0">
-                  <Paperclip className="w-6 h-6 text-slate-500" />
-                </Button>
-                <form onSubmit={sendMessage} className="flex-1 flex items-center gap-2">
-                  <Input
-                    value={newMessage}
-                    onChange={(e) => setNewMessage(e.target.value)}
-                    placeholder={t('type_message') || 'Scrivi un messaggio'}
-                    className="flex-1 rounded-full bg-white dark:bg-slate-800 border-0"
-                    data-testid="chat-message-input"
-                  />
-                  {newMessage.trim() ? (
-                    <Button type="submit" size="icon" className="rounded-full bg-emerald-500 hover:bg-emerald-600 flex-shrink-0" data-testid="send-message-btn">
+              <div className="bg-slate-100 dark:bg-slate-900 p-2 flex items-center gap-2 relative">
+                {/* Hidden file inputs */}
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  onChange={handleFileSelect}
+                  className="hidden"
+                  accept="*/*"
+                />
+                <input
+                  type="file"
+                  ref={imageInputRef}
+                  onChange={handleImageSelect}
+                  className="hidden"
+                  accept="image/*,video/*"
+                />
+
+                {isRecording ? (
+                  /* Recording UI */
+                  <div className="flex-1 flex items-center gap-3 bg-white dark:bg-slate-800 rounded-full px-4 py-2">
+                    <Button 
+                      type="button" 
+                      size="icon" 
+                      variant="ghost" 
+                      className="rounded-full flex-shrink-0 text-red-500 hover:text-red-600"
+                      onClick={cancelRecording}
+                    >
+                      <X className="w-6 h-6" />
+                    </Button>
+                    <div className="flex items-center gap-2 flex-1">
+                      <div className="w-3 h-3 bg-red-500 rounded-full animate-pulse"></div>
+                      <span className="text-sm font-mono text-slate-700 dark:text-slate-300">
+                        {formatRecordingTime(recordingTime)}
+                      </span>
+                      <div className="flex-1 h-1 bg-slate-200 dark:bg-slate-600 rounded-full overflow-hidden">
+                        <div className="h-full bg-red-500 rounded-full animate-pulse" style={{width: '100%'}}></div>
+                      </div>
+                    </div>
+                    <Button 
+                      type="button" 
+                      size="icon" 
+                      className="rounded-full bg-emerald-500 hover:bg-emerald-600 flex-shrink-0"
+                      onClick={stopRecording}
+                    >
                       <Send className="w-5 h-5" />
                     </Button>
-                  ) : (
-                    <Button type="button" size="icon" variant="ghost" className="rounded-full flex-shrink-0">
-                      <Mic className="w-6 h-6 text-slate-500" />
+                  </div>
+                ) : (
+                  /* Normal Input UI */
+                  <>
+                    <Button size="icon" variant="ghost" className="rounded-full flex-shrink-0">
+                      <Smile className="w-6 h-6 text-slate-500" />
                     </Button>
-                  )}
-                </form>
+                    
+                    {/* Attachment Menu */}
+                    <div className="relative">
+                      <Button 
+                        size="icon" 
+                        variant="ghost" 
+                        className="rounded-full flex-shrink-0"
+                        onClick={() => setShowAttachMenu(!showAttachMenu)}
+                      >
+                        <Paperclip className="w-6 h-6 text-slate-500" />
+                      </Button>
+                      {showAttachMenu && (
+                        <div className="absolute bottom-12 left-0 bg-white dark:bg-slate-700 rounded-xl shadow-xl p-3 flex gap-3 z-50 border border-slate-200 dark:border-slate-600">
+                          <button 
+                            className="flex flex-col items-center gap-1 p-2 hover:bg-slate-100 dark:hover:bg-slate-600 rounded-lg transition-colors"
+                            onClick={() => imageInputRef.current?.click()}
+                          >
+                            <div className="w-12 h-12 rounded-full bg-purple-500 flex items-center justify-center">
+                              <Image className="w-6 h-6 text-white" />
+                            </div>
+                            <span className="text-xs text-slate-600 dark:text-slate-300">Foto</span>
+                          </button>
+                          <button 
+                            className="flex flex-col items-center gap-1 p-2 hover:bg-slate-100 dark:hover:bg-slate-600 rounded-lg transition-colors"
+                            onClick={() => fileInputRef.current?.click()}
+                          >
+                            <div className="w-12 h-12 rounded-full bg-blue-500 flex items-center justify-center">
+                              <FileText className="w-6 h-6 text-white" />
+                            </div>
+                            <span className="text-xs text-slate-600 dark:text-slate-300">File</span>
+                          </button>
+                          <button 
+                            className="flex flex-col items-center gap-1 p-2 hover:bg-slate-100 dark:hover:bg-slate-600 rounded-lg transition-colors"
+                            onClick={() => {
+                              setShowAttachMenu(false);
+                              imageInputRef.current?.click();
+                            }}
+                          >
+                            <div className="w-12 h-12 rounded-full bg-pink-500 flex items-center justify-center">
+                              <Camera className="w-6 h-6 text-white" />
+                            </div>
+                            <span className="text-xs text-slate-600 dark:text-slate-300">Camera</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    <form onSubmit={(e) => sendMessage(e, 'text')} className="flex-1 flex items-center gap-2">
+                      <Input
+                        value={newMessage}
+                        onChange={(e) => {
+                          setNewMessage(e.target.value);
+                          sendTypingIndicator();
+                        }}
+                        placeholder={t('type_message') || 'Scrivi un messaggio'}
+                        className="flex-1 rounded-full bg-white dark:bg-slate-800 border-0"
+                        data-testid="chat-message-input"
+                        onFocus={() => setShowAttachMenu(false)}
+                      />
+                      {newMessage.trim() ? (
+                        <Button type="submit" size="icon" className="rounded-full bg-emerald-500 hover:bg-emerald-600 flex-shrink-0" data-testid="send-message-btn">
+                          <Send className="w-5 h-5" />
+                        </Button>
+                      ) : (
+                        <Button 
+                          type="button" 
+                          size="icon" 
+                          variant="ghost" 
+                          className="rounded-full flex-shrink-0"
+                          onClick={startRecording}
+                        >
+                          <Mic className="w-6 h-6 text-slate-500" />
+                        </Button>
+                      )}
+                    </form>
+                  </>
+                )}
               </div>
             </>
           ) : (
