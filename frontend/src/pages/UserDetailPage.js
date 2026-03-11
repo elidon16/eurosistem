@@ -14,21 +14,29 @@ import { Textarea } from '../components/ui/textarea';
 import { 
   ArrowLeft, Users, Mail, Phone, Shield, FileText, Gift, 
   Banknote, Calendar, Plus, Trash2, AlertTriangle, Clock,
-  CheckCircle, XCircle, Upload, Download, Euro
+  CheckCircle, XCircle, Upload, Download, Euro, AlertCircle
 } from 'lucide-react';
 import { toast } from 'sonner';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const CATEGORIE_DOCUMENTI = [
-  { id: 'passaporto', label: 'Passaporto' },
-  { id: 'carta_identita', label: 'Carta di Identità' },
-  { id: 'permesso_soggiorno', label: 'Permesso di Soggiorno' },
-  { id: 'patente', label: 'Patente' },
-  { id: 'certificazione_sicurezza', label: 'Certificazione Sicurezza' },
-  { id: 'visita_medica', label: 'Visita Medica' },
-  { id: 'contratto', label: 'Contratto di Lavoro' },
-  { id: 'altro', label: 'Altro' }
+  { id: 'documento_identita', label: 'Documento d\'Identità', obbligatorio: true },
+  { id: 'passaporto', label: 'Passaporto', obbligatorio: false },
+  { id: 'permesso_soggiorno', label: 'Permesso di Soggiorno', obbligatorio: true },
+  { id: 'contratto_lavoro', label: 'Contratto di Lavoro', obbligatorio: true },
+  { id: 'visita_medica', label: 'Visita Medica Idoneità', obbligatorio: true },
+  { id: 'certificazione_sicurezza', label: 'Corso Sicurezza Lavoro', obbligatorio: true },
+  { id: 'patente_guida', label: 'Patente di Guida', obbligatorio: false },
+  { id: 'patente_escavatore', label: 'Patentino Escavatore', obbligatorio: false },
+  { id: 'patente_gru', label: 'Patentino Gru/Sollevamento', obbligatorio: false },
+  { id: 'patente_carrello', label: 'Patentino Carrello Elevatore', obbligatorio: false },
+  { id: 'attestato_primo_soccorso', label: 'Attestato Primo Soccorso', obbligatorio: false },
+  { id: 'attestato_antincendio', label: 'Attestato Antincendio', obbligatorio: false },
+  { id: 'tessera_sanitaria', label: 'Tessera Sanitaria', obbligatorio: true },
+  { id: 'codice_fiscale', label: 'Codice Fiscale/NID', obbligatorio: true },
+  { id: 'iban_banca', label: 'Coordinate Bancarie IBAN', obbligatorio: false },
+  { id: 'altro', label: 'Altro Documento', obbligatorio: false }
 ];
 
 const TIPI_BONUS = [
@@ -60,9 +68,10 @@ const UserDetailPage = () => {
   
   // Documents state
   const [documenti, setDocumenti] = useState([]);
+  const [completezzaDoc, setCompletezzaDoc] = useState(null);
   const [showDocDialog, setShowDocDialog] = useState(false);
   const [docForm, setDocForm] = useState({
-    categoria: 'passaporto',
+    categoria: 'documento_identita',
     nome_documento: '',
     file_url: '',
     data_scadenza: '',
@@ -124,6 +133,9 @@ const UserDetailPage = () => {
     try {
       const res = await axios.get(`${API}/documenti-dipendente?user_id=${id}`);
       setDocumenti(res.data);
+      // Also fetch completezza
+      const compRes = await axios.get(`${API}/documenti/completezza/${id}`);
+      setCompletezzaDoc(compRes.data);
     } catch (err) {
       console.error('Error:', err);
     }
@@ -458,9 +470,95 @@ const UserDetailPage = () => {
 
         {/* Documenti Tab */}
         <TabsContent value="documenti" className="mt-4">
+          {/* Completezza Card */}
+          {completezzaDoc && (
+            <Card className={`mb-4 border-2 ${
+              completezzaDoc.pronto_ispezione ? 'border-green-300 bg-green-50 dark:bg-green-900/20' :
+              completezzaDoc.documenti_scaduti > 0 ? 'border-amber-300 bg-amber-50 dark:bg-amber-900/20' :
+              'border-red-300 bg-red-50 dark:bg-red-900/20'
+            }`}>
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-4">
+                    <div className={`w-14 h-14 rounded-full flex items-center justify-center ${
+                      completezzaDoc.pronto_ispezione ? 'bg-green-500' :
+                      completezzaDoc.documenti_scaduti > 0 ? 'bg-amber-500' : 'bg-red-500'
+                    }`}>
+                      {completezzaDoc.pronto_ispezione ? (
+                        <CheckCircle className="w-7 h-7 text-white" />
+                      ) : completezzaDoc.documenti_scaduti > 0 ? (
+                        <AlertCircle className="w-7 h-7 text-white" />
+                      ) : (
+                        <XCircle className="w-7 h-7 text-white" />
+                      )}
+                    </div>
+                    <div>
+                      <p className="text-lg font-bold text-slate-800 dark:text-white">
+                        Completezza: {completezzaDoc.completezza_percentuale}%
+                      </p>
+                      <p className="text-sm text-slate-600 dark:text-slate-400">
+                        {completezzaDoc.pronto_ispezione ? '✅ Pronto per ispezione!' :
+                         completezzaDoc.documenti_scaduti > 0 ? `⚠️ ${completezzaDoc.documenti_scaduti} documenti scaduti` :
+                         `❌ ${completezzaDoc.documenti_mancanti} documenti obbligatori mancanti`}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-sm text-slate-500">Validi: {completezzaDoc.documenti_validi}</p>
+                    <p className="text-sm text-slate-500">Mancanti: {completezzaDoc.documenti_mancanti}</p>
+                    <p className="text-sm text-slate-500">Scaduti: {completezzaDoc.documenti_scaduti}</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Documenti Mancanti */}
+          {completezzaDoc && completezzaDoc.dettaglio?.filter(d => d.obbligatorio && d.status !== 'valido').length > 0 && (
+            <Card className="mb-4 border-amber-200 bg-amber-50/50 dark:bg-amber-900/10">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base flex items-center gap-2 text-amber-700">
+                  <AlertCircle className="w-5 h-5" />
+                  Documenti Obbligatori da Caricare
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  {completezzaDoc.dettaglio.filter(d => d.obbligatorio && d.status !== 'valido').map((doc) => (
+                    <div 
+                      key={doc.categoria_id}
+                      className={`flex items-center justify-between p-2 rounded border cursor-pointer hover:bg-amber-100 dark:hover:bg-amber-900/30 ${
+                        doc.status === 'scaduto' ? 'border-red-300 bg-red-50 dark:bg-red-900/20' : 'border-amber-200'
+                      }`}
+                      onClick={() => {
+                        setDocForm({ ...docForm, categoria: doc.categoria_id, nome_documento: doc.categoria_nome });
+                        setShowDocDialog(true);
+                      }}
+                    >
+                      <div className="flex items-center gap-2">
+                        {doc.status === 'scaduto' ? (
+                          <Clock className="w-4 h-4 text-red-500" />
+                        ) : (
+                          <XCircle className="w-4 h-4 text-amber-500" />
+                        )}
+                        <span className="text-sm font-medium">{doc.categoria_nome}</span>
+                      </div>
+                      <Badge variant="outline" className={doc.status === 'scaduto' ? 'text-red-600' : 'text-amber-600'}>
+                        {doc.status === 'scaduto' ? 'Scaduto' : 'Mancante'}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-xs text-amber-600 mt-2">
+                  💡 Clicca su un documento per aggiungerlo rapidamente
+                </p>
+              </CardContent>
+            </Card>
+          )}
+
           <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-lg">Documenti Dipendente</CardTitle>
+              <CardTitle className="text-lg">Documenti Caricati ({documenti.length})</CardTitle>
               <Button size="sm" onClick={() => setShowDocDialog(true)} data-testid="add-document-btn">
                 <Plus className="w-4 h-4 mr-2" />
                 Aggiungi
