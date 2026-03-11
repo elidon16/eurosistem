@@ -11,7 +11,9 @@ import { Badge } from '../components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { 
   Euro, Calendar, Building2, Users, Clock, 
-  Package, TrendingUp, Download, FileText, FileSpreadsheet
+  Package, TrendingUp, Download, FileText, FileSpreadsheet,
+  Sparkles, RefreshCw, ArrowUp, ArrowDown, Lightbulb, AlertTriangle,
+  CheckCircle, Wallet
 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts';
 import { toast } from 'sonner';
@@ -28,6 +30,11 @@ const ReportPage = () => {
   const [cantiereReport, setCantiereReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
+  
+  // Monthly Report state
+  const [monthlyReport, setMonthlyReport] = useState(null);
+  const [monthlyReportLoading, setMonthlyReportLoading] = useState(false);
+  const [monthlyReportHistory, setMonthlyReportHistory] = useState([]);
 
   useEffect(() => {
     fetchInitialData();
@@ -73,6 +80,51 @@ const ReportPage = () => {
       setCantiereReport(res.data);
     } catch (err) {
       console.error('Error:', err);
+    }
+  };
+
+  // Monthly Report functions
+  const fetchMonthlyReport = async (withAI = true) => {
+    setMonthlyReportLoading(true);
+    try {
+      const [year, month] = selectedMonth.split('-');
+      const endpoint = withAI ? 'reports/monthly/with-ai' : 'reports/monthly';
+      const res = await axios.get(`${API}/${endpoint}?month=${month}&year=${year}`);
+      setMonthlyReport(res.data);
+    } catch (err) {
+      console.error('Error fetching monthly report:', err);
+      toast.error('Errore nel caricamento del report mensile');
+    } finally {
+      setMonthlyReportLoading(false);
+    }
+  };
+
+  const fetchMonthlyReportHistory = async () => {
+    try {
+      const res = await axios.get(`${API}/reports/monthly/history`);
+      setMonthlyReportHistory(res.data);
+    } catch (err) {
+      console.error('Error:', err);
+    }
+  };
+
+  const downloadMonthlyReportPDF = async (reportId) => {
+    try {
+      const response = await axios.get(`${API}/reports/monthly/${reportId}/pdf`, {
+        responseType: 'blob'
+      });
+      const blob = new Blob([response.data], { type: 'application/pdf' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `report_mensile.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      toast.success('PDF scaricato');
+    } catch (err) {
+      toast.error('Errore nel download del PDF');
     }
   };
 
@@ -192,9 +244,13 @@ const ReportPage = () => {
       </div>
 
       <Tabs defaultValue="summary" className="w-full">
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="summary" className="font-barlow uppercase">Riepilogo Generale</TabsTrigger>
-          <TabsTrigger value="cantiere" className="font-barlow uppercase">Dettaglio Cantiere</TabsTrigger>
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="summary" className="font-barlow uppercase">Riepilogo</TabsTrigger>
+          <TabsTrigger value="cantiere" className="font-barlow uppercase">Cantiere</TabsTrigger>
+          <TabsTrigger value="monthly" className="font-barlow uppercase" onClick={() => !monthlyReport && fetchMonthlyReport()}>
+            <Sparkles className="w-4 h-4 mr-1" />
+            Mensile
+          </TabsTrigger>
         </TabsList>
 
         {/* Summary Tab */}
@@ -478,6 +534,257 @@ const ReportPage = () => {
               <CardContent className="p-12 text-center">
                 <Building2 className="w-16 h-16 mx-auto text-slate-300 mb-4" />
                 <p className="text-slate-500">Seleziona un cantiere per vedere il report dettagliato</p>
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
+
+        {/* Monthly Report Tab */}
+        <TabsContent value="monthly" className="mt-6 space-y-6">
+          {/* Header with actions */}
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-purple-500" />
+                Report Mensile {selectedMonth && new Date(selectedMonth + '-01').toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })}
+              </h2>
+              <p className="text-sm text-slate-500">Analisi completa con consigli IA</p>
+            </div>
+            <div className="flex gap-2">
+              <Button 
+                variant="outline" 
+                onClick={() => fetchMonthlyReport(true)}
+                disabled={monthlyReportLoading}
+              >
+                {monthlyReportLoading ? (
+                  <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                ) : (
+                  <RefreshCw className="w-4 h-4 mr-2" />
+                )}
+                Aggiorna
+              </Button>
+            </div>
+          </div>
+
+          {monthlyReportLoading ? (
+            <div className="flex items-center justify-center py-12">
+              <div className="text-center">
+                <RefreshCw className="w-8 h-8 mx-auto mb-3 animate-spin text-purple-500" />
+                <p className="text-slate-500">Generazione report con analisi IA...</p>
+              </div>
+            </div>
+          ) : monthlyReport ? (
+            <>
+              {/* Revenue Comparison */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <Card className="bg-gradient-to-br from-green-50 to-emerald-100 dark:from-green-900/20 dark:to-emerald-900/30 border-green-200">
+                  <CardContent className="p-6">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm text-green-600 font-medium">Ricavi Mese</p>
+                        <p className="text-3xl font-bold text-green-700">€{monthlyReport.revenue?.current?.toLocaleString('it-IT', { minimumFractionDigits: 0 }) || 0}</p>
+                      </div>
+                      <Euro className="w-10 h-10 text-green-500 opacity-50" />
+                    </div>
+                    <div className="mt-2 flex items-center gap-1">
+                      {monthlyReport.revenue?.change >= 0 ? (
+                        <ArrowUp className="w-4 h-4 text-green-600" />
+                      ) : (
+                        <ArrowDown className="w-4 h-4 text-red-600" />
+                      )}
+                      <span className={`text-sm font-medium ${monthlyReport.revenue?.change >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                        {monthlyReport.revenue?.change_pct > 0 ? '+' : ''}{monthlyReport.revenue?.change_pct || 0}% vs mese precedente
+                      </span>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card className="bg-gradient-to-br from-blue-50 to-cyan-100 dark:from-blue-900/20 dark:to-cyan-900/30 border-blue-200">
+                  <CardContent className="p-6">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm text-blue-600 font-medium">Saldo Cassa EUR</p>
+                        <p className="text-3xl font-bold text-blue-700">€{monthlyReport.cash_balance?.eur?.toLocaleString('it-IT', { minimumFractionDigits: 0 }) || 0}</p>
+                      </div>
+                      <Wallet className="w-10 h-10 text-blue-500 opacity-50" />
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card className="bg-gradient-to-br from-amber-50 to-orange-100 dark:from-amber-900/20 dark:to-orange-900/30 border-amber-200">
+                  <CardContent className="p-6">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm text-amber-600 font-medium">Saldo Cassa LEK</p>
+                        <p className="text-3xl font-bold text-amber-700">{monthlyReport.cash_balance?.lek?.toLocaleString('it-IT', { minimumFractionDigits: 0 }) || 0} L</p>
+                      </div>
+                      <Wallet className="w-10 h-10 text-amber-500 opacity-50" />
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Cantieri Performance */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                      <TrendingUp className="w-4 h-4 text-green-500" />
+                      Cantiere Più Redditizio
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {monthlyReport.most_profitable_cantiere ? (
+                      <div className="space-y-2">
+                        <p className="font-bold text-lg">{monthlyReport.most_profitable_cantiere.name}</p>
+                        <div className="grid grid-cols-3 gap-2 text-sm">
+                          <div>
+                            <p className="text-slate-500">Ricavi</p>
+                            <p className="font-medium text-green-600">€{monthlyReport.most_profitable_cantiere.revenue?.toLocaleString('it-IT', { minimumFractionDigits: 0 })}</p>
+                          </div>
+                          <div>
+                            <p className="text-slate-500">Costi</p>
+                            <p className="font-medium text-red-600">€{monthlyReport.most_profitable_cantiere.costs?.toLocaleString('it-IT', { minimumFractionDigits: 0 })}</p>
+                          </div>
+                          <div>
+                            <p className="text-slate-500">Profitto</p>
+                            <p className="font-bold text-green-700">€{monthlyReport.most_profitable_cantiere.profit?.toLocaleString('it-IT', { minimumFractionDigits: 0 })}</p>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-slate-500">Nessun dato disponibile</p>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                      <AlertTriangle className="w-4 h-4 text-red-500" />
+                      Cantiere Meno Redditizio
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {monthlyReport.least_profitable_cantiere ? (
+                      <div className="space-y-2">
+                        <p className="font-bold text-lg">{monthlyReport.least_profitable_cantiere.name}</p>
+                        <div className="grid grid-cols-3 gap-2 text-sm">
+                          <div>
+                            <p className="text-slate-500">Ricavi</p>
+                            <p className="font-medium text-green-600">€{monthlyReport.least_profitable_cantiere.revenue?.toLocaleString('it-IT', { minimumFractionDigits: 0 })}</p>
+                          </div>
+                          <div>
+                            <p className="text-slate-500">Costi</p>
+                            <p className="font-medium text-red-600">€{monthlyReport.least_profitable_cantiere.costs?.toLocaleString('it-IT', { minimumFractionDigits: 0 })}</p>
+                          </div>
+                          <div>
+                            <p className="text-slate-500">Profitto</p>
+                            <p className={`font-bold ${monthlyReport.least_profitable_cantiere.profit >= 0 ? 'text-green-700' : 'text-red-700'}`}>
+                              €{monthlyReport.least_profitable_cantiere.profit?.toLocaleString('it-IT', { minimumFractionDigits: 0 })}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-slate-500">Nessun dato disponibile</p>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Top Worker & Unpaid Invoices */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                      <Users className="w-4 h-4 text-blue-500" />
+                      Top Operaio del Mese
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {monthlyReport.top_worker ? (
+                      <div className="flex items-center gap-4">
+                        <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
+                          <Users className="w-6 h-6 text-blue-600" />
+                        </div>
+                        <div>
+                          <p className="font-bold text-lg">{monthlyReport.top_worker.name}</p>
+                          <p className="text-slate-500">{monthlyReport.top_worker.hours?.toFixed(1)} ore lavorate</p>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-slate-500">Nessun dato disponibile</p>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                      <FileText className="w-4 h-4 text-amber-500" />
+                      Fatture Non Pagate
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="flex items-center justify-between mb-3">
+                      <div>
+                        <p className="text-2xl font-bold text-amber-600">
+                          €{monthlyReport.unpaid_invoices?.total?.toLocaleString('it-IT', { minimumFractionDigits: 0 }) || 0}
+                        </p>
+                        <p className="text-sm text-slate-500">{monthlyReport.unpaid_invoices?.count || 0} fatture in sospeso</p>
+                      </div>
+                    </div>
+                    {monthlyReport.unpaid_invoices?.list?.length > 0 && (
+                      <div className="space-y-1 text-sm">
+                        {monthlyReport.unpaid_invoices.list.slice(0, 3).map((inv, idx) => (
+                          <div key={idx} className="flex justify-between text-slate-600">
+                            <span className="truncate">{inv.number} - {inv.client_name}</span>
+                            <span className="font-medium">€{inv.total?.toFixed(0)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* AI Tips */}
+              {monthlyReport.ai_tips && monthlyReport.ai_tips.length > 0 && (
+                <Card className="bg-gradient-to-br from-purple-50 to-indigo-100 dark:from-purple-900/20 dark:to-indigo-900/30 border-purple-200">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Sparkles className="w-5 h-5 text-purple-500" />
+                      Consigli IA per {monthlyReport.month_name}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      {monthlyReport.ai_tips.map((tip, idx) => (
+                        <div key={idx} className="bg-white dark:bg-slate-800 p-4 rounded-lg shadow-sm">
+                          <div className="flex items-start gap-3">
+                            <span className="text-2xl">{tip.icon}</span>
+                            <div>
+                              <p className="font-semibold text-slate-800 dark:text-white">{tip.title}</p>
+                              <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">{tip.description}</p>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+            </>
+          ) : (
+            <Card>
+              <CardContent className="py-12 text-center">
+                <Sparkles className="w-16 h-16 mx-auto text-slate-300 mb-4" />
+                <p className="text-slate-500 mb-4">Clicca "Aggiorna" per generare il report mensile con analisi IA</p>
+                <Button onClick={() => fetchMonthlyReport(true)} className="bg-purple-500 hover:bg-purple-600">
+                  <Sparkles className="w-4 h-4 mr-2" />
+                  Genera Report Mensile
+                </Button>
               </CardContent>
             </Card>
           )}

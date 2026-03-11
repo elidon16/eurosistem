@@ -4590,6 +4590,495 @@ async def get_report_schedules(user: dict = Depends(require_role("dirigente", "f
     schedules = await db.report_schedules.find({"user_id": user["id"]}, {"_id": 0}).to_list(100)
     return schedules
 
+
+# ============ REPORT MENSILE AUTOMATICO ============
+
+@api_router.get("/reports/monthly")
+async def get_monthly_report(
+    month: Optional[int] = None,
+    year: Optional[int] = None,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """
+    Get comprehensive monthly report with:
+    - Total revenue vs previous month
+    - Most profitable and least profitable cantiere
+    - Top worker by hours
+    - Unpaid invoices
+    - Cash balance EUR/LEK
+    - 3 AI-generated tips
+    """
+    # Default to current month
+    now = datetime.now(timezone.utc)
+    target_month = month or now.month
+    target_year = year or now.year
+    
+    # Calculate date ranges
+    from calendar import monthrange
+    _, last_day = monthrange(target_year, target_month)
+    
+    month_start = f"{target_year}-{target_month:02d}-01"
+    month_end = f"{target_year}-{target_month:02d}-{last_day:02d}"
+    
+    # Previous month
+    if target_month == 1:
+        prev_month = 12
+        prev_year = target_year - 1
+    else:
+        prev_month = target_month - 1
+        prev_year = target_year
+    _, prev_last_day = monthrange(prev_year, prev_month)
+    prev_month_start = f"{prev_year}-{prev_month:02d}-01"
+    prev_month_end = f"{prev_year}-{prev_month:02d}-{prev_last_day:02d}"
+    
+    # 1. RICAVI DEL MESE (fatture pagate)
+    current_revenue_pipeline = [
+        {"$match": {
+            "status": {"$in": ["paid", "pagata"]},
+            "created_at": {"$gte": month_start, "$lte": month_end + "T23:59:59"}
+        }},
+        {"$group": {"_id": None, "total": {"$sum": "$total"}}}
+    ]
+    current_revenue_result = await db.fatture.aggregate(current_revenue_pipeline).to_list(1)
+    current_revenue = current_revenue_result[0]["total"] if current_revenue_result else 0
+    
+    # Previous month revenue
+    prev_revenue_pipeline = [
+        {"$match": {
+            "status": {"$in": ["paid", "pagata"]},
+            "created_at": {"$gte": prev_month_start, "$lte": prev_month_end + "T23:59:59"}
+        }},
+        {"$group": {"_id": None, "total": {"$sum": "$total"}}}
+    ]
+    prev_revenue_result = await db.fatture.aggregate(prev_revenue_pipeline).to_list(1)
+    prev_revenue = prev_revenue_result[0]["total"] if prev_revenue_result else 0
+    
+    revenue_change = current_revenue - prev_revenue
+    revenue_change_pct = ((current_revenue - prev_revenue) / prev_revenue * 100) if prev_revenue > 0 else 0
+    
+    # 2. CANTIERE PIÙ REDDITIZIO E IN PERDITA
+    cantieri = await db.cantieri.find({"status": "attivo"}, {"_id": 0}).to_list(100)
+    cantiere_profits = []
+    
+    for c in cantieri:
+        try:
+            report = await get_cantiere_report_internal(c["id"], f"{target_year}-{target_month:02d}")
+            revenue = report.get("total_invoiced", 0)
+            costs = report.get("total_cost", 0)
+            profit = revenue - costs
+            cantiere_profits.append({
+                "id": c["id"],
+                "name": c["name"],
+                "revenue": revenue,
+                "costs": costs,
+                "profit": profit
+            })
+        except:
+            pass
+    
+    # Sort by profit
+    cantiere_profits.sort(key=lambda x: x["profit"], reverse=True)
+    most_profitable = cantiere_profits[0] if cantiere_profits else None
+    least_profitable = cantiere_profits[-1] if cantiere_profits else None
+    
+    # 3. OPERAIO CON PIÙ ORE
+    top_worker_pipeline = [
+        {"$match": {
+            "date": {"$gte": month_start, "$lte": month_end}
+        }},
+        {"$group": {
+            "_id": "$user_id",
+            "total_hours": {"$sum": "$hours_worked"},
+            "user_name": {"$first": "$user_name"}
+        }},
+        {"$sort": {"total_hours": -1}},
+        {"$limit": 1}
+    ]
+    top_worker_result = await db.presenze.aggregate(top_worker_pipeline).to_list(1)
+    top_worker = None
+    if top_worker_result:
+        tw = top_worker_result[0]
+        # Get user name if not present
+        if not tw.get("user_name"):
+            user_doc = await db.users.find_one({"id": tw["_id"]}, {"_id": 0, "full_name": 1})
+            tw["user_name"] = user_doc.get("full_name", "Sconosciuto") if user_doc else "Sconosciuto"
+        top_worker = {
+            "id": tw["_id"],
+            "name": tw["user_name"],
+            "hours": tw["total_hours"]
+        }
+    
+    # 4. FATTURE NON PAGATE
+    unpaid_invoices = await db.fatture.find(
+        {"status": {"$nin": ["paid", "pagata"]}},
+        {"_id": 0, "id": 1, "number": 1, "client_name": 1, "total": 1, "created_at": 1}
+    ).sort("created_at", 1).to_list(100)
+    
+    unpaid_total = sum(inv.get("total", 0) for inv in unpaid_invoices)
+    
+    # 5. SALDO CASSA EUR e LEK
+    cassa_eur_pipeline = [
+        {"$match": {"valuta": "EUR"}},
+        {"$group": {
+            "_id": "$tipo",
+            "total": {"$sum": "$importo"}
+        }}
+    ]
+    cassa_eur_result = await db.movimenti_cassa.aggregate(cassa_eur_pipeline).to_list(10)
+    cassa_eur = 0
+    for r in cassa_eur_result:
+        if r["_id"] == "entrata":
+            cassa_eur += r["total"]
+        else:
+            cassa_eur -= r["total"]
+    
+    cassa_lek_pipeline = [
+        {"$match": {"valuta": "LEK"}},
+        {"$group": {
+            "_id": "$tipo",
+            "total": {"$sum": "$importo"}
+        }}
+    ]
+    cassa_lek_result = await db.movimenti_cassa.aggregate(cassa_lek_pipeline).to_list(10)
+    cassa_lek = 0
+    for r in cassa_lek_result:
+        if r["_id"] == "entrata":
+            cassa_lek += r["total"]
+        else:
+            cassa_lek -= r["total"]
+    
+    # Build report data
+    report_data = {
+        "month": target_month,
+        "year": target_year,
+        "month_name": ["", "Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno", 
+                       "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"][target_month],
+        "revenue": {
+            "current": current_revenue,
+            "previous": prev_revenue,
+            "change": revenue_change,
+            "change_pct": round(revenue_change_pct, 1)
+        },
+        "most_profitable_cantiere": most_profitable,
+        "least_profitable_cantiere": least_profitable,
+        "top_worker": top_worker,
+        "unpaid_invoices": {
+            "count": len(unpaid_invoices),
+            "total": unpaid_total,
+            "list": unpaid_invoices[:5]  # Top 5 oldest
+        },
+        "cash_balance": {
+            "eur": cassa_eur,
+            "lek": cassa_lek
+        },
+        "generated_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    return report_data
+
+
+@api_router.get("/reports/monthly/with-ai")
+async def get_monthly_report_with_ai(
+    month: Optional[int] = None,
+    year: Optional[int] = None,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Get monthly report with AI-generated tips"""
+    # Get base report
+    report_data = await get_monthly_report(month, year, user)
+    
+    # Generate AI tips
+    if EMERGENT_LLM_KEY:
+        try:
+            # Build context safely
+            most_prof = report_data.get('most_profitable_cantiere')
+            least_prof = report_data.get('least_profitable_cantiere')
+            top_worker = report_data.get('top_worker')
+            
+            most_prof_str = f"{most_prof['name']} (Profitto: €{most_prof['profit']:.2f})" if most_prof else "N/A"
+            least_prof_str = f"{least_prof['name']} (Profitto: €{least_prof['profit']:.2f})" if least_prof else "N/A"
+            top_worker_str = f"{top_worker['name']}: {top_worker['hours']} ore" if top_worker else "N/A"
+            
+            report_context = f"""
+DATI REPORT MENSILE - {report_data['month_name']} {report_data['year']}:
+
+📈 RICAVI:
+- Mese corrente: €{report_data['revenue']['current']:.2f}
+- Mese precedente: €{report_data['revenue']['previous']:.2f}
+- Variazione: {'+' if report_data['revenue']['change'] >= 0 else ''}{report_data['revenue']['change_pct']}%
+
+🏗️ CANTIERI:
+- Più redditizio: {most_prof_str}
+- Meno redditizio: {least_prof_str}
+
+👷 TOP OPERAIO:
+- {top_worker_str}
+
+💳 FATTURE NON PAGATE:
+- {report_data['unpaid_invoices']['count']} fatture per un totale di €{report_data['unpaid_invoices']['total']:.2f}
+
+💰 SALDO CASSA:
+- EUR: €{report_data['cash_balance']['eur']:.2f}
+- LEK: {report_data['cash_balance']['lek']:.0f} Lek
+"""
+            
+            system_message = """Sei un consulente finanziario per un'impresa edile. Analizza i dati del report mensile e genera ESATTAMENTE 3 consigli pratici e azionabili.
+
+FORMATO RISPOSTA (JSON array):
+[
+  {"icon": "💡", "title": "Titolo consiglio", "description": "Descrizione in 1-2 frasi con azione concreta"},
+  {"icon": "⚠️", "title": "Titolo consiglio", "description": "Descrizione in 1-2 frasi con azione concreta"},
+  {"icon": "✅", "title": "Titolo consiglio", "description": "Descrizione in 1-2 frasi con azione concreta"}
+]
+
+Usa icone appropriate:
+- 💡 per suggerimenti/opportunità
+- ⚠️ per avvisi/problemi da risolvere
+- ✅ per cose che vanno bene
+- 📈 per crescita/trend positivi
+- 📉 per cali/trend negativi
+- 💰 per questioni di cassa/liquidità
+- 👷 per gestione personale
+
+Rispondi SOLO con il JSON, in italiano."""
+
+            chat = LlmChat(
+                api_key=EMERGENT_LLM_KEY,
+                session_id=f"monthly_report_{report_data['year']}_{report_data['month']}",
+                system_message=system_message
+            ).with_model("openai", "gpt-5.2")
+            
+            user_message = UserMessage(text=f"Genera 3 consigli basati su questi dati:\n{report_context}")
+            response = await chat.send_message(user_message)
+            
+            # Parse JSON
+            clean_response = response.strip()
+            if clean_response.startswith("```"):
+                clean_response = clean_response.split("```")[1]
+                if clean_response.startswith("json"):
+                    clean_response = clean_response[4:]
+            
+            ai_tips = json.loads(clean_response.strip())
+            report_data["ai_tips"] = ai_tips
+            
+        except Exception as e:
+            logger.error(f"AI tips generation error: {e}")
+            report_data["ai_tips"] = [
+                {"icon": "ℹ️", "title": "Suggerimenti IA", "description": "Temporaneamente non disponibili"}
+            ]
+    else:
+        report_data["ai_tips"] = []
+    
+    return report_data
+
+
+@api_router.post("/cron/monthly-report")
+async def cron_generate_monthly_report():
+    """
+    CRON endpoint to generate monthly report on the 1st of each month.
+    Sends notification to all dirigenti with report summary.
+    
+    Should be scheduled to run on day 1 of each month.
+    """
+    now = datetime.now(timezone.utc)
+    
+    # Generate report for previous month
+    if now.month == 1:
+        report_month = 12
+        report_year = now.year - 1
+    else:
+        report_month = now.month - 1
+        report_year = now.year
+    
+    try:
+        # Get report with AI tips (create a fake user for internal call)
+        fake_user = {"id": "system", "role": "dirigente"}
+        report_data = await get_monthly_report(report_month, report_year, fake_user)
+        
+        # Generate AI tips separately
+        if EMERGENT_LLM_KEY:
+            try:
+                full_report = await get_monthly_report_with_ai(report_month, report_year, fake_user)
+                report_data["ai_tips"] = full_report.get("ai_tips", [])
+            except:
+                report_data["ai_tips"] = []
+        
+        # Store report in database
+        stored_report = {
+            "id": str(uuid.uuid4()),
+            "type": "monthly",
+            "month": report_month,
+            "year": report_year,
+            "data": report_data,
+            "created_at": now.isoformat()
+        }
+        await db.monthly_reports.insert_one(stored_report)
+        
+        # Send notifications to dirigenti
+        dirigenti = await db.users.find({"role": "dirigente"}, {"_id": 0}).to_list(10)
+        
+        month_name = ["", "Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno",
+                      "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"][report_month]
+        
+        for d in dirigenti:
+            notification = {
+                "id": str(uuid.uuid4()),
+                "user_id": d["id"],
+                "title": f"📊 Report Mensile {month_name} {report_year}",
+                "message": f"Ricavi: €{report_data['revenue']['current']:.0f} ({'+' if report_data['revenue']['change_pct'] >= 0 else ''}{report_data['revenue']['change_pct']}%). Fatture da incassare: €{report_data['unpaid_invoices']['total']:.0f}. Consulta la sezione Report per dettagli.",
+                "type": "monthly_report",
+                "report_id": stored_report["id"],
+                "read": False,
+                "created_at": now.isoformat()
+            }
+            await db.notifiche.insert_one(notification)
+        
+        return {
+            "success": True,
+            "report_id": stored_report["id"],
+            "month": f"{month_name} {report_year}",
+            "notifications_sent": len(dirigenti)
+        }
+    
+    except Exception as e:
+        logger.error(f"CRON monthly report error: {e}")
+        return {"success": False, "error": str(e)}
+
+
+@api_router.get("/reports/monthly/history")
+async def get_monthly_reports_history(
+    limit: int = 12,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Get history of generated monthly reports"""
+    reports = await db.monthly_reports.find(
+        {},
+        {"_id": 0}
+    ).sort("created_at", -1).limit(limit).to_list(limit)
+    return reports
+
+
+@api_router.get("/reports/monthly/{report_id}/pdf")
+async def export_monthly_report_pdf(
+    report_id: str,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Export a monthly report as PDF"""
+    from io import BytesIO
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib import colors
+    from reportlab.lib.units import cm
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    
+    # Get report from DB or generate
+    report_doc = await db.monthly_reports.find_one({"id": report_id}, {"_id": 0})
+    if not report_doc:
+        raise HTTPException(status_code=404, detail="Report non trovato")
+    
+    report_data = report_doc.get("data", {})
+    
+    # Create PDF
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=1.5*cm, bottomMargin=1.5*cm)
+    styles = getSampleStyleSheet()
+    
+    # Custom styles
+    title_style = ParagraphStyle('CustomTitle', parent=styles['Heading1'], fontSize=18, spaceAfter=20)
+    heading_style = ParagraphStyle('CustomHeading', parent=styles['Heading2'], fontSize=14, spaceAfter=10, spaceBefore=15)
+    normal_style = styles['Normal']
+    
+    elements = []
+    
+    # Title
+    elements.append(Paragraph(f"Report Mensile - {report_data.get('month_name', '')} {report_data.get('year', '')}", title_style))
+    elements.append(Paragraph(f"EURO SISTEM - Generato il {datetime.now().strftime('%d/%m/%Y')}", normal_style))
+    elements.append(Spacer(1, 0.5*cm))
+    
+    # Revenue section
+    elements.append(Paragraph("📈 Ricavi", heading_style))
+    revenue = report_data.get('revenue', {})
+    revenue_table = Table([
+        ["Mese corrente", f"€ {revenue.get('current', 0):,.2f}"],
+        ["Mese precedente", f"€ {revenue.get('previous', 0):,.2f}"],
+        ["Variazione", f"{'+' if revenue.get('change', 0) >= 0 else ''}€ {revenue.get('change', 0):,.2f} ({revenue.get('change_pct', 0)}%)"]
+    ], colWidths=[6*cm, 6*cm])
+    revenue_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), colors.Color(0.95, 0.95, 0.95)),
+        ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+        ('FONTSIZE', (0, 0), (-1, -1), 10),
+        ('PADDING', (0, 0), (-1, -1), 8),
+    ]))
+    elements.append(revenue_table)
+    
+    # Cantieri section
+    elements.append(Paragraph("🏗️ Cantieri", heading_style))
+    most_prof = report_data.get('most_profitable_cantiere')
+    least_prof = report_data.get('least_profitable_cantiere')
+    cantieri_table = Table([
+        ["Più redditizio", most_prof.get('name', 'N/A') if most_prof else 'N/A', f"€ {most_prof.get('profit', 0):,.2f}" if most_prof else "N/A"],
+        ["Meno redditizio", least_prof.get('name', 'N/A') if least_prof else 'N/A', f"€ {least_prof.get('profit', 0):,.2f}" if least_prof else "N/A"]
+    ], colWidths=[4*cm, 5*cm, 3*cm])
+    cantieri_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), colors.Color(0.95, 0.95, 0.95)),
+        ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+        ('FONTSIZE', (0, 0), (-1, -1), 10),
+        ('PADDING', (0, 0), (-1, -1), 8),
+    ]))
+    elements.append(cantieri_table)
+    
+    # Top worker
+    elements.append(Paragraph("👷 Top Operaio", heading_style))
+    top_worker = report_data.get('top_worker')
+    if top_worker:
+        elements.append(Paragraph(f"{top_worker.get('name', 'N/A')}: {top_worker.get('hours', 0):.1f} ore lavorate", normal_style))
+    else:
+        elements.append(Paragraph("Nessun dato disponibile", normal_style))
+    
+    # Unpaid invoices
+    elements.append(Paragraph("💳 Fatture Non Pagate", heading_style))
+    unpaid = report_data.get('unpaid_invoices', {})
+    elements.append(Paragraph(f"Totale: {unpaid.get('count', 0)} fatture per € {unpaid.get('total', 0):,.2f}", normal_style))
+    
+    # Cash balance
+    elements.append(Paragraph("💰 Saldo Cassa", heading_style))
+    cash = report_data.get('cash_balance', {})
+    cash_table = Table([
+        ["EUR", f"€ {cash.get('eur', 0):,.2f}"],
+        ["LEK", f"{cash.get('lek', 0):,.0f} Lek"]
+    ], colWidths=[4*cm, 8*cm])
+    cash_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), colors.Color(0.95, 0.95, 0.95)),
+        ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+        ('FONTSIZE', (0, 0), (-1, -1), 10),
+        ('PADDING', (0, 0), (-1, -1), 8),
+    ]))
+    elements.append(cash_table)
+    
+    # AI Tips
+    ai_tips = report_data.get('ai_tips', [])
+    if ai_tips:
+        elements.append(Paragraph("💡 Consigli IA", heading_style))
+        for tip in ai_tips:
+            elements.append(Paragraph(f"{tip.get('icon', '•')} {tip.get('title', '')}: {tip.get('description', '')}", normal_style))
+            elements.append(Spacer(1, 0.2*cm))
+    
+    # Build PDF
+    doc.build(elements)
+    buffer.seek(0)
+    
+    month_name = report_data.get('month_name', 'report')
+    year = report_data.get('year', '')
+    
+    return Response(
+        content=buffer.getvalue(),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f"attachment; filename=Report_Mensile_{month_name}_{year}.pdf"
+        }
+    )
+
+
 # ============ REPORT PRESENZE DIPENDENTI ============
 
 @api_router.get("/reports/attendance")

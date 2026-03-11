@@ -1,0 +1,111 @@
+{
+  "summary": "Monthly Report feature fully tested. All 5 backend endpoints working correctly (11/11 tests passed). Frontend Mensile tab displays all required components including revenue comparison, cantiere profitability cards, top worker, unpaid invoices, cash balance EUR/LEK, and 3 AI-generated tips. AI integration is live using GPT-5.2 and generates contextual, actionable advice in Italian.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "GET /api/reports/monthly",
+        "issue": "Top worker shows 'Sconosciuto' when user_name not found in presenze collection - this is expected behavior with test data where user_id exists but full_name lookup fails"
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "features_tested": {
+    "backend_endpoints": {
+      "GET /api/reports/monthly": {
+        "status": "PASSED",
+        "tests": [
+          "Returns 200 with all required fields (month, year, month_name, revenue, cash_balance)",
+          "Revenue object contains current, previous, change, change_pct",
+          "Cash balance contains eur and lek",
+          "Contains most_profitable_cantiere and least_profitable_cantiere",
+          "Contains top_worker with name and hours",
+          "Contains unpaid_invoices with count, total, list",
+          "Default params return current month data",
+          "Unauthorized access rejected (401/403)"
+        ]
+      },
+      "GET /api/reports/monthly/with-ai": {
+        "status": "PASSED",
+        "tests": [
+          "Returns 200 with all base report fields plus ai_tips",
+          "ai_tips is array with 3 items",
+          "Each tip has icon, title, description",
+          "AI generates contextual tips based on report data"
+        ]
+      },
+      "POST /api/cron/monthly-report": {
+        "status": "PASSED",
+        "tests": [
+          "Returns 200 without authentication (CRON endpoint)",
+          "Returns success:true with report_id, month, notifications_sent",
+          "Creates report in monthly_reports collection",
+          "Sends notifications to dirigenti"
+        ]
+      },
+      "GET /api/reports/monthly/history": {
+        "status": "PASSED",
+        "tests": [
+          "Returns 200 with list of historical reports",
+          "Each report has id, type, month, year"
+        ]
+      },
+      "GET /api/reports/monthly/{report_id}/pdf": {
+        "status": "PASSED",
+        "tests": [
+          "Returns 200 with PDF content",
+          "Response has PDF magic bytes (%PDF header)",
+          "Content-type indicates PDF"
+        ]
+      }
+    },
+    "frontend_mensile_tab": {
+      "status": "PASSED",
+      "elements_tested": [
+        "Mensile tab visible in Report page tabs (alongside Riepilogo, Cantiere)",
+        "Clicking Mensile tab loads monthly report content",
+        "Revenue card shows 'Ricavi Mese' with value and % change vs previous month",
+        "Cash balance cards show 'Saldo Cassa EUR' and 'Saldo Cassa LEK'",
+        "Most profitable cantiere card with name, ricavi, costi, profitto",
+        "Least profitable cantiere card with name, ricavi, costi, profitto (shows negative profit in red)",
+        "Top Operaio del Mese card with worker name and hours",
+        "Fatture Non Pagate card with total amount, count, and list of invoices",
+        "Consigli IA section with 3 AI tips with icons and descriptions",
+        "Aggiorna (Refresh) button reloads report with new AI analysis",
+        "Loading state shows 'Generazione report con analisi IA...' spinner"
+      ]
+    }
+  },
+  "ai_tips_quality": {
+    "examples_generated": [
+      "💰 Recupero crediti immediato sulle fatture scadute - with specific action (sollecito 48h, messa in mora 7 giorni)",
+      "⚠️ Blocca le perdite del cantiere in rosso - targets specific cantiere 'Test Budget Alert Cantiere'",
+      "💡 Ripristina controllo su ore e commesse - references specific worker data"
+    ],
+    "observation": "AI tips are contextual, actionable, and reference actual data from the report"
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_monthly_report.py",
+    "/app/test_reports/pytest/pytest_monthly_report.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [],
+  "updated_files": [
+    "/app/backend/tests/test_monthly_report.py (new test file - 11 tests)"
+  ],
+  "success_rate": {
+    "backend": "100% (11/11 tests passed)",
+    "frontend": "100% - all UI elements working correctly"
+  },
+  "test_credentials": {
+    "dirigente": {"username": "dirigente", "password": "dirigente123"}
+  },
+  "seed_data_creation": "No seed data created - tested with existing data",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Monthly Report feature fully implemented. Backend uses GPT-5.2 via EMERGENT_LLM_KEY for AI tips generation. Endpoints: GET /api/reports/monthly (base report), GET /api/reports/monthly/with-ai (with 3 AI tips), POST /api/cron/monthly-report (auto-generation + notifications), GET /api/reports/monthly/history, GET /api/reports/monthly/{id}/pdf. Frontend has 'Mensile' tab in Report page showing all data with Aggiorna button to refresh. AI tips take 5-10 seconds to generate."
+}
