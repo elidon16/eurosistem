@@ -11,7 +11,7 @@ import {
   FileText, Settings, LogOut, Menu, X, Bell, Zap,
   MessageSquare, ChevronDown, AlertTriangle, CalendarDays,
   Euro, DollarSign, TrendingUp, Wallet, ClipboardList,
-  Truck, Warehouse, ShoppingCart, Bot, Banknote, Calendar, MapPin
+  Truck, Warehouse, ShoppingCart, Bot, Banknote, Calendar, MapPin, Shield
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -81,6 +81,7 @@ const MainLayout = ({ children }) => {
       links.push({ to: '/payroll', icon: Wallet, label: t('payroll') });
       links.push({ to: '/attendance-report', icon: ClipboardList, label: t('attendance_report') });
       links.push({ to: '/checkin-map', icon: MapPin, label: 'Mappa GPS' });
+      links.push({ to: '/documenti-completezza', icon: Shield, label: 'Documenti Ispezione' });
       links.push({ to: '/cost-report', icon: TrendingUp, label: t('cost_report') });
       links.push({ to: '/ai-assistant', icon: Bot, label: t('ai_assistant') });
     }

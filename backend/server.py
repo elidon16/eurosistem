@@ -1089,16 +1089,26 @@ class DDACreate(BaseModel):
 # ============ DOCUMENTI DIPENDENTE MODELS ============
 
 CATEGORIE_DOCUMENTI = [
-    "documento_identita",
-    "passaporto", 
-    "permesso_soggiorno",
-    "certificazione_sicurezza",
-    "patente_escavatore",
-    "patente_gru",
-    "patente_guida",
-    "contratto_lavoro",
-    "altro"
+    {"id": "documento_identita", "nome": "Documento d'Identità", "obbligatorio": True, "scadenza_richiesta": True},
+    {"id": "passaporto", "nome": "Passaporto", "obbligatorio": False, "scadenza_richiesta": True},
+    {"id": "permesso_soggiorno", "nome": "Permesso di Soggiorno", "obbligatorio": True, "scadenza_richiesta": True, "note": "Obbligatorio per lavoratori stranieri"},
+    {"id": "contratto_lavoro", "nome": "Contratto di Lavoro", "obbligatorio": True, "scadenza_richiesta": True},
+    {"id": "visita_medica", "nome": "Visita Medica Idoneità", "obbligatorio": True, "scadenza_richiesta": True, "note": "Rinnovo annuale"},
+    {"id": "certificazione_sicurezza", "nome": "Corso Sicurezza Lavoro", "obbligatorio": True, "scadenza_richiesta": True, "note": "Formazione 81/08"},
+    {"id": "patente_guida", "nome": "Patente di Guida", "obbligatorio": False, "scadenza_richiesta": True},
+    {"id": "patente_escavatore", "nome": "Patentino Escavatore", "obbligatorio": False, "scadenza_richiesta": True, "note": "Per operatori mezzi"},
+    {"id": "patente_gru", "nome": "Patentino Gru/Sollevamento", "obbligatorio": False, "scadenza_richiesta": True},
+    {"id": "patente_carrello", "nome": "Patentino Carrello Elevatore", "obbligatorio": False, "scadenza_richiesta": True},
+    {"id": "attestato_primo_soccorso", "nome": "Attestato Primo Soccorso", "obbligatorio": False, "scadenza_richiesta": True},
+    {"id": "attestato_antincendio", "nome": "Attestato Antincendio", "obbligatorio": False, "scadenza_richiesta": True},
+    {"id": "tessera_sanitaria", "nome": "Tessera Sanitaria", "obbligatorio": True, "scadenza_richiesta": False},
+    {"id": "codice_fiscale", "nome": "Codice Fiscale/NID", "obbligatorio": True, "scadenza_richiesta": False, "note": "NID per Albania"},
+    {"id": "iban_banca", "nome": "Coordinate Bancarie IBAN", "obbligatorio": False, "scadenza_richiesta": False},
+    {"id": "altro", "nome": "Altro Documento", "obbligatorio": False, "scadenza_richiesta": False}
 ]
+
+# Documenti obbligatori per ispezioni albanesi
+DOCUMENTI_OBBLIGATORI = [cat["id"] for cat in CATEGORIE_DOCUMENTI if cat.get("obbligatorio")]
 
 class DocumentoDipendenteCreate(BaseModel):
     user_id: str
@@ -8697,8 +8707,146 @@ async def delete_documento_dipendente(doc_id: str, user: dict = Depends(require_
 
 @api_router.get("/categorie-documenti")
 async def get_categorie_documenti(user: dict = Depends(get_current_user)):
-    """Get list of document categories"""
+    """Get list of document categories with metadata"""
     return CATEGORIE_DOCUMENTI
+
+
+@api_router.get("/documenti/completezza/{user_id}")
+async def get_documento_completezza(user_id: str, user: dict = Depends(get_current_user)):
+    """
+    Check document completeness for an employee.
+    Returns list of required documents and their status.
+    """
+    employee = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not employee:
+        raise HTTPException(status_code=404, detail="Dipendente non trovato")
+    
+    # Get existing documents
+    documenti = await db.documenti_dipendente.find({"user_id": user_id}, {"_id": 0}).to_list(100)
+    existing_categories = {d.get("tipo") or d.get("categoria") for d in documenti}
+    
+    today = datetime.now().strftime("%Y-%m-%d")
+    
+    # Check each required document
+    completezza = []
+    documenti_ok = 0
+    documenti_mancanti = 0
+    documenti_scaduti = 0
+    
+    for cat in CATEGORIE_DOCUMENTI:
+        cat_id = cat["id"]
+        doc_esistente = next((d for d in documenti if (d.get("tipo") or d.get("categoria")) == cat_id), None)
+        
+        status = "mancante"
+        scadenza = None
+        doc_id = None
+        
+        if doc_esistente:
+            doc_id = doc_esistente.get("id")
+            scadenza = doc_esistente.get("data_scadenza")
+            if scadenza and scadenza < today:
+                status = "scaduto"
+                documenti_scaduti += 1
+            else:
+                status = "valido"
+                documenti_ok += 1
+        else:
+            if cat.get("obbligatorio"):
+                documenti_mancanti += 1
+        
+        completezza.append({
+            "categoria_id": cat_id,
+            "categoria_nome": cat["nome"],
+            "obbligatorio": cat.get("obbligatorio", False),
+            "status": status,
+            "scadenza": scadenza,
+            "documento_id": doc_id,
+            "note": cat.get("note")
+        })
+    
+    # Calculate completeness percentage (only mandatory docs)
+    mandatory_docs = [c for c in completezza if c["obbligatorio"]]
+    mandatory_ok = len([c for c in mandatory_docs if c["status"] == "valido"])
+    completezza_pct = (mandatory_ok / len(mandatory_docs) * 100) if mandatory_docs else 100
+    
+    return {
+        "user_id": user_id,
+        "user_name": employee.get("full_name"),
+        "completezza_percentuale": round(completezza_pct, 0),
+        "documenti_validi": documenti_ok,
+        "documenti_mancanti": documenti_mancanti,
+        "documenti_scaduti": documenti_scaduti,
+        "pronto_ispezione": completezza_pct == 100 and documenti_scaduti == 0,
+        "dettaglio": completezza
+    }
+
+
+@api_router.get("/documenti/completezza-aziendale")
+async def get_completezza_aziendale(user: dict = Depends(require_role("dirigente", "finanze"))):
+    """
+    Get document completeness overview for all employees.
+    Shows which employees are ready for inspection and which need attention.
+    """
+    employees = await db.users.find(
+        {"role": {"$in": ["operaio", "capo_cantiere", "magazziniere", "finanze"]}},
+        {"_id": 0, "id": 1, "full_name": 1, "role": 1}
+    ).to_list(500)
+    
+    today = datetime.now().strftime("%Y-%m-%d")
+    risultati = []
+    
+    totale_pronti = 0
+    totale_documenti_mancanti = 0
+    totale_documenti_scaduti = 0
+    
+    for emp in employees:
+        documenti = await db.documenti_dipendente.find({"user_id": emp["id"]}, {"_id": 0}).to_list(100)
+        existing_cats = {d.get("tipo") or d.get("categoria") for d in documenti}
+        
+        mancanti = 0
+        scaduti = 0
+        
+        for cat in CATEGORIE_DOCUMENTI:
+            if cat.get("obbligatorio"):
+                doc = next((d for d in documenti if (d.get("tipo") or d.get("categoria")) == cat["id"]), None)
+                if not doc:
+                    mancanti += 1
+                elif doc.get("data_scadenza") and doc["data_scadenza"] < today:
+                    scaduti += 1
+        
+        mandatory_count = len(DOCUMENTI_OBBLIGATORI)
+        ok_count = mandatory_count - mancanti - scaduti
+        completezza_pct = (ok_count / mandatory_count * 100) if mandatory_count else 100
+        
+        pronto = completezza_pct == 100 and scaduti == 0
+        if pronto:
+            totale_pronti += 1
+        
+        totale_documenti_mancanti += mancanti
+        totale_documenti_scaduti += scaduti
+        
+        risultati.append({
+            "user_id": emp["id"],
+            "user_name": emp.get("full_name"),
+            "role": emp.get("role"),
+            "completezza_pct": round(completezza_pct, 0),
+            "documenti_mancanti": mancanti,
+            "documenti_scaduti": scaduti,
+            "pronto_ispezione": pronto,
+            "status": "ok" if pronto else ("attenzione" if scaduti > 0 else "incompleto")
+        })
+    
+    # Sort: problematic first
+    risultati.sort(key=lambda x: (x["pronto_ispezione"], -x["documenti_mancanti"], -x["documenti_scaduti"]))
+    
+    return {
+        "totale_dipendenti": len(employees),
+        "pronti_ispezione": totale_pronti,
+        "percentuale_pronti": round(totale_pronti / len(employees) * 100, 0) if employees else 0,
+        "totale_documenti_mancanti": totale_documenti_mancanti,
+        "totale_documenti_scaduti": totale_documenti_scaduti,
+        "dipendenti": risultati
+    }
 
 
 # ============ DOSSIER ISPEZIONE PDF ============

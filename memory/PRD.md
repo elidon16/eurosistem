@@ -223,6 +223,14 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
   - ✅ PDF include: dati anagrafici, documenti con stato scadenza, ore 90gg
   - ✅ Pulsanti download su pagine Utenti, Dettaglio Utente, Dettaglio Cantiere
   - ✅ Testing agent: 100% pass rate
+- [x] **Feature: Gestione Completezza Documenti** - COMPLETATO 2026-03-11
+  - ✅ 16 categorie documenti pre-definite per Albania (7 obbligatorie)
+  - ✅ Endpoint /api/documenti/completezza/{user_id} - Stato singolo dipendente
+  - ✅ Endpoint /api/documenti/completezza-aziendale - Overview aziendale
+  - ✅ Nuova pagina "Stato Documenti Ispezione" con dashboard
+  - ✅ Card riepilogative: Pronti, Scaduti, Mancanti
+  - ✅ Lista dipendenti con % completezza e stato
+  - ✅ Link nel menu laterale (Documenti Ispezione)
 - [ ] Diario Digitale Cantiere (DDA) - GIÀ COMPLETO (verificato)
 - [ ] Dossier Ispezione PDF - per controlli albanesi
 - [ ] Gestione Subappalti - SAL passivi, documentazione

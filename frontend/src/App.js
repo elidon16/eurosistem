@@ -36,6 +36,7 @@ import AIAssistantPage from "./pages/AIAssistantPage";
 import CassaPage from "./pages/CassaPage";
 import ScadenzarioPage from "./pages/ScadenzarioPage";
 import CheckInMapPage from "./pages/CheckInMapPage";
+import DocumentiCompletezzaPage from "./pages/DocumentiCompletezzaPage";
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
   const { isAuthenticated, user, loading } = useAuth();
@@ -260,6 +261,12 @@ function AppRoutes() {
       <Route path="/ai-assistant" element={
         <ProtectedRoute allowedRoles={['dirigente', 'finanze']}>
           <AIAssistantPage />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/documenti-completezza" element={
+        <ProtectedRoute allowedRoles={['dirigente', 'finanze']}>
+          <DocumentiCompletezzaPage />
         </ProtectedRoute>
       } />
       
