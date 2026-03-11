@@ -58,50 +58,64 @@ const CheckInMapPage = () => {
     }
     
     setGettingLocation(true);
+    toast.info('Duke kërkuar pozicionin...');
     
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const pos = {
-          lat: position.coords.latitude,
-          lng: position.coords.longitude
-        };
-        console.log('Got position:', pos);
-        setMyLocation(pos);
-        setMapCenter(pos);
-        
-        if (mapRef.current) {
-          mapRef.current.panTo(pos);
-          mapRef.current.setZoom(16);
-          toast.success(`Pozicioni u gjet: ${pos.lat.toFixed(4)}, ${pos.lng.toFixed(4)}`);
-        } else {
-          toast.success('Pozicioni u gjet');
+    // First try with high accuracy
+    const tryGetPosition = (highAccuracy, attempt = 1) => {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const pos = {
+            lat: position.coords.latitude,
+            lng: position.coords.longitude
+          };
+          console.log('Got position:', pos);
+          setMyLocation(pos);
+          setMapCenter(pos);
+          
+          if (mapRef.current) {
+            mapRef.current.panTo(pos);
+            mapRef.current.setZoom(16);
+          }
+          toast.success(`Pozicioni: ${pos.lat.toFixed(4)}, ${pos.lng.toFixed(4)}`);
+          setGettingLocation(false);
+        },
+        (error) => {
+          console.error('Geolocation error:', error, 'attempt:', attempt);
+          
+          // If high accuracy failed, try without it
+          if (highAccuracy && attempt === 1) {
+            console.log('Trying without high accuracy...');
+            tryGetPosition(false, 2);
+            return;
+          }
+          
+          setGettingLocation(false);
+          
+          let errorMsg = 'Gabim në gjetjen e pozicionit';
+          switch(error.code) {
+            case 1: // PERMISSION_DENIED
+              errorMsg = 'Leja e vendndodhjes u refuzua. Shko te Settings > Safari > Location dhe aktivizo.';
+              break;
+            case 2: // POSITION_UNAVAILABLE
+              errorMsg = 'Pozicioni nuk është i disponueshëm. Kontrollo GPS.';
+              break;
+            case 3: // TIMEOUT
+              errorMsg = 'Koha përfundoi. Sigurohu që GPS është aktiv.';
+              break;
+            default:
+              errorMsg = `Gabim: ${error.message}`;
+          }
+          toast.error(errorMsg);
+        },
+        { 
+          enableHighAccuracy: highAccuracy, 
+          timeout: highAccuracy ? 10000 : 15000, 
+          maximumAge: 30000 
         }
-        setGettingLocation(false);
-      },
-      (error) => {
-        console.error('Geolocation error:', error);
-        setGettingLocation(false);
-        
-        let errorMsg = 'Gabim në gjetjen e pozicionit';
-        switch(error.code) {
-          case error.PERMISSION_DENIED:
-            errorMsg = 'Leja e vendndodhjes u refuzua. Aktivizo GPS dhe lejo aksesin.';
-            break;
-          case error.POSITION_UNAVAILABLE:
-            errorMsg = 'Pozicioni nuk është i disponueshëm';
-            break;
-          case error.TIMEOUT:
-            errorMsg = 'Koha e pritjes përfundoi. Provo përsëri.';
-            break;
-        }
-        toast.error(errorMsg);
-      },
-      { 
-        enableHighAccuracy: true, 
-        timeout: 20000, 
-        maximumAge: 0 
-      }
-    );
+      );
+    };
+    
+    tryGetPosition(true, 1);
   };
 
   // Get user's current location on mount
