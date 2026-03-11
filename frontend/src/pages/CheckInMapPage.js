@@ -43,6 +43,7 @@ const CheckInMapPage = () => {
   const [mapCenter, setMapCenter] = useState(DEFAULT_CENTER);
   const [myLocation, setMyLocation] = useState(null);
   const [locationError, setLocationError] = useState(null);
+  const [gettingLocation, setGettingLocation] = useState(false);
   const mapRef = useRef(null);
 
   const { isLoaded, loadError } = useJsApiLoader({
@@ -51,29 +52,56 @@ const CheckInMapPage = () => {
 
   // Function to center map on current location
   const centerOnMyLocation = () => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          const pos = {
-            lat: position.coords.latitude,
-            lng: position.coords.longitude
-          };
-          setMyLocation(pos);
-          if (mapRef.current) {
-            mapRef.current.panTo(pos);
-            mapRef.current.setZoom(15);
-          }
-          toast.success('Pozicioni u gjet');
-        },
-        (error) => {
-          console.error('Geolocation error:', error);
-          toast.error('Nuk mund të gjej pozicionin. Kontrollo lejet e vendndodhjes.');
-        },
-        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-      );
-    } else {
+    if (!navigator.geolocation) {
       toast.error('Geolokacioni nuk mbështetet nga ky browser');
+      return;
     }
+    
+    setGettingLocation(true);
+    
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const pos = {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude
+        };
+        console.log('Got position:', pos);
+        setMyLocation(pos);
+        setMapCenter(pos);
+        
+        if (mapRef.current) {
+          mapRef.current.panTo(pos);
+          mapRef.current.setZoom(16);
+          toast.success(`Pozicioni u gjet: ${pos.lat.toFixed(4)}, ${pos.lng.toFixed(4)}`);
+        } else {
+          toast.success('Pozicioni u gjet');
+        }
+        setGettingLocation(false);
+      },
+      (error) => {
+        console.error('Geolocation error:', error);
+        setGettingLocation(false);
+        
+        let errorMsg = 'Gabim në gjetjen e pozicionit';
+        switch(error.code) {
+          case error.PERMISSION_DENIED:
+            errorMsg = 'Leja e vendndodhjes u refuzua. Aktivizo GPS dhe lejo aksesin.';
+            break;
+          case error.POSITION_UNAVAILABLE:
+            errorMsg = 'Pozicioni nuk është i disponueshëm';
+            break;
+          case error.TIMEOUT:
+            errorMsg = 'Koha e pritjes përfundoi. Provo përsëri.';
+            break;
+        }
+        toast.error(errorMsg);
+      },
+      { 
+        enableHighAccuracy: true, 
+        timeout: 20000, 
+        maximumAge: 0 
+      }
+    );
   };
 
   // Get user's current location on mount
@@ -283,10 +311,15 @@ const CheckInMapPage = () => {
                 size="sm" 
                 variant="outline"
                 onClick={centerOnMyLocation}
-                className="text-blue-600 border-blue-300"
+                disabled={gettingLocation}
+                className={`text-blue-600 border-blue-300 ${gettingLocation ? 'animate-pulse' : ''}`}
                 title="Qendërzo te pozicioni im"
               >
-                <Navigation className="w-4 h-4" />
+                {gettingLocation ? (
+                  <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <Navigation className="w-4 h-4" />
+                )}
               </Button>
               <Button 
                 size="sm" 
