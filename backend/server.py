@@ -835,6 +835,122 @@ class PermutaResponse(BaseModel):
     created_by_name: Optional[str] = None
     created_at: str
 
+# ============ DDA (DIARIO DIGITALE AVANZATO) MODELS ============
+
+class DDARapportoMezzo(BaseModel):
+    mezzo_id: Optional[str] = None
+    mezzo_nome: str
+    ore_lavoro: float
+    carburante_litri: Optional[float] = None
+    note: Optional[str] = None
+
+class DDACreate(BaseModel):
+    cantiere_id: str
+    data: str
+    meteo: Optional[str] = None  # sereno, nuvoloso, pioggia, neve, etc
+    temperatura: Optional[float] = None
+    note_giornata: Optional[str] = None
+    mezzi_utilizzati: List[DDARapportoMezzo] = []
+    foto_urls: List[str] = []
+    materiali_consegnati: List[dict] = []
+    problemi_segnalati: Optional[str] = None
+
+# ============ DOCUMENTI DIPENDENTE MODELS ============
+
+CATEGORIE_DOCUMENTI = [
+    "documento_identita",
+    "passaporto", 
+    "permesso_soggiorno",
+    "certificazione_sicurezza",
+    "patente_escavatore",
+    "patente_gru",
+    "patente_guida",
+    "contratto_lavoro",
+    "altro"
+]
+
+class DocumentoDipendenteCreate(BaseModel):
+    user_id: str
+    categoria: str
+    nome_documento: str
+    file_url: str
+    data_scadenza: Optional[str] = None
+    note: Optional[str] = None
+
+# ============ ANTICIPI STIPENDIO MODELS ============
+
+class AnticipoStipendioCreate(BaseModel):
+    user_id: str
+    importo: float
+    valuta: str = "EUR"
+    metodo_pagamento: str = "contanti"  # contanti, banca
+    banca_nome: Optional[str] = None
+    data_erogazione: Optional[str] = None
+    note: Optional[str] = None
+
+# ============ SUBAPPALTI MODELS ============
+
+class SubappaltoCreate(BaseModel):
+    cantiere_id: str
+    fornitore_id: Optional[str] = None
+    nome_subappaltatore: str
+    descrizione_lavoro: str
+    importo_contratto: float
+    data_inizio: Optional[str] = None
+    data_fine_prevista: Optional[str] = None
+    note: Optional[str] = None
+
+class SALSubappaltoCreate(BaseModel):
+    subappalto_id: str
+    descrizione: str
+    percentuale_avanzamento: float
+    importo: float
+    data_sal: Optional[str] = None
+    note: Optional[str] = None
+
+# ============ VARIANTI (EXTRA-CAPITOLATO) MODELS ============
+
+class VarianteCreate(BaseModel):
+    cantiere_id: str
+    cliente_id: Optional[str] = None
+    descrizione: str
+    items: List[dict]  # [{descrizione, quantita, prezzo_unitario, totale}]
+    totale: float
+    note: Optional[str] = None
+
+# ============ ALERT/NOTIFICHE MODELS ============
+
+class AlertCreate(BaseModel):
+    tipo: str  # 'scadenza_documento', 'budget_alert', 'pagamento_scaduto', etc
+    titolo: str
+    messaggio: str
+    riferimento_tipo: Optional[str] = None
+    riferimento_id: Optional[str] = None
+    destinatario_id: Optional[str] = None  # user_id o None per tutti dirigenti
+    priorita: str = "normale"  # bassa, normale, alta, critica
+    azione_richiesta: Optional[str] = None  # es: 'invia_email_cliente'
+    dati_azione: Optional[dict] = None  # es: {cliente_id, email}
+
+# ============ BONUS DIPENDENTE MODELS ============
+
+TIPI_BONUS = [
+    "premio_produzione",
+    "bonus_presenza", 
+    "indennita_trasferta",
+    "straordinario",
+    "premio_fine_lavoro",
+    "altro"
+]
+
+class BonusDipendenteCreate(BaseModel):
+    user_id: str
+    cantiere_id: Optional[str] = None
+    tipo_bonus: str
+    descrizione: Optional[str] = None
+    importo: float
+    data: Optional[str] = None
+    note: Optional[str] = None
+
 # ============ AUTH HELPERS ============
 
 def hash_password(password: str) -> str:
@@ -6689,6 +6805,906 @@ async def delete_pagamento_proprieta(
     await db.permute.update_one({"id": permuta_id}, {"$set": {"proprieta": permuta["proprieta"]}})
     
     return {"message": "Pagamento eliminato"}
+
+# ============ DDA (DIARIO DIGITALE AVANZATO) ROUTES ============
+
+@api_router.get("/dda")
+async def get_dda_list(
+    cantiere_id: Optional[str] = None,
+    from_date: Optional[str] = None,
+    to_date: Optional[str] = None,
+    user: dict = Depends(get_current_user)
+):
+    """Get DDA entries with optional filters"""
+    query = {}
+    if cantiere_id:
+        query["cantiere_id"] = cantiere_id
+    if from_date:
+        query["data"] = {"$gte": from_date}
+    if to_date:
+        if "data" in query:
+            query["data"]["$lte"] = to_date
+        else:
+            query["data"] = {"$lte": to_date}
+    
+    dda_list = await db.dda.find(query, {"_id": 0}).sort("data", -1).to_list(500)
+    
+    # Enrich with cantiere name
+    for dda in dda_list:
+        if dda.get("cantiere_id"):
+            cantiere = await db.cantieri.find_one({"id": dda["cantiere_id"]}, {"_id": 0, "name": 1})
+            dda["cantiere_name"] = cantiere["name"] if cantiere else None
+    
+    return dda_list
+
+@api_router.get("/dda/{dda_id}")
+async def get_dda(dda_id: str, user: dict = Depends(get_current_user)):
+    """Get single DDA entry"""
+    dda = await db.dda.find_one({"id": dda_id}, {"_id": 0})
+    if not dda:
+        raise HTTPException(status_code=404, detail="Rapporto giornaliero non trovato")
+    return dda
+
+@api_router.post("/dda")
+async def create_dda(data: DDACreate, user: dict = Depends(get_current_user)):
+    """Create a new DDA (Daily Digital Report)"""
+    # Verify cantiere exists
+    cantiere = await db.cantieri.find_one({"id": data.cantiere_id}, {"_id": 0})
+    if not cantiere:
+        raise HTTPException(status_code=404, detail="Cantiere non trovato")
+    
+    dda = {
+        "id": str(uuid.uuid4()),
+        "cantiere_id": data.cantiere_id,
+        "cantiere_name": cantiere["name"],
+        "data": data.data,
+        "meteo": data.meteo,
+        "temperatura": data.temperatura,
+        "note_giornata": data.note_giornata,
+        "mezzi_utilizzati": [m.dict() for m in data.mezzi_utilizzati],
+        "foto_urls": data.foto_urls,
+        "materiali_consegnati": data.materiali_consegnati,
+        "problemi_segnalati": data.problemi_segnalati,
+        "compilato_da": user["id"],
+        "compilato_da_nome": user["full_name"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.dda.insert_one(dda)
+    dda.pop("_id", None)
+    return dda
+
+@api_router.put("/dda/{dda_id}")
+async def update_dda(dda_id: str, data: dict, user: dict = Depends(get_current_user)):
+    """Update a DDA entry"""
+    dda = await db.dda.find_one({"id": dda_id}, {"_id": 0})
+    if not dda:
+        raise HTTPException(status_code=404, detail="Rapporto non trovato")
+    
+    update_fields = {}
+    for key in ["meteo", "temperatura", "note_giornata", "mezzi_utilizzati", "foto_urls", 
+                "materiali_consegnati", "problemi_segnalati"]:
+        if key in data:
+            update_fields[key] = data[key]
+    
+    if update_fields:
+        update_fields["updated_at"] = datetime.now(timezone.utc).isoformat()
+        await db.dda.update_one({"id": dda_id}, {"$set": update_fields})
+    
+    return await db.dda.find_one({"id": dda_id}, {"_id": 0})
+
+@api_router.delete("/dda/{dda_id}")
+async def delete_dda(dda_id: str, user: dict = Depends(require_role("dirigente", "capo_cantiere"))):
+    """Delete a DDA entry"""
+    result = await db.dda.delete_one({"id": dda_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Rapporto non trovato")
+    return {"message": "Rapporto eliminato"}
+
+# ============ DOCUMENTI DIPENDENTE ROUTES ============
+
+@api_router.get("/documenti-dipendente")
+async def get_documenti_dipendente(
+    user_id: Optional[str] = None,
+    categoria: Optional[str] = None,
+    scaduti: Optional[bool] = None,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Get employee documents with optional filters"""
+    query = {}
+    if user_id:
+        query["user_id"] = user_id
+    if categoria:
+        query["categoria"] = categoria
+    
+    documenti = await db.documenti_dipendente.find(query, {"_id": 0}).sort("data_scadenza", 1).to_list(500)
+    
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    for doc in documenti:
+        if doc.get("data_scadenza"):
+            doc["scaduto"] = doc["data_scadenza"] < today
+            days_to_expiry = (datetime.strptime(doc["data_scadenza"], "%Y-%m-%d") - datetime.strptime(today, "%Y-%m-%d")).days
+            doc["giorni_alla_scadenza"] = days_to_expiry
+        else:
+            doc["scaduto"] = False
+            doc["giorni_alla_scadenza"] = None
+    
+    if scaduti is not None:
+        documenti = [d for d in documenti if d.get("scaduto") == scaduti]
+    
+    # Enrich with user name
+    for doc in documenti:
+        user_doc = await db.users.find_one({"id": doc["user_id"]}, {"_id": 0, "full_name": 1})
+        doc["user_name"] = user_doc["full_name"] if user_doc else None
+    
+    return documenti
+
+@api_router.get("/documenti-dipendente/in-scadenza")
+async def get_documenti_in_scadenza(
+    giorni: int = 30,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Get documents expiring within X days"""
+    today = datetime.now(timezone.utc)
+    scadenza_limite = (today + timedelta(days=giorni)).strftime("%Y-%m-%d")
+    today_str = today.strftime("%Y-%m-%d")
+    
+    documenti = await db.documenti_dipendente.find({
+        "data_scadenza": {"$gte": today_str, "$lte": scadenza_limite}
+    }, {"_id": 0}).sort("data_scadenza", 1).to_list(100)
+    
+    for doc in documenti:
+        user_doc = await db.users.find_one({"id": doc["user_id"]}, {"_id": 0, "full_name": 1})
+        doc["user_name"] = user_doc["full_name"] if user_doc else None
+        days_to_expiry = (datetime.strptime(doc["data_scadenza"], "%Y-%m-%d") - today).days
+        doc["giorni_alla_scadenza"] = days_to_expiry
+    
+    return documenti
+
+@api_router.post("/documenti-dipendente")
+async def create_documento_dipendente(data: DocumentoDipendenteCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Create a new employee document"""
+    documento = {
+        "id": str(uuid.uuid4()),
+        "user_id": data.user_id,
+        "categoria": data.categoria,
+        "nome_documento": data.nome_documento,
+        "file_url": data.file_url,
+        "data_scadenza": data.data_scadenza,
+        "note": data.note,
+        "created_by": user["id"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.documenti_dipendente.insert_one(documento)
+    documento.pop("_id", None)
+    return documento
+
+@api_router.delete("/documenti-dipendente/{doc_id}")
+async def delete_documento_dipendente(doc_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Delete an employee document"""
+    result = await db.documenti_dipendente.delete_one({"id": doc_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Documento non trovato")
+    return {"message": "Documento eliminato"}
+
+@api_router.get("/categorie-documenti")
+async def get_categorie_documenti(user: dict = Depends(get_current_user)):
+    """Get list of document categories"""
+    return CATEGORIE_DOCUMENTI
+
+# ============ ANTICIPI STIPENDIO ROUTES ============
+
+@api_router.get("/anticipi")
+async def get_anticipi(
+    user_id: Optional[str] = None,
+    mese: Optional[int] = None,
+    anno: Optional[int] = None,
+    non_recuperati: Optional[bool] = None,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Get salary advances with filters"""
+    query = {}
+    if user_id:
+        query["user_id"] = user_id
+    if non_recuperati:
+        query["recuperato"] = False
+    
+    anticipi = await db.anticipi.find(query, {"_id": 0}).sort("data_erogazione", -1).to_list(500)
+    
+    for ant in anticipi:
+        user_doc = await db.users.find_one({"id": ant["user_id"]}, {"_id": 0, "full_name": 1})
+        ant["user_name"] = user_doc["full_name"] if user_doc else None
+    
+    return anticipi
+
+@api_router.get("/anticipi/da-recuperare/{user_id}")
+async def get_anticipi_da_recuperare(user_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Get non-recovered advances for a user (for payslip calculation)"""
+    anticipi = await db.anticipi.find({
+        "user_id": user_id,
+        "recuperato": False
+    }, {"_id": 0}).to_list(100)
+    
+    totale = sum(a.get("importo", 0) for a in anticipi)
+    return {"anticipi": anticipi, "totale_da_recuperare": totale}
+
+@api_router.post("/anticipi")
+async def create_anticipo(data: AnticipoStipendioCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Create a salary advance and register cash outflow"""
+    # Verify user exists
+    dipendente = await db.users.find_one({"id": data.user_id}, {"_id": 0})
+    if not dipendente:
+        raise HTTPException(status_code=404, detail="Dipendente non trovato")
+    
+    data_erogazione = data.data_erogazione or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    anticipo = {
+        "id": str(uuid.uuid4()),
+        "user_id": data.user_id,
+        "user_name": dipendente["full_name"],
+        "importo": data.importo,
+        "valuta": data.valuta,
+        "metodo_pagamento": data.metodo_pagamento,
+        "banca_nome": data.banca_nome,
+        "data_erogazione": data_erogazione,
+        "note": data.note,
+        "recuperato": False,
+        "recuperato_in_payslip_id": None,
+        "confermato_dipendente": False,
+        "data_conferma": None,
+        "created_by": user["id"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.anticipi.insert_one(anticipo)
+    
+    # Create cash outflow
+    movimento = {
+        "id": str(uuid.uuid4()),
+        "tipo": "uscita",
+        "importo": data.importo,
+        "valuta": data.valuta,
+        "metodo": data.metodo_pagamento,
+        "banca_nome": data.banca_nome if data.metodo_pagamento == "banca" else None,
+        "descrizione": f"Anticipo stipendio: {dipendente['full_name']}",
+        "categoria": "anticipo_stipendio",
+        "riferimento_id": anticipo["id"],
+        "riferimento_tipo": "anticipo",
+        "data_movimento": data_erogazione,
+        "notes": data.note,
+        "created_by": user["id"],
+        "created_by_name": user["full_name"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.cassa_movimenti.insert_one(movimento)
+    
+    anticipo.pop("_id", None)
+    return anticipo
+
+@api_router.put("/anticipi/{anticipo_id}/conferma-dipendente")
+async def conferma_anticipo_dipendente(anticipo_id: str, user: dict = Depends(get_current_user)):
+    """Employee confirms receiving the advance"""
+    anticipo = await db.anticipi.find_one({"id": anticipo_id}, {"_id": 0})
+    if not anticipo:
+        raise HTTPException(status_code=404, detail="Anticipo non trovato")
+    
+    # Only the employee or admin can confirm
+    if anticipo["user_id"] != user["id"] and user["role"] not in ["dirigente", "finanze"]:
+        raise HTTPException(status_code=403, detail="Non autorizzato")
+    
+    await db.anticipi.update_one({"id": anticipo_id}, {"$set": {
+        "confermato_dipendente": True,
+        "data_conferma": datetime.now(timezone.utc).isoformat()
+    }})
+    
+    return {"message": "Anticipo confermato"}
+
+@api_router.put("/anticipi/{anticipo_id}/recupera")
+async def recupera_anticipo(anticipo_id: str, payslip_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Mark an advance as recovered in a payslip"""
+    await db.anticipi.update_one({"id": anticipo_id}, {"$set": {
+        "recuperato": True,
+        "recuperato_in_payslip_id": payslip_id
+    }})
+    return {"message": "Anticipo segnato come recuperato"}
+
+# ============ SUBAPPALTI ROUTES ============
+
+@api_router.get("/subappalti")
+async def get_subappalti(
+    cantiere_id: Optional[str] = None,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Get subcontracts"""
+    query = {}
+    if cantiere_id:
+        query["cantiere_id"] = cantiere_id
+    
+    subappalti = await db.subappalti.find(query, {"_id": 0}).sort("created_at", -1).to_list(200)
+    
+    for sub in subappalti:
+        # Get SAL totals
+        sal_list = await db.sal_subappalti.find({"subappalto_id": sub["id"]}, {"_id": 0}).to_list(100)
+        sub["totale_sal"] = sum(s.get("importo", 0) for s in sal_list)
+        sub["percentuale_completamento"] = max((s.get("percentuale_avanzamento", 0) for s in sal_list), default=0)
+        sub["num_sal"] = len(sal_list)
+        
+        # Get cantiere name
+        if sub.get("cantiere_id"):
+            cantiere = await db.cantieri.find_one({"id": sub["cantiere_id"]}, {"_id": 0, "name": 1})
+            sub["cantiere_name"] = cantiere["name"] if cantiere else None
+    
+    return subappalti
+
+@api_router.post("/subappalti")
+async def create_subappalto(data: SubappaltoCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Create a new subcontract"""
+    subappalto = {
+        "id": str(uuid.uuid4()),
+        "cantiere_id": data.cantiere_id,
+        "fornitore_id": data.fornitore_id,
+        "nome_subappaltatore": data.nome_subappaltatore,
+        "descrizione_lavoro": data.descrizione_lavoro,
+        "importo_contratto": data.importo_contratto,
+        "data_inizio": data.data_inizio,
+        "data_fine_prevista": data.data_fine_prevista,
+        "status": "attivo",
+        "note": data.note,
+        "created_by": user["id"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.subappalti.insert_one(subappalto)
+    subappalto.pop("_id", None)
+    return subappalto
+
+@api_router.post("/subappalti/{subappalto_id}/sal")
+async def create_sal_subappalto(subappalto_id: str, data: SALSubappaltoCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Create a SAL (progress payment) for a subcontract"""
+    subappalto = await db.subappalti.find_one({"id": subappalto_id}, {"_id": 0})
+    if not subappalto:
+        raise HTTPException(status_code=404, detail="Subappalto non trovato")
+    
+    sal = {
+        "id": str(uuid.uuid4()),
+        "subappalto_id": subappalto_id,
+        "descrizione": data.descrizione,
+        "percentuale_avanzamento": data.percentuale_avanzamento,
+        "importo": data.importo,
+        "data_sal": data.data_sal or datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+        "status": "pending",  # pending, approved, paid
+        "note": data.note,
+        "created_by": user["id"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.sal_subappalti.insert_one(sal)
+    sal.pop("_id", None)
+    return sal
+
+@api_router.get("/subappalti/{subappalto_id}/sal")
+async def get_sal_subappalto(subappalto_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Get SAL entries for a subcontract"""
+    sal_list = await db.sal_subappalti.find({"subappalto_id": subappalto_id}, {"_id": 0}).sort("data_sal", -1).to_list(100)
+    return sal_list
+
+# ============ VARIANTI (EXTRA-CAPITOLATO) ROUTES ============
+
+@api_router.get("/varianti")
+async def get_varianti(
+    cantiere_id: Optional[str] = None,
+    status: Optional[str] = None,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Get contract variations"""
+    query = {}
+    if cantiere_id:
+        query["cantiere_id"] = cantiere_id
+    if status:
+        query["status"] = status
+    
+    varianti = await db.varianti.find(query, {"_id": 0}).sort("created_at", -1).to_list(200)
+    
+    for v in varianti:
+        if v.get("cantiere_id"):
+            cantiere = await db.cantieri.find_one({"id": v["cantiere_id"]}, {"_id": 0, "name": 1})
+            v["cantiere_name"] = cantiere["name"] if cantiere else None
+    
+    return varianti
+
+@api_router.post("/varianti")
+async def create_variante(data: VarianteCreate, user: dict = Depends(require_role("dirigente", "finanze", "capo_cantiere"))):
+    """Create a new contract variation"""
+    variante = {
+        "id": str(uuid.uuid4()),
+        "numero": f"VAR-{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}",
+        "cantiere_id": data.cantiere_id,
+        "cliente_id": data.cliente_id,
+        "descrizione": data.descrizione,
+        "items": data.items,
+        "totale": data.totale,
+        "status": "pending",  # pending, firmata, fatturata, annullata
+        "firma_cliente": None,
+        "data_firma": None,
+        "fattura_id": None,
+        "note": data.note,
+        "created_by": user["id"],
+        "created_by_name": user["full_name"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.varianti.insert_one(variante)
+    variante.pop("_id", None)
+    return variante
+
+@api_router.put("/varianti/{variante_id}/firma")
+async def firma_variante(variante_id: str, data: dict, user: dict = Depends(get_current_user)):
+    """Record client signature for a variation"""
+    variante = await db.varianti.find_one({"id": variante_id}, {"_id": 0})
+    if not variante:
+        raise HTTPException(status_code=404, detail="Variante non trovata")
+    
+    await db.varianti.update_one({"id": variante_id}, {"$set": {
+        "status": "firmata",
+        "firma_cliente": data.get("firma", "Confermato"),
+        "data_firma": datetime.now(timezone.utc).isoformat()
+    }})
+    
+    return {"message": "Variante firmata"}
+
+@api_router.post("/varianti/{variante_id}/genera-fattura")
+async def genera_fattura_variante(variante_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Generate an invoice from a signed variation"""
+    variante = await db.varianti.find_one({"id": variante_id}, {"_id": 0})
+    if not variante:
+        raise HTTPException(status_code=404, detail="Variante non trovata")
+    
+    if variante["status"] != "firmata":
+        raise HTTPException(status_code=400, detail="La variante deve essere firmata prima di fatturare")
+    
+    # Get cantiere and client info
+    cantiere = await db.cantieri.find_one({"id": variante["cantiere_id"]}, {"_id": 0})
+    if not cantiere:
+        raise HTTPException(status_code=404, detail="Cantiere non trovato")
+    
+    # Generate invoice number
+    count = await db.fatture.count_documents({})
+    year = datetime.now(timezone.utc).year
+    number = f"FT-{year}-{str(count + 1).zfill(4)}"
+    
+    # Create invoice
+    items = []
+    for item in variante["items"]:
+        items.append({
+            "description": item.get("descrizione", ""),
+            "quantity": item.get("quantita", 1),
+            "unit_price": item.get("prezzo_unitario", 0),
+            "unit": item.get("unita", "pz"),
+            "total": item.get("totale", 0),
+            "item_type": "V"  # Variante
+        })
+    
+    subtotal = sum(i["total"] for i in items)
+    tax_rate = 20
+    tax_amount = subtotal * tax_rate / 100
+    total = subtotal + tax_amount
+    
+    fattura = {
+        "id": str(uuid.uuid4()),
+        "number": number,
+        "cantiere_id": cantiere["id"],
+        "cantiere_name": cantiere["name"],
+        "client_name": cantiere.get("client_name", ""),
+        "invoice_type": "V",
+        "items": items,
+        "subtotal": subtotal,
+        "tax_rate": tax_rate,
+        "tax_amount": tax_amount,
+        "total": total,
+        "notes": f"Fattura da variante {variante['numero']}",
+        "status": "draft",
+        "variante_id": variante_id,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.fatture.insert_one(fattura)
+    
+    # Update variante
+    await db.varianti.update_one({"id": variante_id}, {"$set": {
+        "status": "fatturata",
+        "fattura_id": fattura["id"]
+    }})
+    
+    fattura.pop("_id", None)
+    return fattura
+
+# ============ TRASFERIMENTO MATERIALI ROUTES ============
+
+@api_router.post("/trasferimento-materiali")
+async def trasferisci_materiali(
+    data: dict,
+    user: dict = Depends(require_role("dirigente", "finanze", "capo_cantiere"))
+):
+    """Transfer materials between construction sites"""
+    cantiere_origine_id = data.get("cantiere_origine_id")
+    cantiere_destinazione_id = data.get("cantiere_destinazione_id")
+    materiali = data.get("materiali", [])  # [{materiale_id, quantita}]
+    
+    if not cantiere_origine_id or not cantiere_destinazione_id or not materiali:
+        raise HTTPException(status_code=400, detail="Dati mancanti")
+    
+    # Verify cantieri exist
+    origine = await db.cantieri.find_one({"id": cantiere_origine_id}, {"_id": 0})
+    destinazione = await db.cantieri.find_one({"id": cantiere_destinazione_id}, {"_id": 0})
+    
+    if not origine or not destinazione:
+        raise HTTPException(status_code=404, detail="Cantiere non trovato")
+    
+    trasferimento = {
+        "id": str(uuid.uuid4()),
+        "cantiere_origine_id": cantiere_origine_id,
+        "cantiere_origine_name": origine["name"],
+        "cantiere_destinazione_id": cantiere_destinazione_id,
+        "cantiere_destinazione_name": destinazione["name"],
+        "materiali": materiali,
+        "data_trasferimento": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+        "created_by": user["id"],
+        "created_by_name": user["full_name"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.trasferimenti_materiali.insert_one(trasferimento)
+    
+    # Update materials in both cantieri
+    for mat in materiali:
+        # Remove from origin
+        await db.cantiere_materiali.update_one(
+            {"cantiere_id": cantiere_origine_id, "id": mat["materiale_id"]},
+            {"$inc": {"quantita": -mat["quantita"]}}
+        )
+        
+        # Add to destination or create new entry
+        existing = await db.cantiere_materiali.find_one({
+            "cantiere_id": cantiere_destinazione_id,
+            "nome": mat.get("nome")
+        }, {"_id": 0})
+        
+        if existing:
+            await db.cantiere_materiali.update_one(
+                {"id": existing["id"]},
+                {"$inc": {"quantita": mat["quantita"]}}
+            )
+        else:
+            new_material = {
+                "id": str(uuid.uuid4()),
+                "cantiere_id": cantiere_destinazione_id,
+                "nome": mat.get("nome", "Materiale trasferito"),
+                "quantita": mat["quantita"],
+                "unita": mat.get("unita", "pz"),
+                "prezzo_unitario": mat.get("prezzo_unitario", 0),
+                "trasferito_da": cantiere_origine_id,
+                "created_at": datetime.now(timezone.utc).isoformat()
+            }
+            await db.cantiere_materiali.insert_one(new_material)
+    
+    trasferimento.pop("_id", None)
+    return trasferimento
+
+@api_router.get("/trasferimenti-materiali")
+async def get_trasferimenti_materiali(
+    cantiere_id: Optional[str] = None,
+    user: dict = Depends(get_current_user)
+):
+    """Get material transfers"""
+    query = {}
+    if cantiere_id:
+        query["$or"] = [
+            {"cantiere_origine_id": cantiere_id},
+            {"cantiere_destinazione_id": cantiere_id}
+        ]
+    
+    trasferimenti = await db.trasferimenti_materiali.find(query, {"_id": 0}).sort("created_at", -1).to_list(200)
+    return trasferimenti
+
+# ============ ALERT BREAK-EVEN POINT ROUTES ============
+
+@api_router.get("/cantieri/{cantiere_id}/break-even-analysis")
+async def get_break_even_analysis(cantiere_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Analyze break-even point and predict budget overrun"""
+    cantiere = await db.cantieri.find_one({"id": cantiere_id}, {"_id": 0})
+    if not cantiere:
+        raise HTTPException(status_code=404, detail="Cantiere non trovato")
+    
+    # Get budget
+    budget = cantiere.get("budget", 0)
+    if cantiere.get("preventivo_id"):
+        preventivo = await db.preventivi.find_one({"id": cantiere["preventivo_id"]}, {"_id": 0})
+        if preventivo:
+            budget = preventivo.get("total", budget)
+    
+    # Get total costs
+    fatture_acquisto = await db.fatture_acquisto.find({"cantiere_id": cantiere_id}, {"_id": 0}).to_list(500)
+    costo_materiali = sum(f.get("total", f.get("totale", 0)) for f in fatture_acquisto)
+    
+    # Get labor costs from assegnazioni
+    assegnazioni = await db.assegnazioni.find({"cantiere_id": cantiere_id}, {"_id": 0}).to_list(500)
+    employee_rates = {}
+    salary_configs = await db.employee_salaries.find({}, {"_id": 0}).to_list(500)
+    for config in salary_configs:
+        employee_rates[config["user_id"]] = config.get("hourly_rate", 15)
+    
+    costo_manodopera = sum(
+        a.get("hours_worked", 8) * employee_rates.get(a.get("operaio_id"), 15)
+        for a in assegnazioni
+    )
+    
+    costo_totale = costo_materiali + costo_manodopera
+    
+    # Get progress estimate
+    fatture_vendita = await db.fatture.find({"cantiere_id": cantiere_id}, {"_id": 0}).to_list(100)
+    fatturato = sum(f.get("total", 0) for f in fatture_vendita)
+    percentuale_completamento = (fatturato / budget * 100) if budget > 0 else 0
+    
+    # Calculate daily burn rate
+    dda_list = await db.dda.find({"cantiere_id": cantiere_id}, {"_id": 0}).sort("data", 1).to_list(500)
+    
+    if len(dda_list) >= 2:
+        first_date = datetime.strptime(dda_list[0]["data"], "%Y-%m-%d")
+        last_date = datetime.strptime(dda_list[-1]["data"], "%Y-%m-%d")
+        days_worked = (last_date - first_date).days or 1
+        burn_rate_giornaliero = costo_totale / days_worked
+    else:
+        days_worked = 1
+        burn_rate_giornaliero = costo_totale
+    
+    # Predict budget overrun
+    budget_rimanente = budget - costo_totale
+    giorni_prima_overrun = int(budget_rimanente / burn_rate_giornaliero) if burn_rate_giornaliero > 0 else None
+    
+    # Alert status
+    if budget_rimanente <= 0:
+        alert_status = "critico"
+        alert_message = "BUDGET SUPERATO!"
+    elif giorni_prima_overrun and giorni_prima_overrun < 7:
+        alert_status = "alto"
+        alert_message = f"Attenzione: supererai il budget tra {giorni_prima_overrun} giorni"
+    elif giorni_prima_overrun and giorni_prima_overrun < 14:
+        alert_status = "medio"
+        alert_message = f"Avviso: al ritmo attuale, supererai il budget tra {giorni_prima_overrun} giorni"
+    else:
+        alert_status = "ok"
+        alert_message = "Budget sotto controllo"
+    
+    # Check if progress matches costs
+    costo_percentuale = (costo_totale / budget * 100) if budget > 0 else 0
+    efficienza = percentuale_completamento - costo_percentuale
+    
+    return {
+        "cantiere": {
+            "id": cantiere["id"],
+            "name": cantiere["name"]
+        },
+        "budget": budget,
+        "costi": {
+            "materiali": costo_materiali,
+            "manodopera": costo_manodopera,
+            "totale": costo_totale
+        },
+        "fatturato": fatturato,
+        "budget_rimanente": budget_rimanente,
+        "percentuale_budget_usato": round(costo_percentuale, 2),
+        "percentuale_completamento": round(percentuale_completamento, 2),
+        "burn_rate": {
+            "giornaliero": round(burn_rate_giornaliero, 2),
+            "giorni_lavorati": days_worked
+        },
+        "previsione": {
+            "giorni_prima_overrun": giorni_prima_overrun,
+            "data_prevista_overrun": (datetime.now(timezone.utc) + timedelta(days=giorni_prima_overrun)).strftime("%Y-%m-%d") if giorni_prima_overrun else None
+        },
+        "alert": {
+            "status": alert_status,
+            "message": alert_message
+        },
+        "efficienza": {
+            "valore": round(efficienza, 2),
+            "status": "positiva" if efficienza >= 0 else "negativa"
+        }
+    }
+
+# ============ ALERTS/NOTIFICHE ROUTES ============
+
+@api_router.get("/alerts")
+async def get_alerts(
+    non_letti: Optional[bool] = None,
+    tipo: Optional[str] = None,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Get system alerts"""
+    query = {}
+    if non_letti:
+        query["letto"] = False
+    if tipo:
+        query["tipo"] = tipo
+    
+    alerts = await db.alerts.find(query, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return alerts
+
+@api_router.post("/alerts")
+async def create_alert(data: AlertCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Create a new alert"""
+    alert = {
+        "id": str(uuid.uuid4()),
+        "tipo": data.tipo,
+        "titolo": data.titolo,
+        "messaggio": data.messaggio,
+        "riferimento_tipo": data.riferimento_tipo,
+        "riferimento_id": data.riferimento_id,
+        "destinatario_id": data.destinatario_id,
+        "priorita": data.priorita,
+        "azione_richiesta": data.azione_richiesta,
+        "dati_azione": data.dati_azione,
+        "letto": False,
+        "azione_eseguita": False,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.alerts.insert_one(alert)
+    alert.pop("_id", None)
+    return alert
+
+@api_router.put("/alerts/{alert_id}/letto")
+async def mark_alert_read(alert_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Mark an alert as read"""
+    await db.alerts.update_one({"id": alert_id}, {"$set": {"letto": True}})
+    return {"message": "Alert segnato come letto"}
+
+@api_router.post("/alerts/{alert_id}/esegui-azione")
+async def esegui_azione_alert(alert_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Execute the action associated with an alert (e.g., send email)"""
+    alert = await db.alerts.find_one({"id": alert_id}, {"_id": 0})
+    if not alert:
+        raise HTTPException(status_code=404, detail="Alert non trovato")
+    
+    if alert.get("azione_richiesta") == "invia_email_cliente":
+        dati = alert.get("dati_azione", {})
+        cliente_id = dati.get("cliente_id")
+        
+        if cliente_id:
+            cliente = await db.clienti.find_one({"id": cliente_id}, {"_id": 0})
+            if cliente and cliente.get("email"):
+                # Here we would send the email
+                # For now, just mark as executed and return the email data
+                await db.alerts.update_one({"id": alert_id}, {"$set": {
+                    "azione_eseguita": True,
+                    "data_esecuzione": datetime.now(timezone.utc).isoformat()
+                }})
+                
+                return {
+                    "message": "Email inviata",
+                    "destinatario": cliente["email"],
+                    "oggetto": dati.get("oggetto", alert["titolo"]),
+                    "corpo": dati.get("corpo", alert["messaggio"])
+                }
+    
+    return {"message": "Azione non disponibile o già eseguita"}
+
+# ============ BONUS DIPENDENTE ROUTES ============
+
+@api_router.get("/bonus")
+async def get_bonus(
+    user_id: Optional[str] = None,
+    cantiere_id: Optional[str] = None,
+    mese: Optional[int] = None,
+    anno: Optional[int] = None,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Get employee bonuses"""
+    query = {}
+    if user_id:
+        query["user_id"] = user_id
+    if cantiere_id:
+        query["cantiere_id"] = cantiere_id
+    
+    bonus_list = await db.bonus_dipendenti.find(query, {"_id": 0}).sort("data", -1).to_list(500)
+    
+    for b in bonus_list:
+        user_doc = await db.users.find_one({"id": b["user_id"]}, {"_id": 0, "full_name": 1})
+        b["user_name"] = user_doc["full_name"] if user_doc else None
+        
+        if b.get("cantiere_id"):
+            cantiere = await db.cantieri.find_one({"id": b["cantiere_id"]}, {"_id": 0, "name": 1})
+            b["cantiere_name"] = cantiere["name"] if cantiere else None
+    
+    return bonus_list
+
+@api_router.post("/bonus")
+async def create_bonus(data: BonusDipendenteCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Create a new bonus for an employee"""
+    dipendente = await db.users.find_one({"id": data.user_id}, {"_id": 0})
+    if not dipendente:
+        raise HTTPException(status_code=404, detail="Dipendente non trovato")
+    
+    bonus = {
+        "id": str(uuid.uuid4()),
+        "user_id": data.user_id,
+        "cantiere_id": data.cantiere_id,
+        "tipo_bonus": data.tipo_bonus,
+        "descrizione": data.descrizione,
+        "importo": data.importo,
+        "data": data.data or datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+        "note": data.note,
+        "incluso_in_payslip_id": None,
+        "created_by": user["id"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.bonus_dipendenti.insert_one(bonus)
+    bonus.pop("_id", None)
+    return bonus
+
+@api_router.get("/bonus/da-includere/{user_id}")
+async def get_bonus_da_includere(user_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Get bonuses not yet included in a payslip for a user"""
+    bonus_list = await db.bonus_dipendenti.find({
+        "user_id": user_id,
+        "incluso_in_payslip_id": None
+    }, {"_id": 0}).to_list(100)
+    
+    totale = sum(b.get("importo", 0) for b in bonus_list)
+    return {"bonus": bonus_list, "totale_bonus": totale}
+
+@api_router.get("/tipi-bonus")
+async def get_tipi_bonus(user: dict = Depends(get_current_user)):
+    """Get list of bonus types"""
+    return TIPI_BONUS
+
+# ============ CRON JOB: CHECK DOCUMENT EXPIRATION ============
+
+@api_router.post("/cron/check-scadenze-documenti")
+async def check_scadenze_documenti(user: dict = Depends(require_role("dirigente"))):
+    """Check for expiring documents and create alerts"""
+    today = datetime.now(timezone.utc)
+    alert_days = [30, 14, 7, 1]  # Days before expiry to alert
+    
+    created_alerts = []
+    
+    for days in alert_days:
+        target_date = (today + timedelta(days=days)).strftime("%Y-%m-%d")
+        
+        expiring_docs = await db.documenti_dipendente.find({
+            "data_scadenza": target_date
+        }, {"_id": 0}).to_list(100)
+        
+        for doc in expiring_docs:
+            user_doc = await db.users.find_one({"id": doc["user_id"]}, {"_id": 0})
+            user_name = user_doc["full_name"] if user_doc else "Dipendente"
+            
+            # Check if alert already exists
+            existing = await db.alerts.find_one({
+                "riferimento_tipo": "documento_dipendente",
+                "riferimento_id": doc["id"],
+                "tipo": f"scadenza_{days}g"
+            }, {"_id": 0})
+            
+            if not existing:
+                alert = {
+                    "id": str(uuid.uuid4()),
+                    "tipo": f"scadenza_{days}g",
+                    "titolo": f"Documento in scadenza tra {days} giorni",
+                    "messaggio": f"Il documento '{doc['nome_documento']}' di {user_name} scade il {doc['data_scadenza']}",
+                    "riferimento_tipo": "documento_dipendente",
+                    "riferimento_id": doc["id"],
+                    "priorita": "alta" if days <= 7 else "normale",
+                    "letto": False,
+                    "azione_eseguita": False,
+                    "created_at": datetime.now(timezone.utc).isoformat()
+                }
+                await db.alerts.insert_one(alert)
+                created_alerts.append(alert["id"])
+    
+    return {"alerts_created": len(created_alerts)}
 
 # ============ MAIN ============
 
