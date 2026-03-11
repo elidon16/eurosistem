@@ -69,7 +69,7 @@ const SubappaltiPage = () => {
       setFornitori(fornRes.data);
     } catch (err) {
       console.error('Error:', err);
-      toast.error('Errore nel caricamento dati');
+      toast.error('Gabim në ngarkimin e të dhënave');
     } finally {
       setLoading(false);
     }
@@ -82,7 +82,7 @@ const SubappaltiPage = () => {
         ...newForm,
         importo_contratto: parseFloat(newForm.importo_contratto)
       });
-      toast.success('Subappalto creato');
+      toast.success('Nënkontraktimi u krijua');
       setShowNewDialog(false);
       setNewForm({
         cantiere_id: '',
@@ -134,11 +134,11 @@ const SubappaltiPage = () => {
         data_sal: salForm.data_sal,
         note: salForm.note
       });
-      toast.success('SAL registrato');
+      toast.success('SAL u regjistrua');
       setShowSALDialog(false);
       fetchData();
     } catch (err) {
-      toast.error(err.response?.data?.detail || 'Errore');
+      toast.error(err.response?.data?.detail || 'Gabim');
     }
   };
 
@@ -149,9 +149,9 @@ const SubappaltiPage = () => {
       sospeso: 'bg-amber-500 text-white'
     };
     const labels = {
-      attivo: 'Attivo',
-      completato: 'Completato',
-      sospeso: 'Sospeso'
+      attivo: 'Aktiv',
+      completato: 'Përfunduar',
+      sospeso: 'Pezulluar'
     };
     return <Badge className={styles[status] || 'bg-slate-500'}>{labels[status] || status}</Badge>;
   };
@@ -163,9 +163,9 @@ const SubappaltiPage = () => {
       paid: 'bg-blue-500 text-white'
     };
     const labels = {
-      pending: 'In Attesa',
-      approved: 'Approvato',
-      paid: 'Pagato'
+      pending: 'Në Pritje',
+      approved: 'Aprovuar',
+      paid: 'Paguar'
     };
     return <Badge className={styles[status] || 'bg-slate-500'}>{labels[status] || status}</Badge>;
   };
@@ -189,13 +189,13 @@ const SubappaltiPage = () => {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="font-barlow text-2xl font-bold text-slate-800 dark:text-white uppercase tracking-tight">
-            Gestione Subappalti
+            Menaxhimi i Nënkontraktimeve
           </h1>
-          <p className="font-manrope text-slate-500">Subappaltatori e Stato Avanzamento Lavori (SAL)</p>
+          <p className="font-manrope text-slate-500">Nënkontraktuesit dhe Gjendja e Avancimit të Punëve (SAL)</p>
         </div>
         <Button onClick={() => setShowNewDialog(true)} className="bg-brand-blue hover:bg-blue-700">
           <Plus className="w-4 h-4 mr-2" />
-          Nuovo Subappalto
+          Nënkontraktim i Ri
         </Button>
       </div>
 
@@ -205,7 +205,7 @@ const SubappaltiPage = () => {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs text-slate-500 uppercase">Totale Subappalti</p>
+                <p className="text-xs text-slate-500 uppercase">Nënkontraktimet Totale</p>
                 <p className="font-barlow text-2xl font-bold text-blue-600">{subappalti.length}</p>
               </div>
               <Users className="w-8 h-8 text-blue-500" />
@@ -217,7 +217,7 @@ const SubappaltiPage = () => {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs text-slate-500 uppercase">Attivi</p>
+                <p className="text-xs text-slate-500 uppercase">Aktive</p>
                 <p className="font-barlow text-2xl font-bold text-green-600">{subappaltiAttivi}</p>
               </div>
               <TrendingUp className="w-8 h-8 text-green-500" />
@@ -229,7 +229,7 @@ const SubappaltiPage = () => {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs text-slate-500 uppercase">Valore Contratti</p>
+                <p className="text-xs text-slate-500 uppercase">Vlera e Kontratave</p>
                 <p className="font-barlow text-2xl font-bold text-purple-600">
                   €{totaleContratti.toLocaleString('it-IT')}
                 </p>
@@ -243,7 +243,7 @@ const SubappaltiPage = () => {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs text-slate-500 uppercase">Totale SAL</p>
+                <p className="text-xs text-slate-500 uppercase">Totali SAL</p>
                 <p className="font-barlow text-2xl font-bold text-amber-600">
                   €{totaleSAL.toLocaleString('it-IT')}
                 </p>
@@ -257,20 +257,20 @@ const SubappaltiPage = () => {
       {/* Subappalti List */}
       <Card className="bg-white dark:bg-slate-900">
         <CardHeader>
-          <CardTitle className="font-barlow uppercase">Elenco Subappalti</CardTitle>
+          <CardTitle className="font-barlow uppercase">Lista e Nënkontraktimeve</CardTitle>
         </CardHeader>
         <CardContent>
           {subappalti.length === 0 ? (
             <div className="text-center py-12 text-slate-500">
               <Users className="w-12 h-12 mx-auto mb-4 opacity-30" />
-              <p>Nessun subappalto registrato</p>
+              <p>Asnjë nënkontraktim i regjistruar</p>
               <Button 
                 variant="outline" 
                 className="mt-4"
                 onClick={() => setShowNewDialog(true)}
               >
                 <Plus className="w-4 h-4 mr-2" />
-                Crea il primo subappalto
+                Krijo nënkontraktimin e parë
               </Button>
             </div>
           ) : (
@@ -306,7 +306,7 @@ const SubappaltiPage = () => {
                       {/* Avanzamento */}
                       <div className="w-32">
                         <div className="flex justify-between text-xs mb-1">
-                          <span className="text-slate-500">Avanzamento</span>
+                          <span className="text-slate-500">Progresi</span>
                           <span className="font-medium">{sub.percentuale_completamento || 0}%</span>
                         </div>
                         <Progress value={sub.percentuale_completamento || 0} className="h-2" />
@@ -355,16 +355,16 @@ const SubappaltiPage = () => {
       <Dialog open={showNewDialog} onOpenChange={setShowNewDialog}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="font-barlow uppercase">Nuovo Subappalto</DialogTitle>
+            <DialogTitle className="font-barlow uppercase">Nënkontraktim i Ri</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleCreateSubappalto} className="space-y-4 pt-4">
             <div>
-              <Label>Cantiere *</Label>
+              <Label>Kantieri *</Label>
               <Select 
                 value={newForm.cantiere_id} 
                 onValueChange={(v) => setNewForm(prev => ({ ...prev, cantiere_id: v }))}
               >
-                <SelectTrigger><SelectValue placeholder="Seleziona cantiere" /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder="Zgjidh kantierin" /></SelectTrigger>
                 <SelectContent>
                   {cantieri.map(c => (
                     <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
@@ -374,24 +374,24 @@ const SubappaltiPage = () => {
             </div>
             
             <div>
-              <Label>Nome Subappaltatore *</Label>
+              <Label>Emri i Nënkontraktuesit *</Label>
               <Input
                 value={newForm.nome_subappaltatore}
                 onChange={(e) => setNewForm(prev => ({ ...prev, nome_subappaltatore: e.target.value }))}
-                placeholder="Es. Elettricista Mario Rossi"
+                placeholder="P.sh. Elektricisti Arben Hoxha"
                 required
               />
             </div>
             
             <div>
-              <Label>Fornitore (opzionale)</Label>
+              <Label>Furnitori (opsional)</Label>
               <Select 
                 value={newForm.fornitore_id} 
                 onValueChange={(v) => setNewForm(prev => ({ ...prev, fornitore_id: v }))}
               >
-                <SelectTrigger><SelectValue placeholder="Collega a fornitore" /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder="Lidh me furnitorin" /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="_none">-- Nessuno --</SelectItem>
+                  <SelectItem value="_none">-- Asnjë --</SelectItem>
                   {fornitori.map(f => (
                     <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>
                   ))}
@@ -400,17 +400,17 @@ const SubappaltiPage = () => {
             </div>
             
             <div>
-              <Label>Descrizione Lavoro *</Label>
+              <Label>Përshkrimi i Punës *</Label>
               <Input
                 value={newForm.descrizione_lavoro}
                 onChange={(e) => setNewForm(prev => ({ ...prev, descrizione_lavoro: e.target.value }))}
-                placeholder="Es. Impianto elettrico completo"
+                placeholder="P.sh. Instalimi elektrik i plotë"
                 required
               />
             </div>
             
             <div>
-              <Label>Importo Contratto (€) *</Label>
+              <Label>Shuma e Kontratës (€) *</Label>
               <Input
                 type="number"
                 step="0.01"
@@ -422,7 +422,7 @@ const SubappaltiPage = () => {
             
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label>Data Inizio</Label>
+                <Label>Data e Fillimit</Label>
                 <Input
                   type="date"
                   value={newForm.data_inizio}
@@ -430,7 +430,7 @@ const SubappaltiPage = () => {
                 />
               </div>
               <div>
-                <Label>Data Fine Prevista</Label>
+                <Label>Data e Përfundimit të Parashikuar</Label>
                 <Input
                   type="date"
                   value={newForm.data_fine_prevista}
@@ -440,20 +440,20 @@ const SubappaltiPage = () => {
             </div>
             
             <div>
-              <Label>Note</Label>
+              <Label>Shënime</Label>
               <Input
                 value={newForm.note}
                 onChange={(e) => setNewForm(prev => ({ ...prev, note: e.target.value }))}
-                placeholder="Note opzionali..."
+                placeholder="Shënime opsionale..."
               />
             </div>
             
             <div className="flex justify-end gap-3 pt-4">
               <Button type="button" variant="outline" onClick={() => setShowNewDialog(false)}>
-                Annulla
+                Anulo
               </Button>
               <Button type="submit" className="bg-brand-blue hover:bg-blue-700">
-                Crea Subappalto
+                Krijo Nënkontraktimin
               </Button>
             </div>
           </form>
@@ -464,7 +464,7 @@ const SubappaltiPage = () => {
       <Dialog open={showSALDialog} onOpenChange={setShowSALDialog}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-barlow uppercase">Nuovo SAL</DialogTitle>
+            <DialogTitle className="font-barlow uppercase">SAL i Ri</DialogTitle>
           </DialogHeader>
           {selectedSubappalto && (
             <form onSubmit={handleCreateSAL} className="space-y-4 pt-4">
@@ -472,36 +472,36 @@ const SubappaltiPage = () => {
                 <p className="font-medium">{selectedSubappalto.nome_subappaltatore}</p>
                 <p className="text-sm text-slate-500">{selectedSubappalto.descrizione_lavoro}</p>
                 <p className="text-sm text-slate-500 mt-1">
-                  Contratto: €{selectedSubappalto.importo_contratto?.toLocaleString('it-IT')} | 
-                  SAL precedenti: €{selectedSubappalto.totale_sal?.toLocaleString('it-IT')}
+                  Kontrata: €{selectedSubappalto.importo_contratto?.toLocaleString('it-IT')} | 
+                  SAL të mëparshme: €{selectedSubappalto.totale_sal?.toLocaleString('it-IT')}
                 </p>
               </div>
               
               <div>
-                <Label>Descrizione Lavori Eseguiti *</Label>
+                <Label>Përshkrimi i Punëve të Kryera *</Label>
                 <Input
                   value={salForm.descrizione}
                   onChange={(e) => setSalForm(prev => ({ ...prev, descrizione: e.target.value }))}
-                  placeholder="Es. Completamento impianto piano terra"
+                  placeholder="P.sh. Përfundimi i instalimit në katin e parë"
                   required
                 />
               </div>
               
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label>% Avanzamento *</Label>
+                  <Label>% Progresi *</Label>
                   <Input
                     type="number"
                     min="0"
                     max="100"
                     value={salForm.percentuale_avanzamento}
                     onChange={(e) => setSalForm(prev => ({ ...prev, percentuale_avanzamento: e.target.value }))}
-                    placeholder="Es. 50"
+                    placeholder="P.sh. 50"
                     required
                   />
                 </div>
                 <div>
-                  <Label>Importo SAL (€) *</Label>
+                  <Label>Shuma SAL (€) *</Label>
                   <Input
                     type="number"
                     step="0.01"
@@ -522,21 +522,21 @@ const SubappaltiPage = () => {
               </div>
               
               <div>
-                <Label>Note</Label>
+                <Label>Shënime</Label>
                 <Input
                   value={salForm.note}
                   onChange={(e) => setSalForm(prev => ({ ...prev, note: e.target.value }))}
-                  placeholder="Note opzionali..."
+                  placeholder="Shënime opsionale..."
                 />
               </div>
               
               <div className="flex justify-end gap-3 pt-4">
                 <Button type="button" variant="outline" onClick={() => setShowSALDialog(false)}>
-                  Annulla
+                  Anulo
                 </Button>
                 <Button type="submit" className="bg-green-600 hover:bg-green-700">
                   <Check className="w-4 h-4 mr-2" />
-                  Registra SAL
+                  Regjistro SAL
                 </Button>
               </div>
             </form>
@@ -548,19 +548,19 @@ const SubappaltiPage = () => {
       <Dialog open={showDetailDialog} onOpenChange={setShowDetailDialog}>
         <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="font-barlow uppercase">Dettaglio Subappalto</DialogTitle>
+            <DialogTitle className="font-barlow uppercase">Detajet e Nënkontraktimit</DialogTitle>
           </DialogHeader>
           {selectedSubappalto && (
             <div className="space-y-4 pt-4">
               {/* Info Card */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="p-4 bg-slate-100 dark:bg-slate-800 rounded-lg">
-                  <p className="text-xs text-slate-500 uppercase">Subappaltatore</p>
+                  <p className="text-xs text-slate-500 uppercase">Nënkontraktuesi</p>
                   <p className="font-medium text-lg">{selectedSubappalto.nome_subappaltatore}</p>
                   <p className="text-sm text-slate-500 mt-1">{selectedSubappalto.descrizione_lavoro}</p>
                 </div>
                 <div className="p-4 bg-slate-100 dark:bg-slate-800 rounded-lg">
-                  <p className="text-xs text-slate-500 uppercase">Cantiere</p>
+                  <p className="text-xs text-slate-500 uppercase">Kantieri</p>
                   <p className="font-medium text-lg">{selectedSubappalto.cantiere_name || 'N/A'}</p>
                   <p className="text-sm text-slate-500 mt-1">
                     {selectedSubappalto.data_inizio} → {selectedSubappalto.data_fine_prevista || 'N/A'}
@@ -571,19 +571,19 @@ const SubappaltiPage = () => {
               {/* Financial Summary */}
               <div className="grid grid-cols-3 gap-4">
                 <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg text-center">
-                  <p className="text-xs text-blue-600 uppercase">Contratto</p>
+                  <p className="text-xs text-blue-600 uppercase">Kontrata</p>
                   <p className="text-xl font-bold text-blue-700">
                     €{selectedSubappalto.importo_contratto?.toLocaleString('it-IT')}
                   </p>
                 </div>
                 <div className="p-3 bg-green-50 dark:bg-green-900/20 rounded-lg text-center">
-                  <p className="text-xs text-green-600 uppercase">Totale SAL</p>
+                  <p className="text-xs text-green-600 uppercase">Totali SAL</p>
                   <p className="text-xl font-bold text-green-700">
                     €{selectedSubappalto.totale_sal?.toLocaleString('it-IT')}
                   </p>
                 </div>
                 <div className="p-3 bg-amber-50 dark:bg-amber-900/20 rounded-lg text-center">
-                  <p className="text-xs text-amber-600 uppercase">Rimanente</p>
+                  <p className="text-xs text-amber-600 uppercase">Mbetur</p>
                   <p className="text-xl font-bold text-amber-700">
                     €{((selectedSubappalto.importo_contratto || 0) - (selectedSubappalto.totale_sal || 0)).toLocaleString('it-IT')}
                   </p>
@@ -593,7 +593,7 @@ const SubappaltiPage = () => {
               {/* Progress */}
               <div className="p-4 bg-slate-100 dark:bg-slate-800 rounded-lg">
                 <div className="flex justify-between mb-2">
-                  <span className="text-sm text-slate-500">Avanzamento Lavori</span>
+                  <span className="text-sm text-slate-500">Progresi i Punëve</span>
                   <span className="font-medium">{selectedSubappalto.percentuale_completamento || 0}%</span>
                 </div>
                 <Progress value={selectedSubappalto.percentuale_completamento || 0} className="h-3" />
@@ -602,7 +602,7 @@ const SubappaltiPage = () => {
               {/* SAL List */}
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <h3 className="font-barlow font-bold uppercase">Storico SAL</h3>
+                  <h3 className="font-barlow font-bold uppercase">Historiku i SAL</h3>
                   <Button 
                     size="sm" 
                     onClick={() => {
@@ -611,12 +611,12 @@ const SubappaltiPage = () => {
                     }}
                   >
                     <Plus className="w-4 h-4 mr-1" />
-                    Nuovo SAL
+                    SAL i Ri
                   </Button>
                 </div>
                 
                 {salList.length === 0 ? (
-                  <p className="text-center py-6 text-slate-500">Nessun SAL registrato</p>
+                  <p className="text-center py-6 text-slate-500">Asnjë SAL i regjistruar</p>
                 ) : (
                   <div className="space-y-2">
                     {salList.map((sal) => (
@@ -628,7 +628,7 @@ const SubappaltiPage = () => {
                           <p className="font-medium">{sal.descrizione}</p>
                           <p className="text-xs text-slate-500">
                             <Calendar className="w-3 h-3 inline mr-1" />
-                            {sal.data_sal} | Avanzamento: {sal.percentuale_avanzamento}%
+                            {sal.data_sal} | Progresi: {sal.percentuale_avanzamento}%
                           </p>
                         </div>
                         <div className="flex items-center gap-3">
@@ -645,7 +645,7 @@ const SubappaltiPage = () => {
               
               <div className="flex justify-end pt-4">
                 <Button variant="outline" onClick={() => setShowDetailDialog(false)}>
-                  Chiudi
+                  Mbyll
                 </Button>
               </div>
             </div>
