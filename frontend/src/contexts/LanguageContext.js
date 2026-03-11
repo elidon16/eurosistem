@@ -57,6 +57,16 @@ const translations = {
   preventivi: "Preventivat",
   chat: "Bisedë",
   alerts: "Alerte",
+  scadenzario: "Kalendari i Afateve",
+  fixed_costs: "Kostot Fikse",
+  payroll: "Pagat",
+  attendance_report: "Raporti i Prezencave",
+  cost_report: "Raporti i Kostove",
+  ai_assistant: "Asistenti IA",
+  warehouses: "Magazinat",
+  suppliers: "Furnitorët",
+  purchase_invoices: "Faturat e Blerjes",
+  cassa: "Arka",
   
   // Preventivi
   new_preventivo: "Preventiv i Ri",

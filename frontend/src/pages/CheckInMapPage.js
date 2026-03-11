@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
 import { useLanguage } from '../contexts/LanguageContext';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
@@ -43,12 +43,40 @@ const CheckInMapPage = () => {
   const [mapCenter, setMapCenter] = useState(DEFAULT_CENTER);
   const [myLocation, setMyLocation] = useState(null);
   const [locationError, setLocationError] = useState(null);
+  const mapRef = useRef(null);
 
   const { isLoaded, loadError } = useJsApiLoader({
     googleMapsApiKey: GOOGLE_MAPS_API_KEY,
   });
 
-  // Get user's current location
+  // Function to center map on current location
+  const centerOnMyLocation = () => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const pos = {
+            lat: position.coords.latitude,
+            lng: position.coords.longitude
+          };
+          setMyLocation(pos);
+          if (mapRef.current) {
+            mapRef.current.panTo(pos);
+            mapRef.current.setZoom(15);
+          }
+          toast.success('Pozicioni u gjet');
+        },
+        (error) => {
+          console.error('Geolocation error:', error);
+          toast.error('Nuk mund të gjej pozicionin. Kontrollo lejet e vendndodhjes.');
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+      );
+    } else {
+      toast.error('Geolokacioni nuk mbështetet nga ky browser');
+    }
+  };
+
+  // Get user's current location on mount
   useEffect(() => {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
@@ -58,7 +86,6 @@ const CheckInMapPage = () => {
             lng: position.coords.longitude
           };
           setMyLocation(pos);
-          setMapCenter(pos); // Center map on user's location
         },
         (error) => {
           console.error('Geolocation error:', error);
@@ -98,7 +125,7 @@ const CheckInMapPage = () => {
       } else if (err.response?.status === 403) {
         toast.error('Non hai i permessi per visualizzare questa pagina');
       } else {
-        toast.error('Errore nel caricamento dati');
+        toast.error('Gabim në ngarkimin e të dhënave');
       }
     } finally {
       setLoading(false);
@@ -119,7 +146,7 @@ const CheckInMapPage = () => {
 
   const formatTime = (isoString) => {
     if (!isoString) return '-';
-    return new Date(isoString).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+    return new Date(isoString).toLocaleTimeString('sq-AL', { hour: '2-digit', minute: '2-digit' });
   };
 
   const calculateHours = (checkIn, checkOut) => {
@@ -130,6 +157,8 @@ const CheckInMapPage = () => {
   };
 
   const onMapLoad = useCallback((map) => {
+    mapRef.current = map;
+    
     // Fit bounds to show all markers
     const bounds = new window.google.maps.LatLngBounds();
     let hasMarkers = false;
@@ -169,16 +198,16 @@ const CheckInMapPage = () => {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-barlow font-bold text-slate-800 dark:text-white uppercase tracking-tight">
-            Mappa Presenze GPS
+            Harta e Prezencave GPS
           </h1>
           <p className="text-slate-500 flex items-center gap-2 mt-1">
             <Calendar className="w-4 h-4" />
-            {new Date().toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+            {new Date().toLocaleDateString('sq-AL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
           </p>
         </div>
         <Button onClick={handleRefresh} disabled={refreshing} variant="outline">
           <RefreshCw className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
-          Aggiorna
+          Rifresko
         </Button>
       </div>
 
@@ -192,7 +221,7 @@ const CheckInMapPage = () => {
               </div>
               <div>
                 <p className="text-2xl font-bold text-emerald-600">{data?.active?.length || 0}</p>
-                <p className="text-xs text-emerald-600 uppercase">Al Lavoro</p>
+                <p className="text-xs text-emerald-600 uppercase">Në Punë</p>
               </div>
             </div>
           </CardContent>
@@ -206,7 +235,7 @@ const CheckInMapPage = () => {
               </div>
               <div>
                 <p className="text-2xl font-bold text-slate-600 dark:text-slate-300">{data?.completed?.length || 0}</p>
-                <p className="text-xs text-slate-500 uppercase">Completati</p>
+                <p className="text-xs text-slate-500 uppercase">Përfunduar</p>
               </div>
             </div>
           </CardContent>
@@ -220,7 +249,7 @@ const CheckInMapPage = () => {
               </div>
               <div>
                 <p className="text-2xl font-bold text-amber-600">{data?.warnings?.length || 0}</p>
-                <p className="text-xs text-amber-600 uppercase">Anomalie</p>
+                <p className="text-xs text-amber-600 uppercase">Anomali</p>
               </div>
             </div>
           </CardContent>
@@ -234,7 +263,7 @@ const CheckInMapPage = () => {
               </div>
               <div>
                 <p className="text-2xl font-bold text-brand-blue">{cantieri.filter(c => c.status === 'in_corso').length}</p>
-                <p className="text-xs text-brand-blue uppercase">Cantieri Attivi</p>
+                <p className="text-xs text-brand-blue uppercase">Kantieret Aktive</p>
               </div>
             </div>
           </CardContent>
@@ -247,16 +276,15 @@ const CheckInMapPage = () => {
           <div className="flex items-center justify-between">
             <CardTitle className="font-barlow text-lg font-bold uppercase flex items-center gap-2">
               <MapPin className="w-5 h-5 text-brand-orange" />
-              Mappa GPS
+              Harta GPS
             </CardTitle>
             <div className="flex gap-2">
               <Button 
                 size="sm" 
                 variant="outline"
-                onClick={() => myLocation && setMapCenter(myLocation)}
-                disabled={!myLocation}
+                onClick={centerOnMyLocation}
                 className="text-blue-600 border-blue-300"
-                title="Centra sulla mia posizione"
+                title="Qendërzo te pozicioni im"
               >
                 <Navigation className="w-4 h-4" />
               </Button>
@@ -267,7 +295,7 @@ const CheckInMapPage = () => {
                 className={showWorkers ? "bg-emerald-500 hover:bg-emerald-600" : ""}
               >
                 <User className="w-4 h-4 mr-1" />
-                Operai
+                Punëtorët
               </Button>
               <Button 
                 size="sm" 
@@ -276,7 +304,7 @@ const CheckInMapPage = () => {
                 className={showCantieri ? "bg-brand-blue hover:bg-brand-blue/90" : ""}
               >
                 <Building2 className="w-4 h-4 mr-1" />
-                Cantieri
+                Kantieret
               </Button>
             </div>
           </div>
@@ -284,7 +312,7 @@ const CheckInMapPage = () => {
         <CardContent className="p-0">
           {loadError && (
             <div className="h-[400px] flex items-center justify-center bg-slate-100 dark:bg-slate-800">
-              <p className="text-red-500">Errore caricamento Google Maps</p>
+              <p className="text-red-500">Gabim në ngarkimin e Google Maps</p>
             </div>
           )}
           
@@ -407,7 +435,7 @@ const CheckInMapPage = () => {
                         )}
                         {selectedMarker.data.distance_from_cantiere && (
                           <p className={`text-sm mt-1 ${selectedMarker.data.distance_from_cantiere > 200 ? 'text-red-500' : 'text-emerald-500'}`}>
-                            <strong>Distanza:</strong> {selectedMarker.data.distance_from_cantiere}m dal cantiere
+                            <strong>Distanca:</strong> {selectedMarker.data.distance_from_cantiere}m nga kantieri
                           </p>
                         )}
                       </>
@@ -444,7 +472,7 @@ const CheckInMapPage = () => {
           <CardHeader className="pb-2">
             <CardTitle className="font-barlow text-lg font-bold text-red-600 uppercase flex items-center gap-2">
               <AlertTriangle className="w-5 h-5" />
-              Anomalie Rilevate
+              Anomalitë e Zbuluara
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -455,7 +483,7 @@ const CheckInMapPage = () => {
                     <User className="w-5 h-5 text-red-500" />
                     <div>
                       <p className="font-semibold text-slate-800 dark:text-white">{w.user_name}</p>
-                      <p className="text-sm text-red-500">{w.warning_message || 'Check-in lontano dal cantiere'}</p>
+                      <p className="text-sm text-red-500">{w.warning_message || 'Check-in larg nga kantieri'}</p>
                     </div>
                   </div>
                   <div className="text-right">
@@ -480,12 +508,12 @@ const CheckInMapPage = () => {
           <CardHeader className="pb-2">
             <CardTitle className="font-barlow text-lg font-bold uppercase flex items-center gap-2">
               <CheckCircle className="w-5 h-5 text-emerald-500" />
-              Operai al Lavoro ({data?.active?.length || 0})
+              Punëtorët në Punë ({data?.active?.length || 0})
             </CardTitle>
           </CardHeader>
           <CardContent>
             {data?.active?.length === 0 ? (
-              <p className="text-slate-500 text-center py-4">Nessun operaio al lavoro</p>
+              <p className="text-slate-500 text-center py-4">Asnjë punëtor në punë</p>
             ) : (
               <div className="space-y-2 max-h-[300px] overflow-y-auto">
                 {data?.active?.map((w, idx) => (
@@ -515,7 +543,7 @@ const CheckInMapPage = () => {
           <CardHeader className="pb-2">
             <CardTitle className="font-barlow text-lg font-bold uppercase flex items-center gap-2">
               <Clock className="w-5 h-5 text-slate-500" />
-              Turni Completati ({data?.completed?.length || 0})
+              Turnet e Përfunduara ({data?.completed?.length || 0})
             </CardTitle>
           </CardHeader>
           <CardContent>
