@@ -18,12 +18,13 @@ import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popove
 import { 
   Building2, ArrowLeft, MapPin, Users, Phone, Calendar as CalendarIcon,
   Euro, TrendingUp, Package, Clock, Plus, Camera, AlertTriangle,
-  Check, X, FileText, Upload, Trash2, Download, FolderOpen, Image, File, Receipt, Truck
+  Check, X, FileText, Upload, Trash2, Download, FolderOpen, Image, File, Receipt, Truck, FileSignature
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { it } from 'date-fns/locale';
 import DDASectionComponent from '../components/DDASectionComponent';
+import VariantiSectionComponent from '../components/VariantiSectionComponent';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -1069,11 +1070,15 @@ const CantiereDetailPage = () => {
 
       {/* Tabs */}
       <Tabs defaultValue={isOperaio ? "presenze" : "avanzamenti"} className="w-full">
-        <TabsList className={`grid w-full ${isOperaio ? 'grid-cols-3' : 'grid-cols-6'}`}>
+        <TabsList className={`grid w-full ${isOperaio ? 'grid-cols-3' : 'grid-cols-7'}`}>
           {!isOperaio && (
             <>
               <TabsTrigger value="avanzamenti" className="font-barlow uppercase text-xs">{t('avanzamenti_tab')}</TabsTrigger>
               <TabsTrigger value="ricevuti" className="font-barlow uppercase text-xs">{t('received_materials') || 'Ricevuti'}</TabsTrigger>
+              <TabsTrigger value="varianti" className="font-barlow uppercase text-xs">
+                <FileSignature className="w-3 h-3 mr-1" />
+                Varianti
+              </TabsTrigger>
               <TabsTrigger value="dda" className="font-barlow uppercase text-xs">
                 <Truck className="w-3 h-3 mr-1" />
                 DDA
@@ -1248,6 +1253,17 @@ const CantiereDetailPage = () => {
               </Card>
             )}
           </div>
+        </TabsContent>
+        )}
+        
+        {/* Tab Varianti (Lavori Extra) - Non visibile per Operaio */}
+        {!isOperaio && (
+        <TabsContent value="varianti" className="mt-4">
+          <VariantiSectionComponent 
+            cantiereId={id}
+            cantiereName={cantiere?.name}
+            canEdit={isDirigente || isSupervisor || isCapoCantiere}
+          />
         </TabsContent>
         )}
         

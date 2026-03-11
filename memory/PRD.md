@@ -50,6 +50,21 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 
 ## Changelog
 
+### v4.1 (Data: 2026-03-11)
+- **Feature: Modulo Varianti di Cantiere (Lavori Extra)**:
+  - CRUD completo per varianti con stati (Bozza, In Attesa, Approvata, Rifiutata, Eseguita)
+  - **Firma digitale cliente** su smartphone/tablet (canvas touch)
+  - **Ricarico automatico 20%** sui materiali
+  - **Ritenuta di garanzia 5-10%** configurabile
+  - Separazione Budget Contratto vs Totale Varianti
+  - Generazione fattura automatica da variante firmata
+  - Dashboard riepilogo varianti in tempo reale
+- **Feature: DDA (Diario Digitale Avanzato)**:
+  - Registrazione giornaliera meteo e temperatura
+  - Tracciamento mezzi utilizzati (ore, carburante)
+  - Segnalazione problemi giornalieri
+  - Statistiche aggregate (ore mezzi, carburante totale)
+
 ### v4.0 (Data: 2026-03-11)
 - **Feature: Gestione HR Dipendenti**:
   - **Pagina Dettaglio Dipendente** (`/users/:id`): Nuova pagina con profilo completo

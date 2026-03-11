@@ -836,6 +836,67 @@ class PermutaResponse(BaseModel):
     created_by_name: Optional[str] = None
     created_at: str
 
+# ============ VARIANTI DI CANTIERE (LAVORI EXTRA) MODELS ============
+
+class VarianteMaterialeItem(BaseModel):
+    prodotto_id: Optional[str] = None
+    descrizione: str
+    quantita: float
+    unita_misura: str = "pz"
+    costo_unitario: float  # Costo reale
+    prezzo_cliente: Optional[float] = None  # Prezzo con ricarico (calcolato automaticamente)
+
+class VarianteOreItem(BaseModel):
+    descrizione: str
+    ore: float
+    tariffa_oraria: float
+    totale: Optional[float] = None
+
+class VarianteCreate(BaseModel):
+    cantiere_id: str
+    titolo: str
+    descrizione: Optional[str] = None
+    stato: str = "bozza"  # bozza, in_attesa, approvata, rifiutata, eseguita
+    materiali: List[VarianteMaterialeItem] = []
+    ore_lavoro: List[VarianteOreItem] = []
+    markup_percentuale: float = 20.0  # Ricarico default 20%
+    ritenuta_garanzia_percentuale: float = 0.0  # 5-10% tipico
+    note: Optional[str] = None
+    data_richiesta: Optional[str] = None
+    data_approvazione: Optional[str] = None
+    firma_cliente_base64: Optional[str] = None  # Firma digitale in base64
+    firma_cliente_nome: Optional[str] = None
+    firma_cliente_data: Optional[str] = None
+
+class VarianteResponse(BaseModel):
+    id: str
+    cantiere_id: str
+    cantiere_name: Optional[str] = None
+    titolo: str
+    descrizione: Optional[str] = None
+    stato: str
+    materiali: List[VarianteMaterialeItem] = []
+    ore_lavoro: List[VarianteOreItem] = []
+    markup_percentuale: float
+    ritenuta_garanzia_percentuale: float
+    # Totali calcolati
+    costo_materiali: float = 0
+    prezzo_materiali_cliente: float = 0
+    costo_manodopera: float = 0
+    subtotale: float = 0
+    ritenuta_garanzia: float = 0
+    totale_cliente: float = 0
+    margine: float = 0
+    note: Optional[str] = None
+    data_richiesta: Optional[str] = None
+    data_approvazione: Optional[str] = None
+    firma_cliente_base64: Optional[str] = None
+    firma_cliente_nome: Optional[str] = None
+    firma_cliente_data: Optional[str] = None
+    created_by: str
+    created_by_name: Optional[str] = None
+    created_at: Optional[str] = None
+
 # ============ DDA (DIARIO DIGITALE AVANZATO) MODELS ============
 
 class DDARapportoMezzo(BaseModel):
@@ -907,16 +968,6 @@ class SALSubappaltoCreate(BaseModel):
     percentuale_avanzamento: float
     importo: float
     data_sal: Optional[str] = None
-    note: Optional[str] = None
-
-# ============ VARIANTI (EXTRA-CAPITOLATO) MODELS ============
-
-class VarianteCreate(BaseModel):
-    cantiere_id: str
-    cliente_id: Optional[str] = None
-    descrizione: str
-    items: List[dict]  # [{descrizione, quantita, prezzo_unitario, totale}]
-    totale: float
     note: Optional[str] = None
 
 # ============ ALERT/NOTIFICHE MODELS ============
@@ -6814,6 +6865,231 @@ async def delete_pagamento_proprieta(
     
     return {"message": "Pagamento eliminato"}
 
+# ============ VARIANTI DI CANTIERE (LAVORI EXTRA) ROUTES ============
+
+def calcola_totali_variante(variante: dict) -> dict:
+    """Calcola tutti i totali di una variante"""
+    markup = variante.get("markup_percentuale", 20.0) / 100
+    ritenuta_perc = variante.get("ritenuta_garanzia_percentuale", 0) / 100
+    
+    # Costo materiali (costo reale)
+    costo_materiali = sum(
+        m.get("costo_unitario", 0) * m.get("quantita", 0) 
+        for m in variante.get("materiali", [])
+    )
+    
+    # Prezzo materiali al cliente (con ricarico)
+    prezzo_materiali_cliente = costo_materiali * (1 + markup)
+    
+    # Aggiorna prezzo_cliente per ogni materiale
+    for m in variante.get("materiali", []):
+        m["prezzo_cliente"] = m.get("costo_unitario", 0) * (1 + markup)
+    
+    # Costo manodopera
+    costo_manodopera = sum(
+        o.get("ore", 0) * o.get("tariffa_oraria", 0)
+        for o in variante.get("ore_lavoro", [])
+    )
+    
+    # Aggiorna totale per ogni voce ore
+    for o in variante.get("ore_lavoro", []):
+        o["totale"] = o.get("ore", 0) * o.get("tariffa_oraria", 0)
+    
+    subtotale = prezzo_materiali_cliente + costo_manodopera
+    ritenuta_garanzia = subtotale * ritenuta_perc
+    totale_cliente = subtotale - ritenuta_garanzia
+    margine = totale_cliente - costo_materiali - costo_manodopera
+    
+    variante["costo_materiali"] = round(costo_materiali, 2)
+    variante["prezzo_materiali_cliente"] = round(prezzo_materiali_cliente, 2)
+    variante["costo_manodopera"] = round(costo_manodopera, 2)
+    variante["subtotale"] = round(subtotale, 2)
+    variante["ritenuta_garanzia"] = round(ritenuta_garanzia, 2)
+    variante["totale_cliente"] = round(totale_cliente, 2)
+    variante["margine"] = round(margine, 2)
+    
+    return variante
+
+@api_router.get("/varianti")
+async def get_varianti(
+    cantiere_id: Optional[str] = None,
+    stato: Optional[str] = None,
+    user: dict = Depends(get_current_user)
+):
+    """Get all varianti with optional filters"""
+    query = {}
+    if cantiere_id:
+        query["cantiere_id"] = cantiere_id
+    if stato:
+        query["stato"] = stato
+    
+    varianti = await db.varianti.find(query, {"_id": 0}).sort("created_at", -1).to_list(500)
+    
+    for v in varianti:
+        v = calcola_totali_variante(v)
+        if v.get("cantiere_id"):
+            cantiere = await db.cantieri.find_one({"id": v["cantiere_id"]}, {"_id": 0, "name": 1})
+            v["cantiere_name"] = cantiere["name"] if cantiere else None
+    
+    return varianti
+
+@api_router.get("/varianti/{variante_id}")
+async def get_variante(variante_id: str, user: dict = Depends(get_current_user)):
+    """Get single variante"""
+    variante = await db.varianti.find_one({"id": variante_id}, {"_id": 0})
+    if not variante:
+        raise HTTPException(status_code=404, detail="Variante non trovata")
+    
+    variante = calcola_totali_variante(variante)
+    
+    if variante.get("cantiere_id"):
+        cantiere = await db.cantieri.find_one({"id": variante["cantiere_id"]}, {"_id": 0, "name": 1})
+        variante["cantiere_name"] = cantiere["name"] if cantiere else None
+    
+    return variante
+
+@api_router.post("/varianti", response_model=VarianteResponse)
+async def create_variante(data: VarianteCreate, user: dict = Depends(require_role("dirigente", "supervisor", "capo_cantiere"))):
+    """Create a new variante (lavoro extra)"""
+    # Verify cantiere exists
+    cantiere = await db.cantieri.find_one({"id": data.cantiere_id}, {"_id": 0})
+    if not cantiere:
+        raise HTTPException(status_code=404, detail="Cantiere non trovato")
+    
+    variante = {
+        "id": str(uuid.uuid4()),
+        "cantiere_id": data.cantiere_id,
+        "titolo": data.titolo,
+        "descrizione": data.descrizione,
+        "stato": data.stato,
+        "materiali": [m.dict() for m in data.materiali],
+        "ore_lavoro": [o.dict() for o in data.ore_lavoro],
+        "markup_percentuale": data.markup_percentuale,
+        "ritenuta_garanzia_percentuale": data.ritenuta_garanzia_percentuale,
+        "note": data.note,
+        "data_richiesta": data.data_richiesta or datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+        "data_approvazione": None,
+        "firma_cliente_base64": None,
+        "firma_cliente_nome": None,
+        "firma_cliente_data": None,
+        "created_by": user["id"],
+        "created_by_name": user["full_name"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    # Calculate totals
+    variante = calcola_totali_variante(variante)
+    
+    await db.varianti.insert_one(variante)
+    variante.pop("_id", None)
+    variante["cantiere_name"] = cantiere["name"]
+    
+    return VarianteResponse(**variante)
+
+@api_router.put("/varianti/{variante_id}")
+async def update_variante(variante_id: str, data: dict, user: dict = Depends(require_role("dirigente", "supervisor", "capo_cantiere"))):
+    """Update a variante"""
+    variante = await db.varianti.find_one({"id": variante_id}, {"_id": 0})
+    if not variante:
+        raise HTTPException(status_code=404, detail="Variante non trovata")
+    
+    # Update allowed fields
+    allowed_fields = [
+        "titolo", "descrizione", "stato", "materiali", "ore_lavoro",
+        "markup_percentuale", "ritenuta_garanzia_percentuale", "note"
+    ]
+    
+    for field in allowed_fields:
+        if field in data:
+            variante[field] = data[field]
+    
+    # Recalculate totals
+    variante = calcola_totali_variante(variante)
+    
+    await db.varianti.update_one({"id": variante_id}, {"$set": variante})
+    
+    return variante
+
+@api_router.put("/varianti/{variante_id}/stato")
+async def update_variante_stato(variante_id: str, stato: str, user: dict = Depends(require_role("dirigente", "supervisor"))):
+    """Update variante status"""
+    valid_stati = ["bozza", "in_attesa", "approvata", "rifiutata", "eseguita"]
+    if stato not in valid_stati:
+        raise HTTPException(status_code=400, detail=f"Stato non valido. Valori ammessi: {valid_stati}")
+    
+    update_data = {"stato": stato}
+    
+    if stato == "approvata":
+        update_data["data_approvazione"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    await db.varianti.update_one({"id": variante_id}, {"$set": update_data})
+    
+    return {"message": f"Stato aggiornato a {stato}"}
+
+@api_router.put("/varianti/{variante_id}/firma")
+async def firma_variante(variante_id: str, data: dict, user: dict = Depends(get_current_user)):
+    """Save client signature for variante approval"""
+    variante = await db.varianti.find_one({"id": variante_id}, {"_id": 0})
+    if not variante:
+        raise HTTPException(status_code=404, detail="Variante non trovata")
+    
+    firma_data = {
+        "firma_cliente_base64": data.get("firma_base64"),
+        "firma_cliente_nome": data.get("nome_cliente"),
+        "firma_cliente_data": datetime.now(timezone.utc).isoformat(),
+        "stato": "approvata",
+        "data_approvazione": datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    }
+    
+    await db.varianti.update_one({"id": variante_id}, {"$set": firma_data})
+    
+    return {"message": "Firma registrata e variante approvata"}
+
+@api_router.delete("/varianti/{variante_id}")
+async def delete_variante(variante_id: str, user: dict = Depends(require_role("dirigente"))):
+    """Delete a variante"""
+    result = await db.varianti.delete_one({"id": variante_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Variante non trovata")
+    return {"message": "Variante eliminata"}
+
+@api_router.get("/cantieri/{cantiere_id}/varianti-summary")
+async def get_cantiere_varianti_summary(cantiere_id: str, user: dict = Depends(get_current_user)):
+    """Get summary of varianti for a cantiere (for dashboard)"""
+    varianti = await db.varianti.find({"cantiere_id": cantiere_id}, {"_id": 0}).to_list(100)
+    
+    totale_varianti_approvate = 0
+    totale_varianti_in_attesa = 0
+    margine_totale = 0
+    ritenute_totali = 0
+    
+    for v in varianti:
+        v = calcola_totali_variante(v)
+        if v["stato"] == "approvata" or v["stato"] == "eseguita":
+            totale_varianti_approvate += v["totale_cliente"]
+            margine_totale += v["margine"]
+            ritenute_totali += v["ritenuta_garanzia"]
+        elif v["stato"] == "in_attesa":
+            totale_varianti_in_attesa += v["totale_cliente"]
+    
+    # Get cantiere budget
+    cantiere = await db.cantieri.find_one({"id": cantiere_id}, {"_id": 0, "budget": 1, "name": 1})
+    budget_contratto = cantiere.get("budget", 0) if cantiere else 0
+    
+    return {
+        "cantiere_id": cantiere_id,
+        "cantiere_name": cantiere.get("name") if cantiere else None,
+        "budget_contratto": budget_contratto,
+        "totale_varianti_approvate": round(totale_varianti_approvate, 2),
+        "totale_varianti_in_attesa": round(totale_varianti_in_attesa, 2),
+        "totale_complessivo": round(budget_contratto + totale_varianti_approvate, 2),
+        "margine_varianti": round(margine_totale, 2),
+        "ritenute_garanzia": round(ritenute_totali, 2),
+        "num_varianti": len(varianti),
+        "num_approvate": len([v for v in varianti if v["stato"] in ["approvata", "eseguita"]]),
+        "num_in_attesa": len([v for v in varianti if v["stato"] == "in_attesa"])
+    }
+
 # ============ DDA (DIARIO DIGITALE AVANZATO) ROUTES ============
 
 @api_router.get("/dda")
@@ -7197,69 +7473,8 @@ async def get_sal_subappalto(subappalto_id: str, user: dict = Depends(require_ro
     sal_list = await db.sal_subappalti.find({"subappalto_id": subappalto_id}, {"_id": 0}).sort("data_sal", -1).to_list(100)
     return sal_list
 
-# ============ VARIANTI (EXTRA-CAPITOLATO) ROUTES ============
-
-@api_router.get("/varianti")
-async def get_varianti(
-    cantiere_id: Optional[str] = None,
-    status: Optional[str] = None,
-    user: dict = Depends(require_role("dirigente", "finanze"))
-):
-    """Get contract variations"""
-    query = {}
-    if cantiere_id:
-        query["cantiere_id"] = cantiere_id
-    if status:
-        query["status"] = status
-    
-    varianti = await db.varianti.find(query, {"_id": 0}).sort("created_at", -1).to_list(200)
-    
-    for v in varianti:
-        if v.get("cantiere_id"):
-            cantiere = await db.cantieri.find_one({"id": v["cantiere_id"]}, {"_id": 0, "name": 1})
-            v["cantiere_name"] = cantiere["name"] if cantiere else None
-    
-    return varianti
-
-@api_router.post("/varianti")
-async def create_variante(data: VarianteCreate, user: dict = Depends(require_role("dirigente", "finanze", "capo_cantiere"))):
-    """Create a new contract variation"""
-    variante = {
-        "id": str(uuid.uuid4()),
-        "numero": f"VAR-{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}",
-        "cantiere_id": data.cantiere_id,
-        "cliente_id": data.cliente_id,
-        "descrizione": data.descrizione,
-        "items": data.items,
-        "totale": data.totale,
-        "status": "pending",  # pending, firmata, fatturata, annullata
-        "firma_cliente": None,
-        "data_firma": None,
-        "fattura_id": None,
-        "note": data.note,
-        "created_by": user["id"],
-        "created_by_name": user["full_name"],
-        "created_at": datetime.now(timezone.utc).isoformat()
-    }
-    
-    await db.varianti.insert_one(variante)
-    variante.pop("_id", None)
-    return variante
-
-@api_router.put("/varianti/{variante_id}/firma")
-async def firma_variante(variante_id: str, data: dict, user: dict = Depends(get_current_user)):
-    """Record client signature for a variation"""
-    variante = await db.varianti.find_one({"id": variante_id}, {"_id": 0})
-    if not variante:
-        raise HTTPException(status_code=404, detail="Variante non trovata")
-    
-    await db.varianti.update_one({"id": variante_id}, {"$set": {
-        "status": "firmata",
-        "firma_cliente": data.get("firma", "Confermato"),
-        "data_firma": datetime.now(timezone.utc).isoformat()
-    }})
-    
-    return {"message": "Variante firmata"}
+# NOTE: Gli endpoint /varianti principali sono definiti nella sezione "VARIANTI DI CANTIERE" sopra
+# Manteniamo solo l'endpoint di generazione fattura per retrocompatibilità
 
 @api_router.post("/varianti/{variante_id}/genera-fattura")
 async def genera_fattura_variante(variante_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
@@ -7268,8 +7483,8 @@ async def genera_fattura_variante(variante_id: str, user: dict = Depends(require
     if not variante:
         raise HTTPException(status_code=404, detail="Variante non trovata")
     
-    if variante["status"] != "firmata":
-        raise HTTPException(status_code=400, detail="La variante deve essere firmata prima di fatturare")
+    if variante.get("stato") not in ["approvata", "eseguita"] and variante.get("status") != "firmata":
+        raise HTTPException(status_code=400, detail="La variante deve essere approvata/firmata prima di fatturare")
     
     # Get cantiere and client info
     cantiere = await db.cantieri.find_one({"id": variante["cantiere_id"]}, {"_id": 0})
@@ -7281,22 +7496,54 @@ async def genera_fattura_variante(variante_id: str, user: dict = Depends(require
     year = datetime.now(timezone.utc).year
     number = f"FT-{year}-{str(count + 1).zfill(4)}"
     
-    # Create invoice
+    # Create invoice items from variante materiali e ore_lavoro
     items = []
-    for item in variante["items"]:
+    
+    # Materiali con markup
+    for mat in variante.get("materiali", []):
+        prezzo_cliente = mat.get("prezzo_cliente") or mat.get("costo_unitario", 0)
         items.append({
-            "description": item.get("descrizione", ""),
-            "quantity": item.get("quantita", 1),
-            "unit_price": item.get("prezzo_unitario", 0),
-            "unit": item.get("unita", "pz"),
-            "total": item.get("totale", 0),
-            "item_type": "V"  # Variante
+            "description": mat.get("descrizione", ""),
+            "quantity": mat.get("quantita", 1),
+            "unit_price": prezzo_cliente,
+            "unit": mat.get("unita_misura", "pz"),
+            "total": prezzo_cliente * mat.get("quantita", 1),
+            "item_type": "FV"  # Fornitura + Vendita
         })
     
+    # Ore lavoro
+    for ore in variante.get("ore_lavoro", []):
+        items.append({
+            "description": ore.get("descrizione", "Manodopera"),
+            "quantity": ore.get("ore", 1),
+            "unit_price": ore.get("tariffa_oraria", 0),
+            "unit": "ore",
+            "total": ore.get("ore", 1) * ore.get("tariffa_oraria", 0),
+            "item_type": "V"  # Vendita (servizio)
+        })
+    
+    # Fallback per vecchio formato
+    if not items and variante.get("items"):
+        for item in variante["items"]:
+            items.append({
+                "description": item.get("descrizione", ""),
+                "quantity": item.get("quantita", 1),
+                "unit_price": item.get("prezzo_unitario", 0),
+                "unit": item.get("unita", "pz"),
+                "total": item.get("totale", 0),
+                "item_type": "V"
+            })
+    
     subtotal = sum(i["total"] for i in items)
+    
+    # Applica ritenuta garanzia
+    ritenuta_perc = variante.get("ritenuta_garanzia_percentuale", 0)
+    ritenuta = subtotal * ritenuta_perc / 100
+    subtotal_netto = subtotal - ritenuta
+    
     tax_rate = 20
-    tax_amount = subtotal * tax_rate / 100
-    total = subtotal + tax_amount
+    tax_amount = subtotal_netto * tax_rate / 100
+    total = subtotal_netto + tax_amount
     
     fattura = {
         "id": str(uuid.uuid4()),
@@ -7307,10 +7554,12 @@ async def genera_fattura_variante(variante_id: str, user: dict = Depends(require
         "invoice_type": "V",
         "items": items,
         "subtotal": subtotal,
+        "ritenuta_garanzia": ritenuta,
+        "subtotal_netto": subtotal_netto,
         "tax_rate": tax_rate,
         "tax_amount": tax_amount,
         "total": total,
-        "notes": f"Fattura da variante {variante['numero']}",
+        "notes": f"Fattura da variante: {variante.get('titolo', variante.get('numero', variante_id))}",
         "status": "draft",
         "variante_id": variante_id,
         "created_at": datetime.now(timezone.utc).isoformat()
@@ -7318,8 +7567,9 @@ async def genera_fattura_variante(variante_id: str, user: dict = Depends(require
     
     await db.fatture.insert_one(fattura)
     
-    # Update variante
+    # Update variante status
     await db.varianti.update_one({"id": variante_id}, {"$set": {
+        "stato": "eseguita",
         "status": "fatturata",
         "fattura_id": fattura["id"]
     }})
