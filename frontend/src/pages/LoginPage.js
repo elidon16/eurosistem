@@ -11,7 +11,7 @@ import EuroSistemLogo from '../components/EuroSistemLogo';
 
 const LoginPage = () => {
   const { login } = useAuth();
-  const { t, language, setLanguage } = useLanguage();
+  const { t } = useLanguage();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -53,20 +53,6 @@ const LoginPage = () => {
       </div>
       
       <div className="relative z-10 w-full max-w-md lg:ml-auto lg:mr-24">
-        {/* Language Selector */}
-        <div className="absolute top-0 right-0 -mt-16">
-          <Select value={language} onValueChange={setLanguage}>
-            <SelectTrigger data-testid="language-selector" className="w-24 bg-slate-800 border-slate-700 text-white">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="it">IT</SelectItem>
-              <SelectItem value="al">AL</SelectItem>
-              <SelectItem value="en">EN</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
         <Card className="bg-slate-800/90 border-slate-700 backdrop-blur-sm shadow-2xl">
           <CardHeader className="text-center pb-2">
             <div className="mx-auto mb-4">

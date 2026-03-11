@@ -25,7 +25,7 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const MainLayout = ({ children }) => {
   const { user, logout, isDirigente, isSupervisor, isFinanze, isCapoCantiere, isOperaio, canViewFinances } = useAuth();
-  const { t, language, setLanguage } = useLanguage();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
@@ -200,30 +200,6 @@ const MainLayout = ({ children }) => {
 
         {/* Bottom Section */}
         <div className="absolute bottom-0 left-0 right-0 p-4 border-t border-slate-200 dark:border-slate-800">
-          {/* Language Selector */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="w-full justify-between mb-2">
-                <span className="flex items-center gap-2">
-                  <span className="text-lg">{language === 'it' ? '🇮🇹' : language === 'al' ? '🇦🇱' : '🇬🇧'}</span>
-                  <span>{language === 'it' ? 'Italiano' : language === 'al' ? 'Shqip' : 'English'}</span>
-                </span>
-                <ChevronDown className="w-4 h-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-56">
-              <DropdownMenuItem onClick={() => setLanguage('it')}>
-                <span className="mr-2">🇮🇹</span> Italiano
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setLanguage('al')}>
-                <span className="mr-2">🇦🇱</span> Shqip (Albanese)
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setLanguage('en')}>
-                <span className="mr-2">🇬🇧</span> English
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-
           <Button 
             variant="ghost" 
             className="w-full justify-start text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10"

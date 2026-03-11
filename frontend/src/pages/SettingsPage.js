@@ -18,7 +18,7 @@ import { usePushNotifications } from '../hooks/usePushNotifications';
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const SettingsPage = () => {
-  const { t, language, setLanguage } = useLanguage();
+  const { t } = useLanguage();
   const { isDirigente } = useAuth();
   const [hourlyRate, setHourlyRate] = useState('15');
   const [taxPercentage, setTaxPercentage] = useState('30');
@@ -928,28 +928,19 @@ const SettingsPage = () => {
           </Card>
         </TabsContent>
 
-        {/* Language Settings */}
+        {/* Language Settings - Albanian Only */}
         <TabsContent value="language" className="mt-6">
           <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
             <CardHeader>
               <CardTitle className="font-barlow text-lg uppercase tracking-tight flex items-center gap-2">
                 <Globe className="w-5 h-5 text-brand-orange" />
-                Lingua / Language / Gjuha
+                Gjuha
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div>
-                <Label>Seleziona lingua</Label>
-                <Select value={language} onValueChange={setLanguage}>
-                  <SelectTrigger className="w-full md:w-64">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="it">Italiano</SelectItem>
-                    <SelectItem value="al">Shqip (Albanese)</SelectItem>
-                    <SelectItem value="en">English</SelectItem>
-                  </SelectContent>
-                </Select>
+              <div className="flex items-center gap-2 p-3 bg-emerald-50 dark:bg-emerald-900/20 rounded-md">
+                <span className="text-2xl">🇦🇱</span>
+                <span className="font-medium text-emerald-700 dark:text-emerald-400">Shqip (Albanese)</span>
               </div>
             </CardContent>
           </Card>
