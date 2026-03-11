@@ -629,24 +629,106 @@ const CassaPage = () => {
           <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 rounded-sm">
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="font-barlow uppercase">Llogaritë Bankare</CardTitle>
-              <Button 
-                onClick={() => {
-                  setBankForm({
-                    nome_banca: '',
-                    titolare: 'Euro Sistem shpk',
-                    iban: '',
-                    swift_bic: '',
-                    valuta: 'EUR',
-                    nr_conto: ''
-                  });
-                  setEditingBank(null);
-                  setShowBankDialog(true);
-                }}
-                className="bg-brand-blue hover:bg-brand-blue/90"
-              >
-                <Plus className="w-4 h-4 mr-2" />
-                Shto Bankë
-              </Button>
+              <Dialog open={showBankDialog} onOpenChange={setShowBankDialog}>
+                <DialogTrigger asChild>
+                  <Button 
+                    type="button"
+                    onClick={() => {
+                      setBankForm({
+                        nome_banca: '',
+                        titolare: 'Euro Sistem shpk',
+                        iban: '',
+                        swift_bic: '',
+                        valuta: 'EUR',
+                        nr_conto: ''
+                      });
+                      setEditingBank(null);
+                    }}
+                    className="bg-brand-blue hover:bg-brand-blue/90"
+                  >
+                    <Plus className="w-4 h-4 mr-2" />
+                    Shto Bankë
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-lg">
+                  <DialogHeader>
+                    <DialogTitle className="font-barlow uppercase">
+                      {editingBank ? 'Ndrysho Llogarinë Bankare' : 'Shto Llogari Bankare të Re'}
+                    </DialogTitle>
+                  </DialogHeader>
+                  <form onSubmit={handleSaveBank} className="space-y-4 pt-4">
+                    <div>
+                      <Label>Emri i Bankës *</Label>
+                      <Input
+                        value={bankForm.nome_banca}
+                        onChange={(e) => setBankForm(prev => ({ ...prev, nome_banca: e.target.value }))}
+                        placeholder="P.sh. OTP Bank"
+                        required
+                      />
+                    </div>
+                    
+                    <div>
+                      <Label>Titullari</Label>
+                      <Input
+                        value={bankForm.titolare}
+                        onChange={(e) => setBankForm(prev => ({ ...prev, titolare: e.target.value }))}
+                        placeholder="Euro Sistem shpk"
+                      />
+                    </div>
+                    
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label>Valuta *</Label>
+                        <Select value={bankForm.valuta} onValueChange={(v) => setBankForm(prev => ({ ...prev, valuta: v }))}>
+                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="EUR">EUR (Euro)</SelectItem>
+                            <SelectItem value="LEK">LEK (Lekë)</SelectItem>
+                            <SelectItem value="USD">USD (Dollarë)</SelectItem>
+                            <SelectItem value="GBP">GBP (Stërlinë)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div>
+                        <Label>Nr. Llogari</Label>
+                        <Input
+                          value={bankForm.nr_conto}
+                          onChange={(e) => setBankForm(prev => ({ ...prev, nr_conto: e.target.value }))}
+                          placeholder="Nr. llogarisë"
+                        />
+                      </div>
+                    </div>
+                    
+                    <div>
+                      <Label>IBAN</Label>
+                      <Input
+                        value={bankForm.iban}
+                        onChange={(e) => setBankForm(prev => ({ ...prev, iban: e.target.value }))}
+                        placeholder="AL00 0000 0000 0000 0000 0000 0000"
+                        className="font-mono"
+                      />
+                    </div>
+                    
+                    <div>
+                      <Label>SWIFT/BIC</Label>
+                      <Input
+                        value={bankForm.swift_bic}
+                        onChange={(e) => setBankForm(prev => ({ ...prev, swift_bic: e.target.value }))}
+                        placeholder="P.sh. OTPVAALX"
+                      />
+                    </div>
+                    
+                    <div className="flex justify-end gap-3 pt-4">
+                      <Button type="button" variant="outline" onClick={() => setShowBankDialog(false)}>
+                        Anulo
+                      </Button>
+                      <Button type="submit" className="bg-brand-blue hover:bg-brand-blue/90">
+                        {editingBank ? 'Ruaj Ndryshimet' : 'Shto Bankën'}
+                      </Button>
+                    </div>
+                  </form>
+                </DialogContent>
+              </Dialog>
             </CardHeader>
             <CardContent>
               {bankAccounts.length === 0 ? (
@@ -704,10 +786,30 @@ const CassaPage = () => {
                           </div>
                         </div>
                         <div className="flex gap-2">
-                          <Button variant="ghost" size="sm" onClick={() => openEditBank(bank)}>
+                          <Button 
+                            type="button"
+                            variant="ghost" 
+                            size="sm" 
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              console.log('Ndrysho clicked for bank:', bank.nome_banca);
+                              openEditBank(bank);
+                            }}
+                          >
                             Ndrysho
                           </Button>
-                          <Button variant="ghost" size="sm" className="text-red-500" onClick={() => handleDeleteBank(bank.id)}>
+                          <Button 
+                            type="button"
+                            variant="ghost" 
+                            size="sm" 
+                            className="text-red-500" 
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              handleDeleteBank(bank.id);
+                            }}
+                          >
                             <Trash2 className="w-4 h-4" />
                           </Button>
                         </div>
@@ -1883,88 +1985,6 @@ const CassaReportTab = ({ t }) => {
           </div>
         </CardContent>
       </Card>
-
-      {/* Bank Account Dialog */}
-      <Dialog open={showBankDialog} onOpenChange={setShowBankDialog}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="font-barlow uppercase">
-              {editingBank ? 'Ndrysho Llogarinë Bankare' : 'Shto Llogari Bankare të Re'}
-            </DialogTitle>
-          </DialogHeader>
-          <form onSubmit={handleSaveBank} className="space-y-4 pt-4">
-            <div>
-              <Label>Emri i Bankës *</Label>
-              <Input
-                value={bankForm.nome_banca}
-                onChange={(e) => setBankForm(prev => ({ ...prev, nome_banca: e.target.value }))}
-                placeholder="P.sh. OTP Bank"
-                required
-              />
-            </div>
-            
-            <div>
-              <Label>Titullari</Label>
-              <Input
-                value={bankForm.titolare}
-                onChange={(e) => setBankForm(prev => ({ ...prev, titolare: e.target.value }))}
-                placeholder="Euro Sistem shpk"
-              />
-            </div>
-            
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <Label>Valuta *</Label>
-                <Select value={bankForm.valuta} onValueChange={(v) => setBankForm(prev => ({ ...prev, valuta: v }))}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="EUR">EUR (Euro)</SelectItem>
-                    <SelectItem value="LEK">LEK (Lekë)</SelectItem>
-                    <SelectItem value="USD">USD (Dollarë)</SelectItem>
-                    <SelectItem value="GBP">GBP (Stërlinë)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label>Nr. Llogari</Label>
-                <Input
-                  value={bankForm.nr_conto}
-                  onChange={(e) => setBankForm(prev => ({ ...prev, nr_conto: e.target.value }))}
-                  placeholder="Nr. llogarisë"
-                />
-              </div>
-            </div>
-            
-            <div>
-              <Label>IBAN</Label>
-              <Input
-                value={bankForm.iban}
-                onChange={(e) => setBankForm(prev => ({ ...prev, iban: e.target.value }))}
-                placeholder="AL00 0000 0000 0000 0000 0000 0000"
-                className="font-mono"
-              />
-            </div>
-            
-            <div>
-              <Label>SWIFT/BIC</Label>
-              <Input
-                value={bankForm.swift_bic}
-                onChange={(e) => setBankForm(prev => ({ ...prev, swift_bic: e.target.value }))}
-                placeholder="P.sh. OTPVAALX"
-              />
-            </div>
-            
-            <div className="flex justify-end gap-3 pt-4">
-              <Button type="button" variant="outline" onClick={() => setShowBankDialog(false)}>
-                Anulo
-              </Button>
-              <Button type="submit" className="bg-brand-blue hover:bg-brand-blue/90">
-                {editingBank ? 'Ruaj Ndryshimet' : 'Shto Bankën'}
-              </Button>
-            </div>
-          </form>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 };
