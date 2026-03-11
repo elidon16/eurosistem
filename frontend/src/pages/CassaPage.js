@@ -544,7 +544,7 @@ const CassaPage = () => {
           </TabsTrigger>
           <TabsTrigger value="report" className="font-barlow uppercase" data-testid="tab-report">
             <BarChart3 className="w-4 h-4 mr-2" />
-            Report
+            {t('report')}
           </TabsTrigger>
         </TabsList>
 

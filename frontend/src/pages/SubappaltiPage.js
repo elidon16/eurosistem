@@ -186,69 +186,69 @@ const SubappaltiPage = () => {
   return (
     <div className="space-y-6" data-testid="subappalti-page">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="font-barlow text-2xl font-bold text-slate-800 dark:text-white uppercase tracking-tight">
-            Menaxhimi i Nënkontraktimeve
+          <h1 className="font-barlow text-xl md:text-2xl font-bold text-slate-800 dark:text-white uppercase tracking-tight">
+            Nënkontraktimet
           </h1>
-          <p className="font-manrope text-slate-500">Nënkontraktuesit dhe Gjendja e Avancimit të Punëve (SAL)</p>
+          <p className="font-manrope text-sm text-slate-500">Nënkontraktuesit dhe SAL</p>
         </div>
-        <Button onClick={() => setShowNewDialog(true)} className="bg-brand-blue hover:bg-blue-700">
+        <Button onClick={() => setShowNewDialog(true)} className="bg-brand-blue hover:bg-blue-700 w-full sm:w-auto">
           <Plus className="w-4 h-4 mr-2" />
           Nënkontraktim i Ri
         </Button>
       </div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-4">
         <Card className="bg-white dark:bg-slate-900 border-l-4 border-l-blue-500">
-          <CardContent className="p-4">
+          <CardContent className="p-3 md:p-4">
             <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs text-slate-500 uppercase">Nënkontraktimet Totale</p>
-                <p className="font-barlow text-2xl font-bold text-blue-600">{subappalti.length}</p>
+              <div className="min-w-0">
+                <p className="text-[10px] md:text-xs text-slate-500 uppercase truncate">Nënkontraktimet</p>
+                <p className="font-barlow text-xl md:text-2xl font-bold text-blue-600">{subappalti.length}</p>
               </div>
-              <Users className="w-8 h-8 text-blue-500" />
+              <Users className="w-6 h-6 md:w-8 md:h-8 text-blue-500 flex-shrink-0" />
             </div>
           </CardContent>
         </Card>
         
         <Card className="bg-white dark:bg-slate-900 border-l-4 border-l-green-500">
-          <CardContent className="p-4">
+          <CardContent className="p-3 md:p-4">
             <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs text-slate-500 uppercase">Aktive</p>
-                <p className="font-barlow text-2xl font-bold text-green-600">{subappaltiAttivi}</p>
+              <div className="min-w-0">
+                <p className="text-[10px] md:text-xs text-slate-500 uppercase truncate">Aktive</p>
+                <p className="font-barlow text-xl md:text-2xl font-bold text-green-600">{subappaltiAttivi}</p>
               </div>
-              <TrendingUp className="w-8 h-8 text-green-500" />
+              <TrendingUp className="w-6 h-6 md:w-8 md:h-8 text-green-500 flex-shrink-0" />
             </div>
           </CardContent>
         </Card>
         
         <Card className="bg-white dark:bg-slate-900 border-l-4 border-l-purple-500">
-          <CardContent className="p-4">
+          <CardContent className="p-3 md:p-4">
             <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs text-slate-500 uppercase">Vlera e Kontratave</p>
-                <p className="font-barlow text-2xl font-bold text-purple-600">
+              <div className="min-w-0">
+                <p className="text-[10px] md:text-xs text-slate-500 uppercase truncate">Kontrata</p>
+                <p className="font-barlow text-lg md:text-2xl font-bold text-purple-600">
                   €{totaleContratti.toLocaleString('it-IT')}
                 </p>
               </div>
-              <Euro className="w-8 h-8 text-purple-500" />
+              <Euro className="w-6 h-6 md:w-8 md:h-8 text-purple-500 flex-shrink-0" />
             </div>
           </CardContent>
         </Card>
         
         <Card className="bg-white dark:bg-slate-900 border-l-4 border-l-amber-500">
-          <CardContent className="p-4">
+          <CardContent className="p-3 md:p-4">
             <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs text-slate-500 uppercase">Totali SAL</p>
-                <p className="font-barlow text-2xl font-bold text-amber-600">
+              <div className="min-w-0">
+                <p className="text-[10px] md:text-xs text-slate-500 uppercase truncate">Totali SAL</p>
+                <p className="font-barlow text-lg md:text-2xl font-bold text-amber-600">
                   €{totaleSAL.toLocaleString('it-IT')}
                 </p>
               </div>
-              <FileText className="w-8 h-8 text-amber-500" />
+              <FileText className="w-6 h-6 md:w-8 md:h-8 text-amber-500 flex-shrink-0" />
             </div>
           </CardContent>
         </Card>

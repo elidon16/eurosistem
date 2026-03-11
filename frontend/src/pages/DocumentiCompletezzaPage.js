@@ -42,7 +42,7 @@ const DocumentiCompletezzaPage = () => {
       case 'attenzione':
         return <Badge className="bg-amber-500"><AlertTriangle className="w-3 h-3 mr-1" />Attenzione</Badge>;
       default:
-        return <Badge className="bg-red-500"><XCircle className="w-3 h-3 mr-1" />Incompleto</Badge>;
+        return <Badge className="bg-red-500"><XCircle className="w-3 h-3 mr-1" />Jo i Plotë</Badge>;
     }
   };
 
@@ -120,7 +120,7 @@ const DocumentiCompletezzaPage = () => {
               <CheckCircle className="w-10 h-10 text-green-500 opacity-50" />
             </div>
             <Progress value={data?.percentuale_pronti || 0} className="mt-2 h-2" />
-            <p className="text-xs text-green-600 mt-1">{data?.percentuale_pronti || 0}% del totale</p>
+            <p className="text-xs text-green-600 mt-1">{data?.percentuale_pronti || 0}% e totalit</p>
           </CardContent>
         </Card>
 
@@ -128,7 +128,7 @@ const DocumentiCompletezzaPage = () => {
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-amber-600 font-medium">Documenti Scaduti</p>
+                <p className="text-sm text-amber-600 font-medium">Dokumentet e Skaduara</p>
                 <p className="text-3xl font-bold text-amber-700">{data?.totale_documenti_scaduti || 0}</p>
               </div>
               <Clock className="w-10 h-10 text-amber-500 opacity-50" />
@@ -140,7 +140,7 @@ const DocumentiCompletezzaPage = () => {
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-red-600 font-medium">Documenti Mancanti</p>
+                <p className="text-sm text-red-600 font-medium">Dokumentet që Mungojnë</p>
                 <p className="text-3xl font-bold text-red-700">{data?.totale_documenti_mancanti || 0}</p>
               </div>
               <XCircle className="w-10 h-10 text-red-500 opacity-50" />
@@ -154,7 +154,7 @@ const DocumentiCompletezzaPage = () => {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <FileText className="w-5 h-5 text-brand-blue" />
-            Dettaglio Dipendenti
+            Detajet e Punonjësve
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -196,7 +196,7 @@ const DocumentiCompletezzaPage = () => {
                     {dip.documenti_mancanti > 0 && (
                       <div className="text-center">
                         <p className="text-red-600 font-bold">{dip.documenti_mancanti}</p>
-                        <p className="text-xs text-slate-500">Mancanti</p>
+                        <p className="text-xs text-slate-500">Mungojnë</p>
                       </div>
                     )}
                     {dip.documenti_scaduti > 0 && (

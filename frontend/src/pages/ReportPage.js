@@ -213,7 +213,7 @@ const ReportPage = () => {
 
   const costBreakdownData = summaryReport && canViewFinances ? [
     { name: 'Manodopera', value: summaryReport.total_labor_cost || 0 },
-    { name: 'Tasse', value: summaryReport.total_labor_tax || 0 },
+    { name: 'Taksat', value: summaryReport.total_labor_tax || 0 },
     { name: 'Materiali', value: summaryReport.total_material_cost || 0 }
   ] : [];
 
@@ -239,12 +239,12 @@ const ReportPage = () => {
           <h1 className="font-barlow text-2xl font-bold text-slate-800 dark:text-white uppercase tracking-tight">
             {t('report')}
           </h1>
-          <p className="font-manrope text-slate-500">Analisi ore e {canViewFinances ? 'costi' : 'attività'}</p>
+          <p className="font-manrope text-slate-500">Analiza e orëve dhe {canViewFinances ? 'kostove' : 'aktivitetit'}</p>
         </div>
         
         <div className="flex items-center gap-4">
           <div>
-            <Label className="text-xs text-slate-500">Mese</Label>
+            <Label className="text-xs text-slate-500">Muaji</Label>
             <Input
               type="month"
               value={selectedMonth}
@@ -293,15 +293,15 @@ const ReportPage = () => {
 
       <Tabs defaultValue="summary" className="w-full">
         <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="summary" className="font-barlow uppercase">Riepilogo</TabsTrigger>
-          <TabsTrigger value="cantiere" className="font-barlow uppercase">Cantiere</TabsTrigger>
+          <TabsTrigger value="summary" className="font-barlow uppercase">Përmbledhje</TabsTrigger>
+          <TabsTrigger value="cantiere" className="font-barlow uppercase">Kantieri</TabsTrigger>
           <TabsTrigger value="monthly" className="font-barlow uppercase" onClick={() => !monthlyReport && fetchMonthlyReport()}>
             <Sparkles className="w-4 h-4 mr-1" />
-            Mensile
+            Mujore
           </TabsTrigger>
           <TabsTrigger value="fiscale" className="font-barlow uppercase" onClick={() => !fiscalData && fetchFiscalData()}>
             <FileSpreadsheet className="w-4 h-4 mr-1" />
-            Fiscale
+            Fiskale
           </TabsTrigger>
         </TabsList>
 
@@ -316,7 +316,7 @@ const ReportPage = () => {
                     <div className="flex items-center justify-between">
                       <div>
                         <p className="font-manrope text-xs font-medium text-slate-500 uppercase tracking-wider">
-                          Ore Totali
+                          Orët Totale
                         </p>
                         <p className="font-mono text-3xl font-bold text-slate-800 dark:text-white mt-2">
                           {(summaryReport.total_hours || 0).toFixed(1)}h
@@ -334,7 +334,7 @@ const ReportPage = () => {
                         <div className="flex items-center justify-between">
                           <div>
                             <p className="font-manrope text-xs font-medium text-slate-500 uppercase tracking-wider">
-                              Costo Manodopera
+                              Kosto e Punës
                             </p>
                             <p className="font-mono text-2xl font-bold text-slate-800 dark:text-white mt-2">
                               {formatCurrency(summaryReport.total_labor_cost)}
@@ -350,7 +350,7 @@ const ReportPage = () => {
                         <div className="flex items-center justify-between">
                           <div>
                             <p className="font-manrope text-xs font-medium text-slate-500 uppercase tracking-wider">
-                              Tasse
+                              Taksat
                             </p>
                             <p className="font-mono text-2xl font-bold text-slate-800 dark:text-white mt-2">
                               {formatCurrency(summaryReport.total_labor_tax)}
@@ -366,7 +366,7 @@ const ReportPage = () => {
                         <div className="flex items-center justify-between">
                           <div>
                             <p className="font-manrope text-xs font-medium text-brand-blue uppercase tracking-wider">
-                              Totale Costi
+                              Totali i Kostove
                             </p>
                             <p className="font-mono text-2xl font-bold text-brand-blue mt-2">
                               {formatCurrency(summaryReport.grand_total)}
@@ -384,7 +384,7 @@ const ReportPage = () => {
                     <div className="flex items-center justify-between">
                       <div>
                         <p className="font-manrope text-xs font-medium text-slate-500 uppercase tracking-wider">
-                          Cantieri Attivi
+                          Kantieret Aktive
                         </p>
                         <p className="font-mono text-3xl font-bold text-slate-800 dark:text-white mt-2">
                           {summaryReport.cantieri_count || 0}
@@ -423,7 +423,7 @@ const ReportPage = () => {
                 <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
                   <CardHeader>
                     <CardTitle className="font-barlow text-lg uppercase tracking-tight">
-                      {canViewFinances ? 'Costi per Cantiere' : 'Ore per Cantiere'}
+                      {canViewFinances ? 'Kostot për Kantier' : 'Orët për Kantier'}
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
@@ -434,7 +434,7 @@ const ReportPage = () => {
                           <XAxis dataKey="name" tick={{ fill: '#64748b', fontSize: 10 }} />
                           <YAxis tick={{ fill: '#64748b' }} tickFormatter={(v) => canViewFinances ? `€${v}` : `${v}h`} />
                           <Tooltip 
-                            formatter={(value, name) => [canViewFinances ? formatCurrency(value) : `${value}h`, name === 'costo' ? 'Costo' : 'Ore']}
+                            formatter={(value, name) => [canViewFinances ? formatCurrency(value) : `${value}h`, name === 'costo' ? 'Kosto' : 'Orët']}
                             contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #334155' }}
                           />
                           <Bar dataKey={canViewFinances ? "costo" : "ore"} fill="#10B981" radius={[4, 4, 0, 0]} />
@@ -452,7 +452,7 @@ const ReportPage = () => {
               {/* Cantieri Table */}
               <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
                 <CardHeader>
-                  <CardTitle className="font-barlow text-lg uppercase tracking-tight">Dettaglio per Cantiere</CardTitle>
+                  <CardTitle className="font-barlow text-lg uppercase tracking-tight">Detajet për Kantier</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="overflow-x-auto">
@@ -464,7 +464,7 @@ const ReportPage = () => {
                           {canViewFinances && (
                             <>
                               <th className="text-right py-3 px-4 font-barlow uppercase text-xs text-slate-500">Manodopera</th>
-                              <th className="text-right py-3 px-4 font-barlow uppercase text-xs text-slate-500">Tasse</th>
+                              <th className="text-right py-3 px-4 font-barlow uppercase text-xs text-slate-500">Taksat</th>
                               <th className="text-right py-3 px-4 font-barlow uppercase text-xs text-slate-500">Materiali</th>
                               <th className="text-right py-3 px-4 font-barlow uppercase text-xs text-slate-500">Totale</th>
                             </>
@@ -506,10 +506,10 @@ const ReportPage = () => {
             <CardContent className="p-6">
               <div className="flex flex-col md:flex-row gap-4">
                 <div className="flex-1">
-                  <Label>Seleziona Cantiere</Label>
+                  <Label>Zgjidh Kantierin</Label>
                   <Select value={selectedCantiere} onValueChange={setSelectedCantiere}>
                     <SelectTrigger data-testid="report-cantiere-select">
-                      <SelectValue placeholder="Seleziona un cantiere" />
+                      <SelectValue placeholder="Zgjidh një kantier" />
                     </SelectTrigger>
                     <SelectContent>
                       {cantieri.map((c) => (
@@ -527,23 +527,23 @@ const ReportPage = () => {
               <div className={`grid grid-cols-1 gap-4 ${canViewFinances ? 'md:grid-cols-3' : 'md:grid-cols-1'}`}>
                 <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
                   <CardContent className="p-6">
-                    <p className="font-manrope text-xs text-slate-500 uppercase mb-2">Ore Lavorate</p>
+                    <p className="font-manrope text-xs text-slate-500 uppercase mb-2">Orët e Punuara</p>
                     <p className="font-mono text-3xl font-bold">{(cantiereReport.total_hours || 0).toFixed(1)}h</p>
-                    <p className="text-sm text-slate-500 mt-1">{cantiereReport.presenze_count} presenze</p>
+                    <p className="text-sm text-slate-500 mt-1">{cantiereReport.presenze_count} prezenca</p>
                   </CardContent>
                 </Card>
                 {canViewFinances && (
                   <>
                     <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
                       <CardContent className="p-6">
-                        <p className="font-manrope text-xs text-slate-500 uppercase mb-2">Costo Manodopera</p>
+                        <p className="font-manrope text-xs text-slate-500 uppercase mb-2">Kosto e Punës</p>
                         <p className="font-mono text-3xl font-bold">{formatCurrency(cantiereReport.labor_cost)}</p>
-                        <p className="text-sm text-slate-500 mt-1">+ {formatCurrency(cantiereReport.labor_tax)} tasse</p>
+                        <p className="text-sm text-slate-500 mt-1">+ {formatCurrency(cantiereReport.labor_tax)} taksa</p>
                       </CardContent>
                     </Card>
                     <Card className="bg-brand-blue/10 border-2 border-brand-blue/30 rounded-sm">
                       <CardContent className="p-6">
-                        <p className="font-manrope text-xs text-brand-blue uppercase mb-2">Costo Totale</p>
+                        <p className="font-manrope text-xs text-brand-blue uppercase mb-2">Kosto Totale</p>
                         <p className="font-mono text-3xl font-bold text-brand-blue">{formatCurrency(cantiereReport.total_cost)}</p>
                       </CardContent>
                     </Card>
@@ -553,7 +553,7 @@ const ReportPage = () => {
 
               <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
                 <CardHeader>
-                  <CardTitle className="font-barlow text-lg uppercase">Informazioni Cantiere</CardTitle>
+                  <CardTitle className="font-barlow text-lg uppercase">Informacionet e Kantierit</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -585,7 +585,7 @@ const ReportPage = () => {
             <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
               <CardContent className="p-12 text-center">
                 <Building2 className="w-16 h-16 mx-auto text-slate-300 mb-4" />
-                <p className="text-slate-500">Seleziona un cantiere per vedere il report dettagliato</p>
+                <p className="text-slate-500">Zgjidh një kantier për të parë raportin e detajuar</p>
               </CardContent>
             </Card>
           )}
@@ -598,9 +598,9 @@ const ReportPage = () => {
             <div>
               <h2 className="text-xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-purple-500" />
-                Report Mensile {selectedMonth && new Date(selectedMonth + '-01').toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })}
+                Report Mujor {selectedMonth && new Date(selectedMonth + '-01').toLocaleDateString('sq-AL', { month: 'long', year: 'numeric' })}
               </h2>
-              <p className="text-sm text-slate-500">Analisi completa con consigli IA</p>
+              <p className="text-sm text-slate-500">Analizë e plotë me këshilla IA</p>
             </div>
             <div className="flex gap-2">
               <Button 
@@ -613,7 +613,7 @@ const ReportPage = () => {
                 ) : (
                   <RefreshCw className="w-4 h-4 mr-2" />
                 )}
-                Aggiorna
+                Rifresko
               </Button>
             </div>
           </div>
@@ -682,7 +682,7 @@ const ReportPage = () => {
                   <CardHeader className="pb-2">
                     <CardTitle className="text-sm flex items-center gap-2">
                       <TrendingUp className="w-4 h-4 text-green-500" />
-                      Cantiere Più Redditizio
+                      Kantieri Më Fitimprurës
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
@@ -691,21 +691,21 @@ const ReportPage = () => {
                         <p className="font-bold text-lg">{monthlyReport.most_profitable_cantiere.name}</p>
                         <div className="grid grid-cols-3 gap-2 text-sm">
                           <div>
-                            <p className="text-slate-500">Ricavi</p>
+                            <p className="text-slate-500">Të Ardhura</p>
                             <p className="font-medium text-green-600">€{monthlyReport.most_profitable_cantiere.revenue?.toLocaleString('it-IT', { minimumFractionDigits: 0 })}</p>
                           </div>
                           <div>
-                            <p className="text-slate-500">Costi</p>
+                            <p className="text-slate-500">Kosto</p>
                             <p className="font-medium text-red-600">€{monthlyReport.most_profitable_cantiere.costs?.toLocaleString('it-IT', { minimumFractionDigits: 0 })}</p>
                           </div>
                           <div>
-                            <p className="text-slate-500">Profitto</p>
+                            <p className="text-slate-500">Fitimi</p>
                             <p className="font-bold text-green-700">€{monthlyReport.most_profitable_cantiere.profit?.toLocaleString('it-IT', { minimumFractionDigits: 0 })}</p>
                           </div>
                         </div>
                       </div>
                     ) : (
-                      <p className="text-slate-500">Nessun dato disponibile</p>
+                      <p className="text-slate-500">Nuk ka të dhëna</p>
                     )}
                   </CardContent>
                 </Card>
@@ -714,7 +714,7 @@ const ReportPage = () => {
                   <CardHeader className="pb-2">
                     <CardTitle className="text-sm flex items-center gap-2">
                       <AlertTriangle className="w-4 h-4 text-red-500" />
-                      Cantiere Meno Redditizio
+                      Kantieri Më Pak Fitimprurës
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
@@ -723,11 +723,11 @@ const ReportPage = () => {
                         <p className="font-bold text-lg">{monthlyReport.least_profitable_cantiere.name}</p>
                         <div className="grid grid-cols-3 gap-2 text-sm">
                           <div>
-                            <p className="text-slate-500">Ricavi</p>
+                            <p className="text-slate-500">Të Ardhura</p>
                             <p className="font-medium text-green-600">€{monthlyReport.least_profitable_cantiere.revenue?.toLocaleString('it-IT', { minimumFractionDigits: 0 })}</p>
                           </div>
                           <div>
-                            <p className="text-slate-500">Costi</p>
+                            <p className="text-slate-500">Kosto</p>
                             <p className="font-medium text-red-600">€{monthlyReport.least_profitable_cantiere.costs?.toLocaleString('it-IT', { minimumFractionDigits: 0 })}</p>
                           </div>
                           <div>

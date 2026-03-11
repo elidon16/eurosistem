@@ -201,12 +201,12 @@ const PayrollPage = () => {
     const importoContanti = parseFloat(paymentForm.importo_contanti) || 0;
     
     if (importoBanca > 0 && !paymentForm.banca_nome) {
-      toast.error('Seleziona una banca per il pagamento bancario');
+      toast.error('Zgjidh një bankë për pagesën bankare');
       return;
     }
     
     if (importoBanca === 0 && importoContanti === 0) {
-      toast.error('Inserisci almeno un importo');
+      toast.error('Vendos të paktën një shumë');
       return;
     }
     
@@ -240,9 +240,9 @@ const PayrollPage = () => {
       document.body.appendChild(link);
       link.click();
       link.remove();
-      toast.success('PDF scaricato');
+      toast.success('PDF u shkarkua');
     } catch (err) {
-      toast.error('Errore export PDF');
+      toast.error('Gabim në eksportimin PDF');
     }
   };
 
@@ -270,12 +270,12 @@ const PayrollPage = () => {
   };
 
   const months = [
-    { value: 1, label: 'Gennaio' }, { value: 2, label: 'Febbraio' },
-    { value: 3, label: 'Marzo' }, { value: 4, label: 'Aprile' },
-    { value: 5, label: 'Maggio' }, { value: 6, label: 'Giugno' },
-    { value: 7, label: 'Luglio' }, { value: 8, label: 'Agosto' },
-    { value: 9, label: 'Settembre' }, { value: 10, label: 'Ottobre' },
-    { value: 11, label: 'Novembre' }, { value: 12, label: 'Dicembre' }
+    { value: 1, label: 'Janar' }, { value: 2, label: 'Shkurt' },
+    { value: 3, label: 'Mars' }, { value: 4, label: 'Prill' },
+    { value: 5, label: 'Maj' }, { value: 6, label: 'Qershor' },
+    { value: 7, label: 'Korrik' }, { value: 8, label: 'Gusht' },
+    { value: 9, label: 'Shtator' }, { value: 10, label: 'Tetor' },
+    { value: 11, label: 'Nëntor' }, { value: 12, label: 'Dhjetor' }
   ];
 
   if (loading) {
