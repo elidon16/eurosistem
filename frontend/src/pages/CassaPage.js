@@ -38,8 +38,10 @@ const CassaPage = () => {
   const [showPermutaDialog, setShowPermutaDialog] = useState(false);
   const [showVenditaDialog, setShowVenditaDialog] = useState(false);
   const [showPagamentoDialog, setShowPagamentoDialog] = useState(false);
+  const [showPagaRataDialog, setShowPagaRataDialog] = useState(false);
   const [selectedPermuta, setSelectedPermuta] = useState(null);
   const [selectedProprieta, setSelectedProprieta] = useState(null);
+  const [selectedRata, setSelectedRata] = useState(null);
   
   // Movimento form
   const [movimentoForm, setMovimentoForm] = useState({
@@ -73,11 +75,18 @@ const CassaPage = () => {
     proprieta: [{ tipo: 'proprieta', descrizione: '', mq: '', prezzo_mq: '', totale: '', indirizzo: '' }]
   });
   
-  // Vendita form
+  // Vendita form - ENHANCED with installment plan
   const [venditaForm, setVenditaForm] = useState({
-    data_vendita: format(new Date(), 'yyyy-MM-dd'),
+    nome_acquirente: '',
     prezzo_vendita: '',
-    numero_rate: 1
+    valuta: 'EUR',
+    acconto_importo: '',
+    acconto_data: format(new Date(), 'yyyy-MM-dd'),
+    numero_rate: 1,
+    importo_rata: '',
+    data_prima_rata: '',
+    frequenza_rate: 'mensile',
+    notes: ''
   });
   
   // Pagamento form
@@ -86,6 +95,14 @@ const CassaPage = () => {
     importo: '',
     importo_contanti: '',
     importo_banca: '',
+    notes: ''
+  });
+  
+  // Paga Rata form
+  const [pagaRataForm, setPagaRataForm] = useState({
+    data_pagamento: format(new Date(), 'yyyy-MM-dd'),
+    metodo: 'contanti',
+    banca_nome: '',
     notes: ''
   });
 
@@ -208,23 +225,57 @@ const CassaPage = () => {
   const openVenditaDialog = (permuta, prop) => {
     setSelectedPermuta(permuta);
     setSelectedProprieta(prop);
+    const nextMonth = new Date();
+    nextMonth.setMonth(nextMonth.getMonth() + 1);
     setVenditaForm({
-      data_vendita: format(new Date(), 'yyyy-MM-dd'),
+      nome_acquirente: permuta.cliente_nome || '',
       prezzo_vendita: prop.totale?.toString() || '',
-      numero_rate: 1
+      valuta: 'EUR',
+      acconto_importo: '',
+      acconto_data: format(new Date(), 'yyyy-MM-dd'),
+      numero_rate: 12,
+      importo_rata: '',
+      data_prima_rata: format(nextMonth, 'yyyy-MM-dd'),
+      frequenza_rate: 'mensile',
+      notes: ''
     });
     setShowVenditaDialog(true);
+  };
+
+  // Auto-calculate rata when prezzo, acconto, or numero_rate changes
+  const calculateImportoRata = () => {
+    const prezzo = parseFloat(venditaForm.prezzo_vendita) || 0;
+    const acconto = parseFloat(venditaForm.acconto_importo) || 0;
+    const numRate = parseInt(venditaForm.numero_rate) || 1;
+    if (numRate > 0) {
+      const importoRata = (prezzo - acconto) / numRate;
+      return importoRata > 0 ? importoRata.toFixed(2) : '0.00';
+    }
+    return '0.00';
   };
 
   const handleRegistraVendita = async (e) => {
     e.preventDefault();
     try {
-      await axios.put(`${API}/permute/${selectedPermuta.id}/proprieta/${selectedProprieta.id}/vendita`, {
-        data_vendita: venditaForm.data_vendita,
-        prezzo_vendita: parseFloat(venditaForm.prezzo_vendita),
-        numero_rate: parseInt(venditaForm.numero_rate)
+      const numRate = parseInt(venditaForm.numero_rate) || 0;
+      const prezzoVendita = parseFloat(venditaForm.prezzo_vendita) || 0;
+      const accontoImporto = parseFloat(venditaForm.acconto_importo) || 0;
+      const importoRata = parseFloat(venditaForm.importo_rata) || ((prezzoVendita - accontoImporto) / (numRate || 1));
+      
+      // Use the new endpoint with installment plan
+      await axios.put(`${API}/permute/${selectedPermuta.id}/proprieta/${selectedProprieta.id}/vendita-rate`, {
+        nome_acquirente: venditaForm.nome_acquirente,
+        prezzo_vendita: prezzoVendita,
+        valuta: venditaForm.valuta,
+        acconto_importo: accontoImporto,
+        acconto_data: accontoImporto > 0 ? venditaForm.acconto_data : null,
+        numero_rate: numRate,
+        importo_rata: importoRata,
+        data_prima_rata: numRate > 0 ? venditaForm.data_prima_rata : null,
+        frequenza_rate: venditaForm.frequenza_rate,
+        notes: venditaForm.notes
       });
-      toast.success(t('saved_successfully'));
+      toast.success('Vendita registrata con piano rate');
       setShowVenditaDialog(false);
       fetchData();
     } catch (err) {
@@ -260,6 +311,41 @@ const CassaPage = () => {
       });
       toast.success(t('saved_successfully'));
       setShowPagamentoDialog(false);
+      fetchData();
+    } catch (err) {
+      toast.error(err.response?.data?.detail || t('error'));
+    }
+  };
+
+  // Open paga rata dialog
+  const openPagaRataDialog = (permuta, prop, rata) => {
+    setSelectedPermuta(permuta);
+    setSelectedProprieta(prop);
+    setSelectedRata(rata);
+    setPagaRataForm({
+      data_pagamento: format(new Date(), 'yyyy-MM-dd'),
+      metodo: 'contanti',
+      banca_nome: '',
+      notes: ''
+    });
+    setShowPagaRataDialog(true);
+  };
+
+  // Handle paga rata
+  const handlePagaRata = async (e) => {
+    e.preventDefault();
+    try {
+      await axios.put(
+        `${API}/permute/${selectedPermuta.id}/proprieta/${selectedProprieta.id}/rate/${selectedRata.id}/paga`,
+        {
+          data_pagamento: pagaRataForm.data_pagamento,
+          metodo: pagaRataForm.metodo,
+          banca_nome: pagaRataForm.metodo === 'banca' ? pagaRataForm.banca_nome : null,
+          notes: pagaRataForm.notes
+        }
+      );
+      toast.success(`Rata ${selectedRata.numero_rata} segnata come pagata e registrata in cassa`);
+      setShowPagaRataDialog(false);
       fetchData();
     } catch (err) {
       toast.error(err.response?.data?.detail || t('error'));
@@ -809,6 +895,7 @@ const CassaPage = () => {
                       onDelete={() => handleDeletePermuta(perm.id)}
                       onVendita={openVenditaDialog}
                       onPagamento={openPagamentoDialog}
+                      onPagaRata={openPagaRataDialog}
                       getTotalePagato={getTotalePagato}
                     />
                   ))}
@@ -824,48 +911,170 @@ const CassaPage = () => {
         </TabsContent>
       </Tabs>
 
-      {/* Vendita Dialog */}
+      {/* Vendita Dialog - ENHANCED with installment plan */}
       <Dialog open={showVenditaDialog} onOpenChange={setShowVenditaDialog}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="font-barlow uppercase">{t('registra_vendita')}</DialogTitle>
+            <DialogTitle className="font-barlow uppercase">Registra Vendita Appartamento</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleRegistraVendita} className="space-y-4 pt-4">
+            {/* Proprietà info */}
+            {selectedProprieta && (
+              <div className="p-3 bg-slate-100 dark:bg-slate-800 rounded-sm">
+                <p className="text-sm text-slate-500">Proprietà:</p>
+                <p className="font-medium">{selectedProprieta.descrizione}</p>
+                {selectedProprieta.indirizzo && (
+                  <p className="text-sm text-slate-500">{selectedProprieta.indirizzo}</p>
+                )}
+              </div>
+            )}
+            
+            {/* Acquirente */}
             <div>
-              <Label>{t('data_vendita')}</Label>
+              <Label>Nome Acquirente *</Label>
               <Input
-                type="date"
-                value={venditaForm.data_vendita}
-                onChange={(e) => setVenditaForm(prev => ({ ...prev, data_vendita: e.target.value }))}
+                value={venditaForm.nome_acquirente}
+                onChange={(e) => setVenditaForm(prev => ({ ...prev, nome_acquirente: e.target.value }))}
+                placeholder="Mario Rossi"
                 required
               />
             </div>
+            
+            {/* Prezzo e Valuta */}
+            <div className="grid grid-cols-3 gap-3">
+              <div className="col-span-2">
+                <Label>Prezzo Vendita Totale *</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  value={venditaForm.prezzo_vendita}
+                  onChange={(e) => setVenditaForm(prev => ({ ...prev, prezzo_vendita: e.target.value }))}
+                  required
+                />
+              </div>
+              <div>
+                <Label>Valuta</Label>
+                <Select value={venditaForm.valuta} onValueChange={(v) => setVenditaForm(prev => ({ ...prev, valuta: v }))}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="EUR">EUR</SelectItem>
+                    <SelectItem value="LEK">LEK</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            
+            {/* Acconto */}
+            <div className="p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-sm">
+              <p className="text-sm font-medium text-green-700 dark:text-green-400 mb-2">Acconto Iniziale</p>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label>Importo Acconto</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    value={venditaForm.acconto_importo}
+                    onChange={(e) => setVenditaForm(prev => ({ ...prev, acconto_importo: e.target.value }))}
+                    placeholder="0.00"
+                  />
+                </div>
+                <div>
+                  <Label>Data Acconto</Label>
+                  <Input
+                    type="date"
+                    value={venditaForm.acconto_data}
+                    onChange={(e) => setVenditaForm(prev => ({ ...prev, acconto_data: e.target.value }))}
+                  />
+                </div>
+              </div>
+              {parseFloat(venditaForm.acconto_importo) > 0 && (
+                <p className="text-xs text-green-600 mt-2">
+                  L'acconto verrà registrato immediatamente in cassa
+                </p>
+              )}
+            </div>
+            
+            {/* Rate */}
+            <div className="p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-sm">
+              <p className="text-sm font-medium text-blue-700 dark:text-blue-400 mb-2">Piano Rate</p>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label>Numero Rate</Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    value={venditaForm.numero_rate}
+                    onChange={(e) => setVenditaForm(prev => ({ ...prev, numero_rate: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <Label>Frequenza</Label>
+                  <Select value={venditaForm.frequenza_rate} onValueChange={(v) => setVenditaForm(prev => ({ ...prev, frequenza_rate: v }))}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="mensile">Mensile</SelectItem>
+                      <SelectItem value="bimestrale">Bimestrale</SelectItem>
+                      <SelectItem value="trimestrale">Trimestrale</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3 mt-3">
+                <div>
+                  <Label>Data Prima Rata</Label>
+                  <Input
+                    type="date"
+                    value={venditaForm.data_prima_rata}
+                    onChange={(e) => setVenditaForm(prev => ({ ...prev, data_prima_rata: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <Label>Importo Rata</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    value={venditaForm.importo_rata || calculateImportoRata()}
+                    onChange={(e) => setVenditaForm(prev => ({ ...prev, importo_rata: e.target.value }))}
+                    placeholder={calculateImportoRata()}
+                  />
+                </div>
+              </div>
+              {parseInt(venditaForm.numero_rate) > 0 && (
+                <p className="text-xs text-blue-600 mt-2">
+                  {parseInt(venditaForm.numero_rate)} rate da {venditaForm.valuta} {calculateImportoRata()} cadauna
+                </p>
+              )}
+            </div>
+            
+            {/* Summary */}
+            <div className="p-3 bg-slate-100 dark:bg-slate-800 rounded-sm">
+              <p className="text-sm font-medium mb-2">Riepilogo</p>
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <span>Prezzo Totale:</span>
+                <span className="text-right font-medium">{venditaForm.valuta} {parseFloat(venditaForm.prezzo_vendita || 0).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                <span>Acconto:</span>
+                <span className="text-right text-green-600">- {venditaForm.valuta} {parseFloat(venditaForm.acconto_importo || 0).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                <span className="font-medium">Da rateizzare:</span>
+                <span className="text-right font-medium">{venditaForm.valuta} {((parseFloat(venditaForm.prezzo_vendita) || 0) - (parseFloat(venditaForm.acconto_importo) || 0)).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+              </div>
+            </div>
+            
+            {/* Notes */}
             <div>
-              <Label>{t('prezzo_vendita')}</Label>
+              <Label>Note</Label>
               <Input
-                type="number"
-                step="0.01"
-                value={venditaForm.prezzo_vendita}
-                onChange={(e) => setVenditaForm(prev => ({ ...prev, prezzo_vendita: e.target.value }))}
-                required
+                value={venditaForm.notes}
+                onChange={(e) => setVenditaForm(prev => ({ ...prev, notes: e.target.value }))}
+                placeholder="Note opzionali..."
               />
             </div>
-            <div>
-              <Label>{t('numero_rate')}</Label>
-              <Input
-                type="number"
-                min="1"
-                value={venditaForm.numero_rate}
-                onChange={(e) => setVenditaForm(prev => ({ ...prev, numero_rate: e.target.value }))}
-                required
-              />
-            </div>
+            
             <div className="flex justify-end gap-3 pt-4">
               <Button type="button" variant="outline" onClick={() => setShowVenditaDialog(false)}>
                 {t('cancel')}
               </Button>
               <Button type="submit" className="bg-green-600 hover:bg-green-700">
-                {t('confirm')}
+                Registra Vendita
               </Button>
             </div>
           </form>
@@ -928,13 +1137,124 @@ const CassaPage = () => {
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* Paga Rata Dialog */}
+      <Dialog open={showPagaRataDialog} onOpenChange={setShowPagaRataDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-barlow uppercase">Segna Rata come Pagata</DialogTitle>
+          </DialogHeader>
+          {selectedRata && selectedProprieta && (
+            <form onSubmit={handlePagaRata} className="space-y-4 pt-4">
+              {/* Rata info */}
+              <div className="p-3 bg-slate-100 dark:bg-slate-800 rounded-sm">
+                <div className="flex justify-between items-center">
+                  <span className="text-sm">Rata {selectedRata.numero_rata} di {selectedProprieta.numero_rate}</span>
+                  <span className="font-bold">{selectedProprieta.valuta || 'EUR'} {selectedRata.importo?.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                </div>
+                <p className="text-sm text-slate-500 mt-1">
+                  {selectedProprieta.indirizzo || selectedProprieta.descrizione} - {selectedProprieta.nome_acquirente}
+                </p>
+                <p className="text-xs text-slate-400">Scadenza: {selectedRata.data_scadenza}</p>
+              </div>
+              
+              <div>
+                <Label>Data Pagamento</Label>
+                <Input
+                  type="date"
+                  value={pagaRataForm.data_pagamento}
+                  onChange={(e) => setPagaRataForm(prev => ({ ...prev, data_pagamento: e.target.value }))}
+                  required
+                />
+              </div>
+              
+              <div>
+                <Label>Metodo di Pagamento</Label>
+                <Select value={pagaRataForm.metodo} onValueChange={(v) => setPagaRataForm(prev => ({ ...prev, metodo: v }))}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="contanti">Contanti</SelectItem>
+                    <SelectItem value="banca">Bonifico Bancario</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              {pagaRataForm.metodo === 'banca' && (
+                <div>
+                  <Label>Banca</Label>
+                  <Select value={pagaRataForm.banca_nome} onValueChange={(v) => setPagaRataForm(prev => ({ ...prev, banca_nome: v }))}>
+                    <SelectTrigger><SelectValue placeholder="Seleziona banca" /></SelectTrigger>
+                    <SelectContent>
+                      {BANCHE.map(b => (
+                        <SelectItem key={b} value={b}>{b}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+              
+              <div>
+                <Label>Note</Label>
+                <Input
+                  value={pagaRataForm.notes}
+                  onChange={(e) => setPagaRataForm(prev => ({ ...prev, notes: e.target.value }))}
+                  placeholder="Note opzionali..."
+                />
+              </div>
+              
+              <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-sm p-3">
+                <p className="text-sm text-green-700 dark:text-green-400">
+                  <Check className="w-4 h-4 inline mr-1" />
+                  L'importo verrà registrato automaticamente in Cassa come entrata
+                </p>
+              </div>
+              
+              <div className="flex justify-end gap-3 pt-4">
+                <Button type="button" variant="outline" onClick={() => setShowPagaRataDialog(false)}>
+                  Annulla
+                </Button>
+                <Button type="submit" className="bg-green-600 hover:bg-green-700">
+                  <Check className="w-4 h-4 mr-2" />
+                  Segna come Pagata
+                </Button>
+              </div>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
 
 // Permuta Card Component
-const PermutaCard = ({ permuta, t, onDelete, onVendita, onPagamento, getTotalePagato }) => {
+const PermutaCard = ({ permuta, t, onDelete, onVendita, onPagamento, onPagaRata, getTotalePagato }) => {
   const [expanded, setExpanded] = useState(false);
+  
+  // Helper to determine rata status
+  const getRataStatus = (rata) => {
+    if (rata.pagata) return 'pagata';
+    if (!rata.data_scadenza) return 'pending';
+    const today = new Date().toISOString().split('T')[0];
+    const scadenza = rata.data_scadenza;
+    if (scadenza < today) return 'in_ritardo';
+    // Check if within 7 days
+    const daysUntil = Math.ceil((new Date(scadenza) - new Date()) / (1000 * 60 * 60 * 24));
+    if (daysUntil <= 7) return 'in_scadenza';
+    return 'pending';
+  };
+  
+  const getRataStatusBadge = (status) => {
+    switch (status) {
+      case 'pagata':
+        return <Badge className="bg-green-500 text-white"><Check className="w-3 h-3 mr-1" />Pagata</Badge>;
+      case 'in_ritardo':
+        return <Badge className="bg-red-500 text-white">In Ritardo</Badge>;
+      case 'in_scadenza':
+        return <Badge className="bg-amber-500 text-white">In Scadenza</Badge>;
+      default:
+        return <Badge variant="outline">Da Pagare</Badge>;
+    }
+  };
   
   return (
     <div className="border border-slate-200 dark:border-slate-700 rounded-sm overflow-hidden">
@@ -996,31 +1316,88 @@ const PermutaCard = ({ permuta, t, onDelete, onVendita, onPagamento, getTotalePa
                 
                 {prop.venduto && (
                   <div className="mt-2 pt-2 border-t border-slate-200 dark:border-slate-700">
+                    {/* Acquirente */}
+                    {prop.nome_acquirente && (
+                      <div className="flex items-center justify-between text-sm mb-1">
+                        <span>Acquirente:</span>
+                        <span className="font-medium">{prop.nome_acquirente}</span>
+                      </div>
+                    )}
                     <div className="flex items-center justify-between text-sm">
                       <span>{t('prezzo_vendita')}:</span>
-                      <span className="font-bold">€{prop.prezzo_vendita?.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                      <span className="font-bold">{prop.valuta || '€'}{prop.prezzo_vendita?.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
                     </div>
+                    {prop.acconto_importo > 0 && (
+                      <div className="flex items-center justify-between text-sm text-green-600">
+                        <span>Acconto:</span>
+                        <span>{prop.valuta || '€'}{prop.acconto_importo?.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                      </div>
+                    )}
                     <div className="flex items-center justify-between text-sm">
                       <span>{t('numero_rate')}:</span>
-                      <span>{prop.numero_rate}</span>
+                      <span>{prop.numero_rate || 0}</span>
                     </div>
                     <div className="flex items-center justify-between text-sm text-green-600">
-                      <span>{t('pagamenti')}:</span>
-                      <span>€{totalePagato.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                      <span>Totale Incassato:</span>
+                      <span>{prop.valuta || '€'}{totalePagato.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
                     </div>
                     {rimanente > 0 && (
-                      <div className="flex items-center justify-between text-sm text-amber-600">
-                        <span>Rimanente:</span>
-                        <span>€{rimanente.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                      <div className="flex items-center justify-between text-sm text-amber-600 font-medium">
+                        <span>Da Incassare:</span>
+                        <span>{prop.valuta || '€'}{rimanente.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
                       </div>
                     )}
                     
-                    {/* Pagamenti list */}
-                    {prop.pagamenti && prop.pagamenti.length > 0 && (
+                    {/* Rate Pianificate (new system) */}
+                    {prop.rate_pianificate && prop.rate_pianificate.length > 0 && (
+                      <div className="mt-3 space-y-2">
+                        <p className="text-xs font-medium text-slate-500 uppercase">Piano Rate</p>
+                        {prop.rate_pianificate.map((rata) => {
+                          const status = getRataStatus(rata);
+                          return (
+                            <div 
+                              key={rata.id} 
+                              className={`flex items-center justify-between p-2 rounded text-sm ${
+                                status === 'pagata' ? 'bg-green-50 dark:bg-green-900/20' :
+                                status === 'in_ritardo' ? 'bg-red-50 dark:bg-red-900/20' :
+                                status === 'in_scadenza' ? 'bg-amber-50 dark:bg-amber-900/20' :
+                                'bg-white dark:bg-slate-900'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium">Rata {rata.numero_rata}/{prop.numero_rate}</span>
+                                <span className="text-slate-500">{rata.data_scadenza}</span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium">{prop.valuta || '€'}{rata.importo?.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                                {getRataStatusBadge(status)}
+                                {status !== 'pagata' && onPagaRata && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-6 text-xs"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onPagaRata(permuta, prop, rata);
+                                    }}
+                                  >
+                                    Segna Pagata
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                    
+                    {/* Legacy Pagamenti list */}
+                    {(!prop.rate_pianificate || prop.rate_pianificate.length === 0) && prop.pagamenti && prop.pagamenti.length > 0 && (
                       <div className="mt-2 space-y-1">
+                        <p className="text-xs font-medium text-slate-500 uppercase">Storico Pagamenti</p>
                         {prop.pagamenti.map((pag, idx) => (
-                          <div key={pag.id} className="flex items-center justify-between text-xs bg-white dark:bg-slate-900 p-2 rounded">
-                            <span>{pag.data_pagamento}</span>
+                          <div key={pag.id || idx} className="flex items-center justify-between text-xs bg-white dark:bg-slate-900 p-2 rounded">
+                            <span>{pag.data_pagamento} {pag.tipo === 'acconto' && <Badge className="ml-1 text-xs">Acconto</Badge>}</span>
                             <span>
                               {pag.importo_contanti > 0 && <span className="text-green-600">Cash: €{pag.importo_contanti}</span>}
                               {pag.importo_contanti > 0 && pag.importo_banca > 0 && ' | '}

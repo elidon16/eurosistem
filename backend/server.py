@@ -965,6 +965,19 @@ class PermutaPagamentoCreate(BaseModel):
     importo_banca: float = 0
     notes: Optional[str] = None
 
+class VenditaAppartamentoCreate(BaseModel):
+    """Schema for registering apartment sale with installment plan"""
+    nome_acquirente: str
+    prezzo_vendita: float
+    valuta: str = "EUR"
+    acconto_importo: float = 0
+    acconto_data: Optional[str] = None
+    numero_rate: int = 1
+    importo_rata: float = 0
+    data_prima_rata: Optional[str] = None
+    frequenza_rate: str = "mensile"  # mensile, bimestrale, trimestrale
+    notes: Optional[str] = None
+
 class PermutaCreate(BaseModel):
     cantiere_id: Optional[str] = None
     cliente_id: Optional[str] = None
@@ -4547,6 +4560,63 @@ async def check_intelligent_alerts():
                     alert.pop("_id", None)
                     alerts.append(alert)
     
+    # ========== 5. RATE APPARTAMENTO SCADUTE ==========
+    permute = await db.permute.find({"status": "attivo"}, {"_id": 0}).to_list(500)
+    for perm in permute:
+        for prop in perm.get("proprieta", []):
+            if not prop.get("venduto"):
+                continue
+            
+            rate_pianificate = prop.get("rate_pianificate", [])
+            for rata in rate_pianificate:
+                if rata.get("pagata"):
+                    continue
+                
+                scadenza = rata.get("data_scadenza")
+                if not scadenza:
+                    continue
+                
+                # Check if overdue
+                try:
+                    days_overdue = (now - datetime.strptime(scadenza, "%Y-%m-%d").replace(tzinfo=timezone.utc)).days
+                except:
+                    continue
+                
+                if days_overdue > 0:
+                    # Check if alert already exists
+                    existing = await db.alerts.find_one({
+                        "permuta_id": perm["id"],
+                        "proprieta_id": prop["id"],
+                        "rata_id": rata["id"],
+                        "type": "rata_overdue",
+                        "resolved": False
+                    })
+                    
+                    if not existing:
+                        acquirente = prop.get("nome_acquirente", perm.get("cliente_nome", ""))
+                        indirizzo = prop.get("indirizzo") or prop.get("descrizione", "")
+                        importo = rata.get("importo", 0)
+                        valuta = prop.get("valuta", "EUR")
+                        
+                        alert = {
+                            "id": str(uuid.uuid4()),
+                            "type": "rata_overdue",
+                            "severity": "high",
+                            "title": "Rata in ritardo",
+                            "message": f"Rata {rata['numero_rata']} di {prop.get('numero_rate', 1)} - {acquirente} - €{importo:.2f} scaduta da {days_overdue} giorni ({indirizzo})",
+                            "permuta_id": perm["id"],
+                            "proprieta_id": prop["id"],
+                            "rata_id": rata["id"],
+                            "acquirente": acquirente,
+                            "importo": importo,
+                            "valuta": valuta,
+                            "resolved": False,
+                            "created_at": now.isoformat()
+                        }
+                        await db.alerts.insert_one(alert)
+                        alert.pop("_id", None)
+                        alerts.append(alert)
+    
     return alerts
 
 
@@ -7709,27 +7779,72 @@ async def get_scadenzario(
             "status": p.get("status")
         })
     
-    # Pagamenti permute in scadenza
+    # Pagamenti permute in scadenza - ENHANCED with rate_pianificate
     permute = await db.permute.find({"status": "attivo"}, {"_id": 0}).to_list(500)
     rate_permute = []
     for perm in permute:
         for prop in perm.get("proprieta", []):
-            if prop.get("venduto") and prop.get("numero_rate", 1) > 1:
-                totale_pagato = sum(p.get("importo", 0) for p in prop.get("pagamenti", []))
-                rimanente = (prop.get("prezzo_vendita", 0) or 0) - totale_pagato
-                if rimanente > 0:
-                    rate_permute.append({
-                        "id": perm["id"],
-                        "proprieta_id": prop["id"],
-                        "tipo": "permuta",
-                        "cliente": perm.get("cliente_nome", ""),
-                        "descrizione": prop.get("descrizione", ""),
-                        "prezzo_vendita": prop.get("prezzo_vendita", 0),
-                        "pagato": totale_pagato,
-                        "rimanente": rimanente,
-                        "numero_rate": prop.get("numero_rate", 1),
-                        "rate_pagate": len(prop.get("pagamenti", []))
-                    })
+            if not prop.get("venduto"):
+                continue
+            
+            # Check for rate_pianificate (new system)
+            rate_pianificate = prop.get("rate_pianificate", [])
+            if rate_pianificate:
+                for rata in rate_pianificate:
+                    if not rata.get("pagata"):
+                        scadenza = rata.get("data_scadenza")
+                        giorni_scadenza = None
+                        in_ritardo = False
+                        if scadenza:
+                            try:
+                                giorni_scadenza = (datetime.strptime(scadenza, "%Y-%m-%d") - datetime.strptime(today, "%Y-%m-%d")).days
+                                in_ritardo = giorni_scadenza < 0
+                            except:
+                                pass
+                        
+                        rate_permute.append({
+                            "id": perm["id"],
+                            "proprieta_id": prop["id"],
+                            "rata_id": rata["id"],
+                            "tipo": "rata_appartamento",
+                            "acquirente": prop.get("nome_acquirente", perm.get("cliente_nome", "")),
+                            "indirizzo": prop.get("indirizzo") or prop.get("descrizione", ""),
+                            "numero_rata": rata.get("numero_rata"),
+                            "totale_rate": prop.get("numero_rate", 1),
+                            "importo": rata.get("importo", 0),
+                            "valuta": prop.get("valuta", "EUR"),
+                            "scadenza": scadenza,
+                            "giorni_scadenza": giorni_scadenza,
+                            "in_ritardo": in_ritardo,
+                            "prezzo_vendita": prop.get("prezzo_vendita", 0),
+                            "acconto": prop.get("acconto_importo", 0)
+                        })
+            else:
+                # Legacy system - simple numero_rate without dates
+                if prop.get("numero_rate", 1) > 1:
+                    totale_pagato = sum(p.get("importo", 0) for p in prop.get("pagamenti", []))
+                    rimanente = (prop.get("prezzo_vendita", 0) or 0) - totale_pagato
+                    if rimanente > 0:
+                        rate_permute.append({
+                            "id": perm["id"],
+                            "proprieta_id": prop["id"],
+                            "rata_id": None,
+                            "tipo": "permuta_legacy",
+                            "acquirente": perm.get("cliente_nome", ""),
+                            "indirizzo": prop.get("descrizione", ""),
+                            "numero_rata": len(prop.get("pagamenti", [])) + 1,
+                            "totale_rate": prop.get("numero_rate", 1),
+                            "importo": rimanente / (prop.get("numero_rate", 1) - len(prop.get("pagamenti", []))),
+                            "valuta": "EUR",
+                            "scadenza": None,
+                            "giorni_scadenza": None,
+                            "in_ritardo": False,
+                            "prezzo_vendita": prop.get("prezzo_vendita", 0),
+                            "acconto": 0
+                        })
+    
+    # Sort rate by scadenza (due soonest first), with null dates at end
+    rate_permute.sort(key=lambda x: x.get("scadenza") or "9999-12-31")
     
     # Summary
     totale_crediti = sum(c["importo"] for c in crediti)
@@ -8181,7 +8296,7 @@ async def registra_vendita_proprieta(
     data: dict,
     user: dict = Depends(require_role("dirigente", "finanze"))
 ):
-    """Register a sale for a property in a barter agreement"""
+    """Register a sale for a property in a barter agreement (simple version)"""
     permuta = await db.permute.find_one({"id": permuta_id}, {"_id": 0})
     if not permuta:
         raise HTTPException(status_code=404, detail="Permuta non trovata")
@@ -8196,6 +8311,194 @@ async def registra_vendita_proprieta(
             break
     else:
         raise HTTPException(status_code=404, detail="Proprietà non trovata")
+    
+    await db.permute.update_one({"id": permuta_id}, {"$set": {"proprieta": permuta["proprieta"]}})
+    
+    return await db.permute.find_one({"id": permuta_id}, {"_id": 0})
+
+
+@api_router.put("/permute/{permuta_id}/proprieta/{proprieta_id}/vendita-rate")
+async def registra_vendita_con_rate(
+    permuta_id: str,
+    proprieta_id: str,
+    data: VenditaAppartamentoCreate,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Register apartment sale with installment plan - creates rate schedule and records deposit in cash"""
+    permuta = await db.permute.find_one({"id": permuta_id}, {"_id": 0})
+    if not permuta:
+        raise HTTPException(status_code=404, detail="Permuta non trovata")
+    
+    # Find the property
+    prop_found = None
+    for prop in permuta["proprieta"]:
+        if prop["id"] == proprieta_id:
+            prop_found = prop
+            break
+    
+    if not prop_found:
+        raise HTTPException(status_code=404, detail="Proprietà non trovata")
+    
+    # Generate installment plan
+    rate_pianificate = []
+    if data.numero_rate > 0 and data.data_prima_rata:
+        from dateutil.relativedelta import relativedelta
+        
+        # Determine frequency
+        freq_map = {"mensile": 1, "bimestrale": 2, "trimestrale": 3}
+        months_step = freq_map.get(data.frequenza_rate, 1)
+        
+        prima_rata_date = datetime.strptime(data.data_prima_rata, "%Y-%m-%d")
+        
+        for i in range(data.numero_rate):
+            rata_date = prima_rata_date + relativedelta(months=i * months_step)
+            rate_pianificate.append({
+                "id": str(uuid.uuid4()),
+                "numero_rata": i + 1,
+                "importo": data.importo_rata,
+                "data_scadenza": rata_date.strftime("%Y-%m-%d"),
+                "pagata": False,
+                "data_pagamento": None,
+                "metodo_pagamento": None,
+                "notes": None
+            })
+    
+    # Update property with sale data
+    prop_found["venduto"] = True
+    prop_found["data_vendita"] = data.acconto_data or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    prop_found["prezzo_vendita"] = data.prezzo_vendita
+    prop_found["valuta"] = data.valuta
+    prop_found["nome_acquirente"] = data.nome_acquirente
+    prop_found["numero_rate"] = data.numero_rate
+    prop_found["importo_rata"] = data.importo_rata
+    prop_found["frequenza_rate"] = data.frequenza_rate
+    prop_found["acconto_importo"] = data.acconto_importo
+    prop_found["acconto_data"] = data.acconto_data
+    prop_found["acconto_pagato"] = data.acconto_importo > 0
+    prop_found["rate_pianificate"] = rate_pianificate
+    prop_found["notes_vendita"] = data.notes
+    
+    # If deposit > 0, register it in cash immediately
+    if data.acconto_importo > 0 and data.acconto_data:
+        acconto_pagamento = {
+            "id": str(uuid.uuid4()),
+            "data_pagamento": data.acconto_data,
+            "importo": data.acconto_importo,
+            "importo_contanti": data.acconto_importo,  # Default to cash
+            "importo_banca": 0,
+            "tipo": "acconto",
+            "notes": f"Acconto vendita - {prop_found['indirizzo'] or prop_found['descrizione']} - {data.nome_acquirente}",
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        if "pagamenti" not in prop_found:
+            prop_found["pagamenti"] = []
+        prop_found["pagamenti"].append(acconto_pagamento)
+        
+        # Create cash movement for deposit
+        mov_acconto = {
+            "id": str(uuid.uuid4()),
+            "tipo": "entrata",
+            "importo": data.acconto_importo,
+            "valuta": data.valuta,
+            "metodo": "contanti",
+            "descrizione": f"Acconto vendita - {prop_found['indirizzo'] or prop_found['descrizione']} - {data.nome_acquirente}",
+            "categoria": "vendita_appartamento",
+            "riferimento_id": permuta_id,
+            "riferimento_tipo": "permuta_acconto",
+            "data_movimento": data.acconto_data,
+            "notes": data.notes,
+            "created_by": user["id"],
+            "created_by_name": user["full_name"],
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.cassa_movimenti.insert_one(mov_acconto)
+    
+    await db.permute.update_one({"id": permuta_id}, {"$set": {"proprieta": permuta["proprieta"]}})
+    
+    return await db.permute.find_one({"id": permuta_id}, {"_id": 0})
+
+
+@api_router.put("/permute/{permuta_id}/proprieta/{proprieta_id}/rate/{rata_id}/paga")
+async def paga_rata_appartamento(
+    permuta_id: str,
+    proprieta_id: str,
+    rata_id: str,
+    data: dict,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Mark an installment as paid and register in cash"""
+    permuta = await db.permute.find_one({"id": permuta_id}, {"_id": 0})
+    if not permuta:
+        raise HTTPException(status_code=404, detail="Permuta non trovata")
+    
+    prop_found = None
+    rata_found = None
+    
+    for prop in permuta["proprieta"]:
+        if prop["id"] == proprieta_id:
+            prop_found = prop
+            for rata in prop.get("rate_pianificate", []):
+                if rata["id"] == rata_id:
+                    rata_found = rata
+                    break
+            break
+    
+    if not prop_found:
+        raise HTTPException(status_code=404, detail="Proprietà non trovata")
+    if not rata_found:
+        raise HTTPException(status_code=404, detail="Rata non trovata")
+    if rata_found.get("pagata"):
+        raise HTTPException(status_code=400, detail="Rata già pagata")
+    
+    # Mark as paid
+    data_pagamento = data.get("data_pagamento", datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+    metodo = data.get("metodo", "contanti")  # contanti or banca
+    banca_nome = data.get("banca_nome")
+    
+    rata_found["pagata"] = True
+    rata_found["data_pagamento"] = data_pagamento
+    rata_found["metodo_pagamento"] = metodo
+    rata_found["banca_nome"] = banca_nome
+    rata_found["notes"] = data.get("notes")
+    
+    # Add to pagamenti list
+    pagamento = {
+        "id": str(uuid.uuid4()),
+        "data_pagamento": data_pagamento,
+        "importo": rata_found["importo"],
+        "importo_contanti": rata_found["importo"] if metodo == "contanti" else 0,
+        "importo_banca": rata_found["importo"] if metodo == "banca" else 0,
+        "tipo": "rata",
+        "numero_rata": rata_found["numero_rata"],
+        "notes": f"Rata {rata_found['numero_rata']} di {prop_found['numero_rate']} - {prop_found['indirizzo'] or prop_found['descrizione']} - {prop_found.get('nome_acquirente', '')}",
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    if "pagamenti" not in prop_found:
+        prop_found["pagamenti"] = []
+    prop_found["pagamenti"].append(pagamento)
+    
+    # Create cash movement
+    indirizzo = prop_found.get('indirizzo') or prop_found.get('descrizione', '')
+    acquirente = prop_found.get('nome_acquirente', '')
+    
+    mov = {
+        "id": str(uuid.uuid4()),
+        "tipo": "entrata",
+        "importo": rata_found["importo"],
+        "valuta": prop_found.get("valuta", "EUR"),
+        "metodo": metodo,
+        "banca_nome": banca_nome if metodo == "banca" else None,
+        "descrizione": f"Rata {rata_found['numero_rata']} di {prop_found['numero_rate']} - {indirizzo} - {acquirente}",
+        "categoria": "vendita_appartamento",
+        "riferimento_id": permuta_id,
+        "riferimento_tipo": "permuta_rata",
+        "data_movimento": data_pagamento,
+        "notes": data.get("notes"),
+        "created_by": user["id"],
+        "created_by_name": user["full_name"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.cassa_movimenti.insert_one(mov)
     
     await db.permute.update_one({"id": permuta_id}, {"$set": {"proprieta": permuta["proprieta"]}})
     

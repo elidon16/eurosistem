@@ -1,0 +1,87 @@
+{
+  "summary": "Backend and Frontend testing of Vendita Appartamento con Rate functionality completed successfully. All 6 features tested and working correctly: (1) Dialog vendita with acquirente, prezzo, valuta, acconto, piano rate fields, (2) Acconto registration in cassa, (3) 'Segna Pagata' button on unpaid rate opens dialog, (4) Rate payment registration in cassa, (5) Scadenzario Permute tab with colored badges (Da Pagare, In Scadenza, In Ritardo), (6) Property detail view showing incassato/da incassare totals.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "features_tested": {
+    "dialog_vendita_appartamento": {
+      "status": "PASSED",
+      "notes": "Dialog shows all fields: nome_acquirente, prezzo_vendita, valuta, acconto (importo + data), piano rate (numero rate, frequenza, data prima rata, importo rata). Riepilogo section calculates correctly."
+    },
+    "acconto_registration_in_cassa": {
+      "status": "PASSED",
+      "endpoint": "PUT /api/permute/{id}/proprieta/{id}/vendita-rate",
+      "notes": "Acconto €20,000 registered in cassa as 'entrata' with categoria='vendita_appartamento', metodo='contanti', riferimento_tipo='permuta_acconto'"
+    },
+    "segna_pagata_button_opens_dialog": {
+      "status": "PASSED",
+      "notes": "Dialog 'Segna Rata come Pagata' shows: rata info, importo, data_pagamento picker, metodo dropdown (Contanti/Bonifico Bancario), banca selection (when banca selected), note field, green info box about cassa registration"
+    },
+    "rata_payment_in_cassa": {
+      "status": "PASSED",
+      "endpoint": "PUT /api/permute/{id}/proprieta/{id}/rate/{rata_id}/paga",
+      "notes": "Rata payment €30,000 registered in cassa as 'entrata' with categoria='vendita_appartamento', banca_nome='Intesa San Paolo', riferimento_tipo='permuta_rata'"
+    },
+    "scadenzario_permute_tab_badges": {
+      "status": "PASSED",
+      "endpoint": "GET /api/scadenzario",
+      "notes": "Permute tab shows 7 rate with 'Da Pagare' badges (purple). Badge colors work: green for Pagata, amber for In Scadenza, red for In Ritardo. Rate sorted by scadenza date."
+    },
+    "property_detail_view": {
+      "status": "PASSED",
+      "notes": "PermutaCard expanded view shows: Acquirente, Prezzo Vendita, Acconto (green), Numero Rate, Totale Incassato (green), Da Incassare (orange/amber). Piano Rate section lists all rate with status badges and Segna Pagata buttons."
+    }
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_vendita_rate.py",
+    "/app/test_reports/pytest/pytest_vendita_rate.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [],
+  "updated_files": [
+    "/app/backend/tests/test_vendita_rate.py"
+  ],
+  "success_rate": {
+    "backend": "100% - 8/8 pytest tests passed",
+    "frontend": "100% - All UI components and interactions working"
+  },
+  "test_credentials": {
+    "dirigente": {"username": "dirigente", "password": "string"}
+  },
+  "seed_data_existing": {
+    "permuta_1": {
+      "cliente": "Rosss",
+      "descrizione": "Apart",
+      "proprieta": {
+        "venduto": true,
+        "acquirente": "Mario Bianchi",
+        "prezzo_vendita": 200000,
+        "acconto": 20000,
+        "numero_rate": 6,
+        "rate_pagate": 2,
+        "rate_da_pagare": 4
+      }
+    },
+    "permuta_2": {
+      "cliente": "Mario Rossi",
+      "descrizione": "Permuta appartamento",
+      "proprieta": {
+        "venduto": true,
+        "acquirente": "TEST_Luigi Verdi",
+        "prezzo_vendita": 50000,
+        "acconto": 5000,
+        "numero_rate": 3,
+        "note": "Created during backend testing"
+      }
+    }
+  },
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Vendita Appartamento con Rate feature is fully functional. Test data: Rosss-Apart (Mario Bianchi, 6 rate €30k each, 2 paid), Mario Rossi (TEST_Luigi Verdi, 3 rate €15k each, created by test). Backend endpoints: PUT /api/permute/{id}/proprieta/{id}/vendita-rate for creating sale with installment plan, PUT /api/permute/{id}/proprieta/{id}/rate/{rata_id}/paga for marking rate as paid. Both automatically register in cassa. Scadenzario GET /api/scadenzario returns rate_permute array with badge status."
+}

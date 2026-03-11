@@ -312,7 +312,7 @@ const ScadenzarioPage = () => {
           <Card className="bg-white dark:bg-slate-900">
             <CardHeader>
               <CardTitle className="font-barlow uppercase text-purple-600">
-                Rate Permute da Incassare
+                Rate Appartamenti da Incassare
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -322,28 +322,60 @@ const ScadenzarioPage = () => {
                 <div className="space-y-2">
                   {rate_permute.map((r, idx) => (
                     <div 
-                      key={idx} 
-                      className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800 rounded-lg cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700"
+                      key={r.rata_id || idx} 
+                      className={`flex items-center justify-between p-3 rounded-lg cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 ${
+                        r.in_ritardo ? 'bg-red-50 dark:bg-red-900/20' : 
+                        (r.giorni_scadenza && r.giorni_scadenza <= 7) ? 'bg-amber-50 dark:bg-amber-900/20' : 
+                        'bg-slate-50 dark:bg-slate-800'
+                      }`}
                       onClick={() => navigate('/cassa')}
                     >
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 bg-purple-100 text-purple-600 rounded-full flex items-center justify-center">
+                        <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
+                          r.in_ritardo ? 'bg-red-100 text-red-600' :
+                          (r.giorni_scadenza && r.giorni_scadenza <= 7) ? 'bg-amber-100 text-amber-600' :
+                          'bg-purple-100 text-purple-600'
+                        }`}>
                           <Home className="w-5 h-5" />
                         </div>
                         <div>
-                          <p className="font-medium">{r.descrizione}</p>
-                          <p className="text-sm text-slate-500">{r.cliente}</p>
+                          <p className="font-medium">
+                            Rata {r.numero_rata}/{r.totale_rate}
+                            {r.indirizzo && ` - ${r.indirizzo}`}
+                          </p>
+                          <p className="text-sm text-slate-500">{r.acquirente}</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-4">
                         <div className="text-right">
-                          <p className="font-barlow font-bold text-purple-600">
-                            €{r.rimanente.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                          <p className={`font-barlow font-bold ${
+                            r.in_ritardo ? 'text-red-600' : 'text-purple-600'
+                          }`}>
+                            {r.valuta || '€'}{(r.importo || 0).toLocaleString('it-IT', { minimumFractionDigits: 2 })}
                           </p>
-                          <p className="text-xs text-slate-500">
-                            Rate: {r.rate_pagate}/{r.numero_rate}
-                          </p>
+                          {r.scadenza && (
+                            <p className={`text-xs ${
+                              r.in_ritardo ? 'text-red-500 font-semibold' : 
+                              (r.giorni_scadenza && r.giorni_scadenza <= 7) ? 'text-amber-600' :
+                              'text-slate-500'
+                            }`}>
+                              {r.in_ritardo ? `SCADUTA (${Math.abs(r.giorni_scadenza)} gg)` : 
+                               (r.giorni_scadenza && r.giorni_scadenza <= 7) ? `In ${r.giorni_scadenza} giorni` :
+                               `Scade: ${r.scadenza}`}
+                            </p>
+                          )}
                         </div>
+                        <Badge 
+                          className={
+                            r.in_ritardo ? 'bg-red-500 text-white' : 
+                            (r.giorni_scadenza && r.giorni_scadenza <= 7) ? 'bg-amber-500 text-white' :
+                            'bg-purple-100 text-purple-700'
+                          }
+                        >
+                          {r.in_ritardo ? 'In Ritardo' : 
+                           (r.giorni_scadenza && r.giorni_scadenza <= 7) ? 'In Scadenza' :
+                           'Da Pagare'}
+                        </Badge>
                         <ChevronRight className="w-4 h-4 text-slate-400" />
                       </div>
                     </div>
