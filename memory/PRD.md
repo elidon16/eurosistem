@@ -195,6 +195,14 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
   - ✅ Endpoint CRON per controlli giornalieri automatici
   - ✅ Notifiche push al Direttore Generale
   - ✅ Pagina Alert aggiornata con nuove icone e tipi
+- [x] **Feature: Preventivi Automatici con IA** - COMPLETATO 2026-03-11
+  - ✅ Pulsante "Genera con IA" nella pagina Preventivi
+  - ✅ Chat per descrivere lavoro in italiano/albanese
+  - ✅ Analisi preventivi passati + catalogo prodotti + ore operai
+  - ✅ Generazione automatica con materiali, quantità, prezzi e manodopera
+  - ✅ Anteprima preventivo con totali IVA inclusa
+  - ✅ Applicazione al form di creazione per modifiche pre-salvataggio
+  - ✅ Testing agent: 100% pass rate
 - [ ] Diario Digitale Cantiere (DDA) - ore macchina, meteo (frontend incompleto)
 - [ ] Dossier Ispezione PDF - per controlli albanesi
 - [ ] Gestione Subappalti - SAL passivi, documentazione

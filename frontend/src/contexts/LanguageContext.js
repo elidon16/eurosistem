@@ -61,6 +61,8 @@ const translations = {
     
     // Preventivi
     new_preventivo: "Nuovo Preventivo",
+    generate_with_ai: "Genera con IA",
+    generate_preventivo_ai: "Genera Preventivo con IA",
     preventivo_created: "Preventivo creato",
     preventivo_title_placeholder: "es. Impianto elettrico appartamento",
     preventivo_description_placeholder: "Descrizione dettagliata del lavoro...",
