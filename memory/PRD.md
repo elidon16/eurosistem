@@ -187,6 +187,14 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 ### P1 - Alta Priorità
 - [x] **Bug**: Articoli preventivo non mostrati in dettaglio cantiere - RISOLTO 2026-03-11
 - [x] **Bug**: ProdottoResponse cost_price validation error - RISOLTO 2026-03-11
+- [x] **Feature: Alert Intelligenti Automatici** - COMPLETATO 2026-03-11
+  - ✅ Budget cantiere > 80% → Alert ALTA PRIORITÀ "Budget quasi esaurito"
+  - ✅ Fattura non pagata > 30 giorni → Alert ALTA PRIORITÀ "Cliente in ritardo"
+  - ✅ Stock sotto minimo (5 unità) → Alert AVVISO "Stock in esaurimento"
+  - ✅ Operaio assegnato senza check-in → Alert AVVISO "Operaio assente"
+  - ✅ Endpoint CRON per controlli giornalieri automatici
+  - ✅ Notifiche push al Direttore Generale
+  - ✅ Pagina Alert aggiornata con nuove icone e tipi
 - [ ] Diario Digitale Cantiere (DDA) - ore macchina, meteo (frontend incompleto)
 - [ ] Dossier Ispezione PDF - per controlli albanesi
 - [ ] Gestione Subappalti - SAL passivi, documentazione
