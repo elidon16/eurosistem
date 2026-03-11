@@ -3210,6 +3210,326 @@ async def export_fattura_excel(fattura_id: str, user: dict = Depends(require_rol
         headers={"Content-Disposition": f"attachment; filename=Fattura_{fattura.get('number', fattura_id)}.xlsx"}
     )
 
+@api_router.get("/fatture/{fattura_id}/export/pdf-albanese")
+async def export_fattura_pdf_albanese(fattura_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Export invoice as PDF in Albanian fiscal format (FATURE TATIMORE SHITJE)"""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib import colors
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+    from reportlab.lib.units import cm, mm
+    
+    fattura = await db.fatture.find_one({"id": fattura_id}, {"_id": 0})
+    if not fattura:
+        raise HTTPException(status_code=404, detail="Fattura non trovata")
+    
+    # Get company config
+    company_config = await db.config.find_one({"key": "company"}, {"_id": 0})
+    company = company_config.get("data", {}) if company_config else {}
+    company_name = company.get("name", "EURO SISTEM SHPK")
+    company_nipt = company.get("nipt", "L37315001F")
+    company_address = company.get("address", "Shkoder")
+    company_phone = company.get("phone", "")
+    
+    # Get exchange rate
+    rate_config = await db.config.find_one({"key": "exchange_rate"}, {"_id": 0})
+    exchange_rate = rate_config.get("rate", 100) if rate_config else 100
+    
+    # Get bank accounts
+    banks = await db.bank_accounts.find({}, {"_id": 0}).to_list(20)
+    
+    # Create PDF in memory
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=0.8*cm, rightMargin=0.8*cm, topMargin=0.8*cm, bottomMargin=0.8*cm)
+    
+    styles = getSampleStyleSheet()
+    elements = []
+    
+    # Custom styles
+    title_style = ParagraphStyle('Title', parent=styles['Heading1'], fontSize=14, fontName='Helvetica-Bold', alignment=1, spaceAfter=5)
+    header_style = ParagraphStyle('Header', parent=styles['Normal'], fontSize=8)
+    small_style = ParagraphStyle('Small', parent=styles['Normal'], fontSize=7)
+    bold_small = ParagraphStyle('BoldSmall', parent=styles['Normal'], fontSize=8, fontName='Helvetica-Bold')
+    tiny_style = ParagraphStyle('Tiny', parent=styles['Normal'], fontSize=6)
+    
+    # ==== HEADER ====
+    fattura_num = fattura.get('number', '')
+    fattura_date = fattura.get('created_at', '')[:10] if fattura.get('created_at') else ''
+    
+    header_data = [
+        [
+            Paragraph(f"<b>{company_name}</b>", bold_small),
+            Paragraph("<b>FATURE TATIMORE SHITJE</b>", title_style),
+            ''
+        ],
+        [
+            '',
+            '',
+            Paragraph(f"NR. SERIAL: <b>{fattura.get('serial_number', fattura_num[:4] if fattura_num else '0001')}</b>", small_style)
+        ],
+        [
+            '',
+            '',
+            Paragraph(f"NR. i FATURES: <b>{fattura_num}</b>", small_style)
+        ],
+        [
+            '',
+            '',
+            Paragraph(f"DATA: <b>{fattura_date}</b>", small_style)
+        ]
+    ]
+    
+    header_table = Table(header_data, colWidths=[5*cm, 9*cm, 5*cm])
+    header_table.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('ALIGN', (1, 0), (1, 0), 'CENTER'),
+        ('ALIGN', (2, 0), (2, -1), 'RIGHT'),
+    ]))
+    elements.append(header_table)
+    elements.append(Spacer(1, 0.3*cm))
+    
+    # ==== SHITESI / BLERESI / TRANSPORTUESI ====
+    client_name = fattura.get('client_name', '')
+    client_address = fattura.get('client_address', '')
+    client_vat = fattura.get('client_vat', '')
+    client_phone = fattura.get('client_phone', '')
+    
+    # Seller box
+    seller_data = [
+        [Paragraph("<b>SHITESI (Emri i Shitesit):</b>", bold_small)],
+        [Paragraph(f"Emri: {company_name}", small_style)],
+        [Paragraph(f"NIPT: {company_nipt}", small_style)],
+        [Paragraph(f"ADRESA: {company_address}", small_style)],
+        [Paragraph(f"TEL: {company_phone}", small_style)],
+    ]
+    
+    # Buyer box
+    buyer_data = [
+        [Paragraph("<b>BLERESI:</b>", bold_small)],
+        [Paragraph(f"Emri: {client_name}", small_style)],
+        [Paragraph(f"NIPT: {client_vat}", small_style)],
+        [Paragraph(f"ADRESA: {client_address}", small_style)],
+        [Paragraph(f"TEL: {client_phone}", small_style)],
+    ]
+    
+    # Transporter box
+    transporter_data = [
+        [Paragraph("<b>TRANSPORTUESI:</b>", bold_small)],
+        [Paragraph(f"ADRESA: {fattura.get('transporter_address', '')}", small_style)],
+        [Paragraph(f"NIPT: {fattura.get('transporter_nipt', '')}", small_style)],
+        [Paragraph(f"TARGA E MJETIT: {fattura.get('transporter_plate', '')}", small_style)],
+        [Paragraph(f"ORA E FURNIZIMIT: {fattura.get('delivery_time', '')}", small_style)],
+    ]
+    
+    seller_table = Table(seller_data, colWidths=[6*cm])
+    seller_table.setStyle(TableStyle([
+        ('BOX', (0, 0), (-1, -1), 0.5, colors.black),
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#E8E8E8')),
+        ('PADDING', (0, 0), (-1, -1), 3),
+    ]))
+    
+    buyer_table = Table(buyer_data, colWidths=[6*cm])
+    buyer_table.setStyle(TableStyle([
+        ('BOX', (0, 0), (-1, -1), 0.5, colors.black),
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#E8E8E8')),
+        ('PADDING', (0, 0), (-1, -1), 3),
+    ]))
+    
+    transporter_table = Table(transporter_data, colWidths=[6*cm])
+    transporter_table.setStyle(TableStyle([
+        ('BOX', (0, 0), (-1, -1), 0.5, colors.black),
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#E8E8E8')),
+        ('PADDING', (0, 0), (-1, -1), 3),
+    ]))
+    
+    # Combine seller/buyer/transporter in a row
+    info_table = Table([[seller_table, buyer_table, transporter_table]], colWidths=[6.3*cm, 6.3*cm, 6.3*cm])
+    info_table.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+    ]))
+    elements.append(info_table)
+    elements.append(Spacer(1, 0.3*cm))
+    
+    # ==== ITEMS TABLE ====
+    items_header = ['NR', 'Kodi', 'Pershkrimi i mallit', 'Njesi', 'Sasia', 'Cmimi pa TVSH', 'Vlefta pa TVSH', 'Vlefta e TVSH', 'Vlefta me TVSH']
+    items_data = [items_header]
+    
+    subtotal_eur = 0
+    tax_total_eur = 0
+    
+    tax_rate = fattura.get('tax_rate', 20) / 100
+    
+    for idx, item in enumerate(fattura.get('items', []), 1):
+        qty = item.get('quantity', 0)
+        unit_price = item.get('unit_price', 0)
+        value_no_vat = qty * unit_price
+        vat_value = value_no_vat * tax_rate
+        value_with_vat = value_no_vat + vat_value
+        
+        subtotal_eur += value_no_vat
+        tax_total_eur += vat_value
+        
+        items_data.append([
+            str(idx),
+            item.get('code', ''),
+            item.get('description', '')[:40],
+            item.get('unit', 'pz'),
+            f"{qty:,.2f}",
+            f"{unit_price:,.5f}",
+            f"{value_no_vat:,.2f}",
+            f"{vat_value:,.2f}",
+            f"{value_with_vat:,.2f}"
+        ])
+    
+    items_table = Table(items_data, colWidths=[0.7*cm, 2*cm, 4*cm, 1.2*cm, 1.5*cm, 2*cm, 2.2*cm, 2*cm, 2.2*cm])
+    items_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#333333')),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, -1), 7),
+        ('ALIGN', (0, 0), (0, -1), 'CENTER'),
+        ('ALIGN', (3, 0), (-1, -1), 'RIGHT'),
+        ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
+        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#F5F5F5')]),
+        ('PADDING', (0, 0), (-1, -1), 3),
+    ]))
+    elements.append(items_table)
+    
+    # ==== ZBRITJE (Discount) ====
+    discount = fattura.get('discount', 0)
+    if discount > 0:
+        discount_data = [['ZBRITJE (Sconto):', f"-{discount:,.2f} EUR"]]
+        discount_table = Table(discount_data, colWidths=[15*cm, 3.8*cm])
+        discount_table.setStyle(TableStyle([
+            ('ALIGN', (1, 0), (1, 0), 'RIGHT'),
+            ('FONTSIZE', (0, 0), (-1, -1), 8),
+        ]))
+        elements.append(discount_table)
+    
+    # ==== TOTALS ====
+    total_eur = subtotal_eur + tax_total_eur - discount
+    subtotal_lek = subtotal_eur * exchange_rate
+    tax_total_lek = tax_total_eur * exchange_rate
+    total_lek = total_eur * exchange_rate
+    
+    elements.append(Spacer(1, 0.2*cm))
+    
+    totals_data = [
+        [f"Kursi: EUR = {exchange_rate:.2f}", 'TOTALI EUR', f"{subtotal_eur:,.2f}", f"{tax_total_eur:,.2f}", f"{total_eur:,.2f}"],
+        ['', 'TOTALI LEK', f"{subtotal_lek:,.2f}", f"{tax_total_lek:,.2f}", f"{total_lek:,.2f}"],
+    ]
+    
+    totals_header = ['', '', 'Vlefta pa TVSH', 'Vlefta e TVSH', 'Vlefta me TVSH']
+    
+    totals_table = Table([totals_header] + totals_data, colWidths=[5*cm, 3*cm, 3.5*cm, 3*cm, 4.3*cm])
+    totals_table.setStyle(TableStyle([
+        ('BACKGROUND', (1, 0), (-1, 0), colors.HexColor('#666666')),
+        ('TEXTCOLOR', (1, 0), (-1, 0), colors.white),
+        ('FONTNAME', (0, 0), (-1, -1), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, -1), 8),
+        ('ALIGN', (2, 0), (-1, -1), 'RIGHT'),
+        ('GRID', (1, 0), (-1, -1), 0.5, colors.black),
+        ('PADDING', (0, 0), (-1, -1), 4),
+    ]))
+    elements.append(totals_table)
+    
+    # ==== NGA TE CILTA Section ====
+    elements.append(Spacer(1, 0.2*cm))
+    nga_data = [
+        ['Nga te cilta:', '', ''],
+        ['Furnizime te tatueshme:', f"{subtotal_lek:,.2f} LEK", ''],
+        ['Furnizime te patatueshme:', '0.00 LEK', ''],
+    ]
+    nga_table = Table(nga_data, colWidths=[5*cm, 4*cm, 9.8*cm])
+    nga_table.setStyle(TableStyle([
+        ('FONTSIZE', (0, 0), (-1, -1), 7),
+        ('FONTNAME', (0, 0), (0, 0), 'Helvetica-Bold'),
+    ]))
+    elements.append(nga_table)
+    
+    # ==== PAYMENT INFO ====
+    payment_due = fattura.get('payment_due_date', fattura.get('scadenza_pagamento', ''))
+    payment_method = fattura.get('payment_method', 'NONCASH')
+    
+    payment_data = [[
+        Paragraph(f"Pagesa te kryhet brenda <b>{payment_due}</b>", small_style),
+        Paragraph(f"<b>{payment_method.upper()}</b>", bold_small)
+    ]]
+    payment_table = Table(payment_data, colWidths=[10*cm, 8.8*cm])
+    payment_table.setStyle(TableStyle([
+        ('ALIGN', (1, 0), (1, 0), 'RIGHT'),
+    ]))
+    elements.append(payment_table)
+    elements.append(Spacer(1, 0.3*cm))
+    
+    # ==== SIGNATURES ====
+    sig_data = [
+        [
+            Paragraph("<b>BLERESI</b><br/>(Emer, Mbiemer, Nenshkrim)", small_style),
+            Paragraph("<b>TRANSPORTUESI</b><br/>(Emer, Mbiemer, Nenshkrim)", small_style),
+            Paragraph("<b>SHITESI</b><br/>(Emer, Mbiemer, Nenshkrim, Vula)", small_style)
+        ],
+        ['_' * 25, '_' * 25, '_' * 25]
+    ]
+    sig_table = Table(sig_data, colWidths=[6.3*cm, 6.3*cm, 6.3*cm])
+    sig_table.setStyle(TableStyle([
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('PADDING', (0, 0), (-1, -1), 5),
+    ]))
+    elements.append(sig_table)
+    elements.append(Spacer(1, 0.2*cm))
+    
+    # ==== FISCAL CODES ====
+    fiscal_data = [
+        [
+            Paragraph(f"Vendi i ushtrimit te biznesit: <b>{fattura.get('vendi_ushtrimit', 'N/A')}</b>", tiny_style),
+            Paragraph(f"Operatori: <b>{fattura.get('operatori', 'N/A')}</b>", tiny_style),
+        ],
+        [
+            Paragraph(f"NSLF: <b>{fattura.get('nslf', 'N/A')}</b>", tiny_style),
+            Paragraph(f"NIVF: <b>{fattura.get('nivf', 'N/A')}</b>", tiny_style),
+        ]
+    ]
+    fiscal_table = Table(fiscal_data, colWidths=[9.4*cm, 9.4*cm])
+    elements.append(fiscal_table)
+    elements.append(Spacer(1, 0.3*cm))
+    
+    # ==== BANK ACCOUNTS ====
+    if banks:
+        bank_header = ['BANKA', 'NR.LLOG. LEK', 'IBAN LEK', 'NR.LLOG. EUR', 'IBAN EUR']
+        bank_data = [bank_header]
+        for bank in banks:
+            bank_data.append([
+                bank.get('nome_banca', ''),
+                bank.get('nr_conto_lek', ''),
+                bank.get('iban_lek', ''),
+                bank.get('nr_conto_eur', ''),
+                bank.get('iban_eur', '')
+            ])
+        
+        bank_table = Table(bank_data, colWidths=[3*cm, 2.5*cm, 4.5*cm, 2.5*cm, 5.3*cm])
+        bank_table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#333333')),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, -1), 6),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
+            ('PADDING', (0, 0), (-1, -1), 2),
+            ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#F8F8F8')]),
+        ]))
+        elements.append(bank_table)
+    
+    # Build PDF
+    doc.build(elements)
+    buffer.seek(0)
+    
+    return StreamingResponse(
+        buffer,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename=Fatura_Tatimore_{fattura.get('number', fattura_id)}.pdf"}
+    )
+
 @api_router.put("/fatture/{fattura_id}/status")
 async def update_fattura_status(fattura_id: str, status: str, user: dict = Depends(require_role("dirigente", "finanze"))):
     # Solo dirigente può cambiare a paid/klering direttamente
@@ -3552,6 +3872,73 @@ async def set_company_config(data: dict, user: dict = Depends(require_role("diri
         upsert=True
     )
     return {"message": "Configurazione salvata"}
+
+# ============ BANK ACCOUNTS MANAGEMENT ============
+
+class BankAccountCreate(BaseModel):
+    nome_banca: str
+    nr_conto_lek: Optional[str] = None
+    iban_lek: Optional[str] = None
+    nr_conto_eur: Optional[str] = None
+    iban_eur: Optional[str] = None
+
+class BankAccountResponse(BaseModel):
+    id: str
+    nome_banca: str
+    nr_conto_lek: Optional[str] = None
+    iban_lek: Optional[str] = None
+    nr_conto_eur: Optional[str] = None
+    iban_eur: Optional[str] = None
+    created_at: str
+
+@api_router.get("/config/banks", response_model=List[BankAccountResponse])
+async def get_bank_accounts(user: dict = Depends(get_current_user)):
+    """Get all configured bank accounts"""
+    banks = await db.bank_accounts.find({}, {"_id": 0}).to_list(50)
+    return banks
+
+@api_router.post("/config/banks", response_model=BankAccountResponse)
+async def create_bank_account(data: BankAccountCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Create a new bank account"""
+    bank = {
+        "id": str(uuid.uuid4()),
+        "nome_banca": data.nome_banca,
+        "nr_conto_lek": data.nr_conto_lek,
+        "iban_lek": data.iban_lek,
+        "nr_conto_eur": data.nr_conto_eur,
+        "iban_eur": data.iban_eur,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.bank_accounts.insert_one(bank)
+    bank.pop("_id", None)
+    return bank
+
+@api_router.put("/config/banks/{bank_id}", response_model=BankAccountResponse)
+async def update_bank_account(bank_id: str, data: BankAccountCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Update a bank account"""
+    result = await db.bank_accounts.update_one(
+        {"id": bank_id},
+        {"$set": {
+            "nome_banca": data.nome_banca,
+            "nr_conto_lek": data.nr_conto_lek,
+            "iban_lek": data.iban_lek,
+            "nr_conto_eur": data.nr_conto_eur,
+            "iban_eur": data.iban_eur
+        }}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Banca non trovata")
+    
+    bank = await db.bank_accounts.find_one({"id": bank_id}, {"_id": 0})
+    return bank
+
+@api_router.delete("/config/banks/{bank_id}")
+async def delete_bank_account(bank_id: str, user: dict = Depends(require_role("dirigente"))):
+    """Delete a bank account"""
+    result = await db.bank_accounts.delete_one({"id": bank_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Banca non trovata")
+    return {"message": "Banca eliminata"}
 
 # ============ FIXED COSTS ============
 
@@ -6805,6 +7192,254 @@ async def update_fattura_acquisto_status(fattura_id: str, status: str, user: dic
         raise HTTPException(status_code=404, detail="Fattura acquisto non trovata")
     
     return {"message": f"Stato aggiornato a {status}"}
+
+@api_router.get("/fatture-acquisto/{fattura_id}/export/pdf-albanese")
+async def export_fattura_acquisto_pdf_albanese(fattura_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Export purchase invoice as PDF in Albanian fiscal format (FATURE TATIMORE BLERJE)"""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib import colors
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+    from reportlab.lib.units import cm
+    
+    fattura = await db.fatture_acquisto.find_one({"id": fattura_id}, {"_id": 0})
+    if not fattura:
+        raise HTTPException(status_code=404, detail="Fattura acquisto non trovata")
+    
+    # Get company config (buyer)
+    company_config = await db.config.find_one({"key": "company"}, {"_id": 0})
+    company = company_config.get("data", {}) if company_config else {}
+    company_name = company.get("name", "EURO SISTEM SHPK")
+    company_nipt = company.get("nipt", "L37315001F")
+    company_address = company.get("address", "Shkoder")
+    company_phone = company.get("phone", "")
+    
+    # Get supplier info
+    fornitore = None
+    if fattura.get('fornitore_id'):
+        fornitore = await db.fornitori.find_one({"id": fattura['fornitore_id']}, {"_id": 0})
+    
+    supplier_name = fornitore.get('name', fattura.get('fornitore_nome', '')) if fornitore else fattura.get('fornitore_nome', '')
+    supplier_nipt = fornitore.get('vat_number', fattura.get('fornitore_nipt', '')) if fornitore else fattura.get('fornitore_nipt', '')
+    supplier_address = fornitore.get('address', fattura.get('fornitore_address', '')) if fornitore else fattura.get('fornitore_address', '')
+    supplier_phone = fornitore.get('phone', '') if fornitore else ''
+    
+    # Get exchange rate
+    rate_config = await db.config.find_one({"key": "exchange_rate"}, {"_id": 0})
+    exchange_rate = rate_config.get("rate", 100) if rate_config else 100
+    
+    # Create PDF
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=0.8*cm, rightMargin=0.8*cm, topMargin=0.8*cm, bottomMargin=0.8*cm)
+    
+    styles = getSampleStyleSheet()
+    elements = []
+    
+    # Custom styles
+    title_style = ParagraphStyle('Title', parent=styles['Heading1'], fontSize=14, fontName='Helvetica-Bold', alignment=1, spaceAfter=5)
+    small_style = ParagraphStyle('Small', parent=styles['Normal'], fontSize=7)
+    bold_small = ParagraphStyle('BoldSmall', parent=styles['Normal'], fontSize=8, fontName='Helvetica-Bold')
+    tiny_style = ParagraphStyle('Tiny', parent=styles['Normal'], fontSize=6)
+    
+    # ==== HEADER ====
+    fattura_num = fattura.get('numero_fattura', '')
+    fattura_date = fattura.get('data_fattura', '')
+    
+    header_data = [
+        [
+            Paragraph(f"<b>{supplier_name}</b>", bold_small),
+            Paragraph("<b>FATURE TATIMORE BLERJE</b>", title_style),
+            ''
+        ],
+        [
+            Paragraph(f"NIPT: {supplier_nipt}", small_style),
+            '',
+            Paragraph(f"NR. i FATURES: <b>{fattura_num}</b>", small_style)
+        ],
+        [
+            Paragraph(f"Adresa: {supplier_address}", small_style),
+            '',
+            Paragraph(f"DATA: <b>{fattura_date}</b>", small_style)
+        ]
+    ]
+    
+    header_table = Table(header_data, colWidths=[5*cm, 9*cm, 5*cm])
+    header_table.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('ALIGN', (1, 0), (1, 0), 'CENTER'),
+        ('ALIGN', (2, 0), (2, -1), 'RIGHT'),
+    ]))
+    elements.append(header_table)
+    elements.append(Spacer(1, 0.3*cm))
+    
+    # ==== SHITESI / BLERESI ====
+    seller_data = [
+        [Paragraph("<b>SHITESI (Fornitore):</b>", bold_small)],
+        [Paragraph(f"Emri: {supplier_name}", small_style)],
+        [Paragraph(f"NIPT: {supplier_nipt}", small_style)],
+        [Paragraph(f"ADRESA: {supplier_address}", small_style)],
+        [Paragraph(f"TEL: {supplier_phone}", small_style)],
+    ]
+    
+    buyer_data = [
+        [Paragraph("<b>BLERESI (Noi):</b>", bold_small)],
+        [Paragraph(f"Emri: {company_name}", small_style)],
+        [Paragraph(f"NIPT: {company_nipt}", small_style)],
+        [Paragraph(f"ADRESA: {company_address}", small_style)],
+        [Paragraph(f"TEL: {company_phone}", small_style)],
+    ]
+    
+    seller_table = Table(seller_data, colWidths=[9*cm])
+    seller_table.setStyle(TableStyle([
+        ('BOX', (0, 0), (-1, -1), 0.5, colors.black),
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#E8E8E8')),
+        ('PADDING', (0, 0), (-1, -1), 3),
+    ]))
+    
+    buyer_table = Table(buyer_data, colWidths=[9*cm])
+    buyer_table.setStyle(TableStyle([
+        ('BOX', (0, 0), (-1, -1), 0.5, colors.black),
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#E8E8E8')),
+        ('PADDING', (0, 0), (-1, -1), 3),
+    ]))
+    
+    info_table = Table([[seller_table, buyer_table]], colWidths=[9.4*cm, 9.4*cm])
+    info_table.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'TOP')]))
+    elements.append(info_table)
+    elements.append(Spacer(1, 0.3*cm))
+    
+    # ==== ITEMS TABLE ====
+    items_header = ['NR', 'Kodi', 'Pershkrimi i mallit', 'Njesi', 'Sasia', 'Cmimi pa TVSH', 'Vlefta pa TVSH', 'Vlefta e TVSH', 'Vlefta me TVSH']
+    items_data = [items_header]
+    
+    subtotal_eur = 0
+    tax_total_eur = 0
+    tax_rate = 0.20  # Default 20%
+    
+    for idx, item in enumerate(fattura.get('items', []), 1):
+        qty = item.get('quantity', item.get('quantita', 0))
+        unit_price = item.get('unit_price', item.get('prezzo_unitario', 0))
+        value_no_vat = qty * unit_price
+        vat_value = value_no_vat * tax_rate
+        value_with_vat = value_no_vat + vat_value
+        
+        subtotal_eur += value_no_vat
+        tax_total_eur += vat_value
+        
+        items_data.append([
+            str(idx),
+            item.get('code', item.get('codice', '')),
+            item.get('description', item.get('descrizione', ''))[:40],
+            item.get('unit', item.get('unita', 'pz')),
+            f"{qty:,.2f}",
+            f"{unit_price:,.5f}",
+            f"{value_no_vat:,.2f}",
+            f"{vat_value:,.2f}",
+            f"{value_with_vat:,.2f}"
+        ])
+    
+    # If no items but we have total
+    if len(items_data) == 1 and fattura.get('importo_totale'):
+        total = fattura.get('importo_totale', 0)
+        subtotal_eur = total / 1.20  # Assume 20% VAT included
+        tax_total_eur = total - subtotal_eur
+        items_data.append([
+            '1',
+            '',
+            fattura.get('descrizione', 'Materiali/Servizi'),
+            'pz',
+            '1',
+            f"{subtotal_eur:,.2f}",
+            f"{subtotal_eur:,.2f}",
+            f"{tax_total_eur:,.2f}",
+            f"{total:,.2f}"
+        ])
+    
+    items_table = Table(items_data, colWidths=[0.7*cm, 2*cm, 4*cm, 1.2*cm, 1.5*cm, 2*cm, 2.2*cm, 2*cm, 2.2*cm])
+    items_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#333333')),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, -1), 7),
+        ('ALIGN', (0, 0), (0, -1), 'CENTER'),
+        ('ALIGN', (3, 0), (-1, -1), 'RIGHT'),
+        ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
+        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#F5F5F5')]),
+        ('PADDING', (0, 0), (-1, -1), 3),
+    ]))
+    elements.append(items_table)
+    
+    # ==== TOTALS ====
+    total_eur = subtotal_eur + tax_total_eur
+    subtotal_lek = subtotal_eur * exchange_rate
+    tax_total_lek = tax_total_eur * exchange_rate
+    total_lek = total_eur * exchange_rate
+    
+    elements.append(Spacer(1, 0.2*cm))
+    
+    totals_header = ['', '', 'Vlefta pa TVSH', 'Vlefta e TVSH', 'Vlefta me TVSH']
+    totals_data = [
+        [f"Kursi: EUR = {exchange_rate:.2f}", 'TOTALI EUR', f"{subtotal_eur:,.2f}", f"{tax_total_eur:,.2f}", f"{total_eur:,.2f}"],
+        ['', 'TOTALI LEK', f"{subtotal_lek:,.2f}", f"{tax_total_lek:,.2f}", f"{total_lek:,.2f}"],
+    ]
+    
+    totals_table = Table([totals_header] + totals_data, colWidths=[5*cm, 3*cm, 3.5*cm, 3*cm, 4.3*cm])
+    totals_table.setStyle(TableStyle([
+        ('BACKGROUND', (1, 0), (-1, 0), colors.HexColor('#666666')),
+        ('TEXTCOLOR', (1, 0), (-1, 0), colors.white),
+        ('FONTNAME', (0, 0), (-1, -1), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, -1), 8),
+        ('ALIGN', (2, 0), (-1, -1), 'RIGHT'),
+        ('GRID', (1, 0), (-1, -1), 0.5, colors.black),
+        ('PADDING', (0, 0), (-1, -1), 4),
+    ]))
+    elements.append(totals_table)
+    
+    # ==== PAYMENT INFO ====
+    payment_due = fattura.get('scadenza_pagamento', '')
+    payment_status = fattura.get('status', 'pending')
+    status_text = 'PAGATA' if payment_status == 'paid' else 'DA PAGARE'
+    
+    elements.append(Spacer(1, 0.3*cm))
+    payment_data = [[
+        Paragraph(f"Scadenza pagamento: <b>{payment_due}</b>", small_style),
+        Paragraph(f"Stato: <b>{status_text}</b>", bold_small)
+    ]]
+    payment_table = Table(payment_data, colWidths=[10*cm, 8.8*cm])
+    payment_table.setStyle(TableStyle([('ALIGN', (1, 0), (1, 0), 'RIGHT')]))
+    elements.append(payment_table)
+    
+    # ==== SIGNATURES ====
+    elements.append(Spacer(1, 0.5*cm))
+    sig_data = [
+        [
+            Paragraph("<b>FORNITORE</b><br/>(Firma)", small_style),
+            Paragraph("<b>RICEVENTE</b><br/>(Firma)", small_style),
+        ],
+        ['_' * 30, '_' * 30]
+    ]
+    sig_table = Table(sig_data, colWidths=[9.4*cm, 9.4*cm])
+    sig_table.setStyle(TableStyle([
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('PADDING', (0, 0), (-1, -1), 5),
+    ]))
+    elements.append(sig_table)
+    
+    # ==== NOTES ====
+    if fattura.get('note'):
+        elements.append(Spacer(1, 0.3*cm))
+        elements.append(Paragraph(f"<b>Note:</b> {fattura.get('note', '')}", small_style))
+    
+    # Build PDF
+    doc.build(elements)
+    buffer.seek(0)
+    
+    return StreamingResponse(
+        buffer,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename=Fatura_Blerje_{fattura.get('numero_fattura', fattura_id)}.pdf"}
+    )
 
 @api_router.post("/fatture-acquisto/{fattura_id}/registra-pagamento")
 async def registra_pagamento_fattura_acquisto(

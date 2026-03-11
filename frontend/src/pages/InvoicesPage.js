@@ -362,6 +362,26 @@ const InvoicesPage = () => {
     }
   };
 
+  const exportPDFAlbanese = async (fatturaId, numero) => {
+    try {
+      const response = await axios.get(`${API}/fatture/${fatturaId}/export/pdf-albanese`, {
+        responseType: 'blob'
+      });
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `Fatura_Tatimore_${numero || fatturaId}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      toast.success('Fatura Tatimore PDF scaricata');
+    } catch (err) {
+      console.error('PDF Albanian export error:', err);
+      toast.error('Errore export PDF Albanese');
+    }
+  };
+
   const exportExcel = async (fatturaId) => {
     try {
       const response = await axios.get(`${API}/fatture/${fatturaId}/export/excel`, {
@@ -854,6 +874,10 @@ const InvoicesPage = () => {
                       
                       <Button size="sm" variant="outline" onClick={() => exportPDF(fattura.id)} title="PDF">
                         <Download className="w-4 h-4" />
+                      </Button>
+                      
+                      <Button size="sm" variant="outline" onClick={() => exportPDFAlbanese(fattura.id, fattura.number)} title="Fatura Tatimore (AL)" className="text-blue-600 border-blue-300">
+                        <FileText className="w-4 h-4" />
                       </Button>
                       
                       <Button size="sm" variant="outline" onClick={() => exportExcel(fattura.id)} title="Excel">

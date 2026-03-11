@@ -13,7 +13,7 @@ import { Select as ShadcnSelect, SelectContent, SelectItem, SelectTrigger, Selec
 import ReactSelect from 'react-select';
 import { 
   FileText, Plus, Search, Eye, Trash2, Upload, Building2, Warehouse, 
-  Euro, Calendar, CheckCircle, Clock, XCircle, Send, Split, Copy
+  Euro, Calendar, CheckCircle, Clock, XCircle, Send, Split, Copy, Download
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -146,6 +146,26 @@ const PurchaseInvoicesPage = () => {
       ...formData,
       items: formData.items.filter((_, i) => i !== index)
     });
+  };
+
+  const exportPDFAlbanese = async (fatturaId, numero) => {
+    try {
+      const response = await axios.get(`${API}/fatture-acquisto/${fatturaId}/export/pdf-albanese`, {
+        responseType: 'blob'
+      });
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `Fatura_Blerje_${numero || fatturaId}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      toast.success('Fatura Blerje PDF scaricata');
+    } catch (err) {
+      console.error('PDF Albanian export error:', err);
+      toast.error('Errore export PDF');
+    }
   };
 
   const updateItem = (index, field, value) => {
@@ -1003,6 +1023,15 @@ const PurchaseInvoicesPage = () => {
                       onClick={() => handleViewFattura(fattura)}
                     >
                       <Eye className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => exportPDFAlbanese(fattura.id, fattura.numero_fattura)}
+                      title="Fatura Blerje PDF"
+                      className="text-blue-500 hover:text-blue-600"
+                    >
+                      <Download className="w-4 h-4" />
                     </Button>
                     <Button
                       variant="ghost"

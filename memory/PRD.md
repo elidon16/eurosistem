@@ -50,6 +50,25 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 
 ## Changelog
 
+### v4.3 (Data: 2026-03-11)
+- **Feature: Template Fattura Albanese (FATURE TATIMORE)**:
+  - Nuovo endpoint `/api/fatture/{id}/export/pdf-albanese` per fatture vendita
+  - Nuovo endpoint `/api/fatture-acquisto/{id}/export/pdf-albanese` per fatture acquisto
+  - Layout conforme allo standard albanese con:
+    - Header: Logo + "FATURE TATIMORE SHITJE/BLERJE"
+    - Box SHITESI (venditore), BLERESI (acquirente), TRANSPORTUESI
+    - Tabella articoli: NR, Kodi, Pershkrimi, Njesi, Sasia, Cmimi pa TVSH, Vlefta pa/me TVSH
+    - TOTALI in EUR e LEK con tasso di cambio
+    - Sezione firme: BLERESI, TRANSPORTUESI, SHITESI
+    - Codici fiscali: Vendi ushtrimit, Operatori, NSLF, NIVF
+    - Sezione banche automatica in fondo (da configurazione)
+  - Pulsante export PDF albanese nella lista fatture
+- **Feature: Gestione Banche Aziendali**:
+  - Nuova sezione in Impostazioni → tab "Banche"
+  - CRUD completo per conti bancari (nome banca, conto LEK/EUR, IBAN LEK/EUR)
+  - Banche configurate incluse automaticamente nei PDF fatture albanesi
+  - Endpoint: GET/POST/PUT/DELETE `/api/config/banks`
+
 ### v4.2 (Data: 2026-03-11)
 - **Feature: Integrazione Google Calendar**:
   - OAuth 2.0 flow completo per connessione account Google

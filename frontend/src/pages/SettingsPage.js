@@ -9,9 +9,10 @@ import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
-import { Settings, Euro, Percent, Save, Globe, Building2, Mail, MapPin, RefreshCw, Calendar, Link2, Unlink, Loader2, CheckCircle2 } from 'lucide-react';
+import { Settings, Euro, Percent, Save, Globe, Building2, Mail, MapPin, RefreshCw, Calendar, Link2, Unlink, Loader2, CheckCircle2, Landmark, Plus, Trash2, Edit2 } from 'lucide-react';
 import { toast } from 'sonner';
 import EuroSistemLogo from '../components/EuroSistemLogo';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -44,10 +45,24 @@ const SettingsPage = () => {
   const [calendarLoading, setCalendarLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncResult, setSyncResult] = useState(null);
+  
+  // Bank Accounts
+  const [banks, setBanks] = useState([]);
+  const [bankDialogOpen, setBankDialogOpen] = useState(false);
+  const [editingBank, setEditingBank] = useState(null);
+  const [bankForm, setBankForm] = useState({
+    nome_banca: '',
+    nr_conto_lek: '',
+    iban_lek: '',
+    nr_conto_eur: '',
+    iban_eur: ''
+  });
+  const [savingBank, setSavingBank] = useState(false);
 
   useEffect(() => {
     fetchConfig();
     fetchCalendarStatus();
+    fetchBanks();
     
     // Listen for OAuth callback
     const handleMessage = (event) => {
@@ -151,6 +166,73 @@ const SettingsPage = () => {
     }
   };
 
+  // Bank account functions
+  const fetchBanks = async () => {
+    try {
+      const res = await axios.get(`${API}/config/banks`);
+      setBanks(res.data);
+    } catch (err) {
+      console.error('Error fetching banks:', err);
+    }
+  };
+
+  const openBankDialog = (bank = null) => {
+    if (bank) {
+      setEditingBank(bank);
+      setBankForm({
+        nome_banca: bank.nome_banca || '',
+        nr_conto_lek: bank.nr_conto_lek || '',
+        iban_lek: bank.iban_lek || '',
+        nr_conto_eur: bank.nr_conto_eur || '',
+        iban_eur: bank.iban_eur || ''
+      });
+    } else {
+      setEditingBank(null);
+      setBankForm({
+        nome_banca: '',
+        nr_conto_lek: '',
+        iban_lek: '',
+        nr_conto_eur: '',
+        iban_eur: ''
+      });
+    }
+    setBankDialogOpen(true);
+  };
+
+  const handleSaveBank = async () => {
+    if (!bankForm.nome_banca) {
+      toast.error('Inserisci il nome della banca');
+      return;
+    }
+    setSavingBank(true);
+    try {
+      if (editingBank) {
+        await axios.put(`${API}/config/banks/${editingBank.id}`, bankForm);
+        toast.success('Banca aggiornata');
+      } else {
+        await axios.post(`${API}/config/banks`, bankForm);
+        toast.success('Banca aggiunta');
+      }
+      setBankDialogOpen(false);
+      fetchBanks();
+    } catch (err) {
+      toast.error('Errore salvataggio banca');
+    } finally {
+      setSavingBank(false);
+    }
+  };
+
+  const handleDeleteBank = async (bankId) => {
+    if (!window.confirm('Eliminare questa banca?')) return;
+    try {
+      await axios.delete(`${API}/config/banks/${bankId}`);
+      toast.success('Banca eliminata');
+      fetchBanks();
+    } catch (err) {
+      toast.error('Errore eliminazione');
+    }
+  };
+
   const handleSaveCosti = async () => {
     setSaving(true);
     try {
@@ -219,8 +301,9 @@ const SettingsPage = () => {
       </div>
 
       <Tabs defaultValue="company" className="w-full">
-        <TabsList className="grid w-full grid-cols-5">
+        <TabsList className="grid w-full grid-cols-6">
           <TabsTrigger value="company">{t('company') || 'Azienda'}</TabsTrigger>
+          <TabsTrigger value="banks">Banche</TabsTrigger>
           <TabsTrigger value="costs">{t('costs') || 'Costi'}</TabsTrigger>
           <TabsTrigger value="currency">{t('currency')}</TabsTrigger>
           <TabsTrigger value="integrations">Integrazioni</TabsTrigger>
@@ -353,6 +436,143 @@ const SettingsPage = () => {
                   {saving ? t('loading') : t('save')}
                 </Button>
               )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Bank Accounts Settings */}
+        <TabsContent value="banks" className="mt-6">
+          <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <CardTitle className="font-barlow text-lg uppercase tracking-tight flex items-center gap-2">
+                  <Landmark className="w-5 h-5 text-blue-500" />
+                  Conti Bancari Aziendali
+                </CardTitle>
+                {isDirigente && (
+                  <Button onClick={() => openBankDialog()} className="bg-brand-orange hover:bg-brand-orange/90" data-testid="add-bank-btn">
+                    <Plus className="w-4 h-4 mr-2" />
+                    Aggiungi Banca
+                  </Button>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-sm text-slate-500">
+                I conti bancari configurati qui verranno automaticamente inclusi nelle fatture di vendita generate in formato albanese.
+              </p>
+              
+              {banks.length === 0 ? (
+                <div className="text-center py-8 text-slate-400">
+                  <Landmark className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                  <p>Nessuna banca configurata</p>
+                  <p className="text-sm">Aggiungi i tuoi conti bancari per includerli nelle fatture</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="bg-slate-100 dark:bg-slate-800">
+                        <th className="text-left p-3 font-semibold">Banca</th>
+                        <th className="text-left p-3 font-semibold">Nr. Conto LEK</th>
+                        <th className="text-left p-3 font-semibold">IBAN LEK</th>
+                        <th className="text-left p-3 font-semibold">Nr. Conto EUR</th>
+                        <th className="text-left p-3 font-semibold">IBAN EUR</th>
+                        {isDirigente && <th className="text-center p-3 font-semibold w-24">Azioni</th>}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {banks.map((bank) => (
+                        <tr key={bank.id} className="border-b border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">
+                          <td className="p-3 font-medium">{bank.nome_banca}</td>
+                          <td className="p-3 text-slate-600 dark:text-slate-400">{bank.nr_conto_lek || '-'}</td>
+                          <td className="p-3 text-slate-600 dark:text-slate-400 text-xs">{bank.iban_lek || '-'}</td>
+                          <td className="p-3 text-slate-600 dark:text-slate-400">{bank.nr_conto_eur || '-'}</td>
+                          <td className="p-3 text-slate-600 dark:text-slate-400 text-xs">{bank.iban_eur || '-'}</td>
+                          {isDirigente && (
+                            <td className="p-3 text-center">
+                              <div className="flex items-center justify-center gap-1">
+                                <Button variant="ghost" size="sm" onClick={() => openBankDialog(bank)} data-testid={`edit-bank-${bank.id}`}>
+                                  <Edit2 className="w-4 h-4" />
+                                </Button>
+                                <Button variant="ghost" size="sm" onClick={() => handleDeleteBank(bank.id)} className="text-red-500 hover:text-red-700" data-testid={`delete-bank-${bank.id}`}>
+                                  <Trash2 className="w-4 h-4" />
+                                </Button>
+                              </div>
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {/* Bank Dialog */}
+              <Dialog open={bankDialogOpen} onOpenChange={setBankDialogOpen}>
+                <DialogContent className="sm:max-w-lg">
+                  <DialogHeader>
+                    <DialogTitle>{editingBank ? 'Modifica Banca' : 'Nuova Banca'}</DialogTitle>
+                  </DialogHeader>
+                  <div className="space-y-4 py-4">
+                    <div className="space-y-2">
+                      <Label>Nome Banca *</Label>
+                      <Input 
+                        value={bankForm.nome_banca} 
+                        onChange={(e) => setBankForm({...bankForm, nome_banca: e.target.value})}
+                        placeholder="es. RAIFFEISEN BANK"
+                        data-testid="bank-name-input"
+                      />
+                    </div>
+                    
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label>Nr. Conto LEK</Label>
+                        <Input 
+                          value={bankForm.nr_conto_lek} 
+                          onChange={(e) => setBankForm({...bankForm, nr_conto_lek: e.target.value})}
+                          placeholder="Numero conto"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>IBAN LEK</Label>
+                        <Input 
+                          value={bankForm.iban_lek} 
+                          onChange={(e) => setBankForm({...bankForm, iban_lek: e.target.value})}
+                          placeholder="IBAN in LEK"
+                        />
+                      </div>
+                    </div>
+                    
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label>Nr. Conto EUR</Label>
+                        <Input 
+                          value={bankForm.nr_conto_eur} 
+                          onChange={(e) => setBankForm({...bankForm, nr_conto_eur: e.target.value})}
+                          placeholder="Numero conto"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>IBAN EUR</Label>
+                        <Input 
+                          value={bankForm.iban_eur} 
+                          onChange={(e) => setBankForm({...bankForm, iban_eur: e.target.value})}
+                          placeholder="IBAN in EUR"
+                        />
+                      </div>
+                    </div>
+                    
+                    <div className="flex justify-end gap-2 pt-4">
+                      <Button variant="outline" onClick={() => setBankDialogOpen(false)}>Annulla</Button>
+                      <Button onClick={handleSaveBank} disabled={savingBank} className="bg-brand-orange hover:bg-brand-orange/90" data-testid="save-bank-btn">
+                        {savingBank ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
+                        Salva
+                      </Button>
+                    </div>
+                  </div>
+                </DialogContent>
+              </Dialog>
             </CardContent>
           </Card>
         </TabsContent>
