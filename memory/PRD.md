@@ -203,6 +203,19 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
   - ✅ Anteprima preventivo con totali IVA inclusa
   - ✅ Applicazione al form di creazione per modifiche pre-salvataggio
   - ✅ Testing agent: 100% pass rate
+- [x] **Feature: Report Mensile Automatico** - COMPLETATO 2026-03-11
+  - ✅ Endpoint /api/reports/monthly - Report base completo
+  - ✅ Endpoint /api/reports/monthly/with-ai - Con 3 consigli IA
+  - ✅ Endpoint /api/cron/monthly-report - Generazione automatica + notifiche
+  - ✅ Endpoint /api/reports/monthly/{id}/pdf - Export PDF
+  - ✅ Tab "Mensile" nella pagina Report con tutte le card
+  - ✅ Ricavi mese vs precedente con variazione %
+  - ✅ Cantiere più/meno redditizio con profitto
+  - ✅ Top operaio del mese con ore lavorate
+  - ✅ Fatture non pagate con totale e lista
+  - ✅ Saldo cassa EUR e LEK
+  - ✅ 3 consigli IA contestuali e azionabili
+  - ✅ Testing agent: 100% pass rate
 - [ ] Diario Digitale Cantiere (DDA) - ore macchina, meteo (frontend incompleto)
 - [ ] Dossier Ispezione PDF - per controlli albanesi
 - [ ] Gestione Subappalti - SAL passivi, documentazione
