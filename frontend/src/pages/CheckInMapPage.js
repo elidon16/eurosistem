@@ -92,8 +92,14 @@ const CheckInMapPage = () => {
         }
       }
     } catch (err) {
-      console.error('Error:', err);
-      toast.error('Errore nel caricamento dati');
+      console.error('Error fetching data:', err);
+      if (err.response?.status === 401) {
+        toast.error('Sessione scaduta, effettua nuovamente il login');
+      } else if (err.response?.status === 403) {
+        toast.error('Non hai i permessi per visualizzare questa pagina');
+      } else {
+        toast.error('Errore nel caricamento dati');
+      }
     } finally {
       setLoading(false);
       setRefreshing(false);

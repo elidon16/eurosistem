@@ -5375,12 +5375,13 @@ async def get_monthly_report(
     top_worker = None
     if top_worker_result:
         tw = top_worker_result[0]
+        user_id = str(tw["_id"]) if tw.get("_id") else None
         # Get user name if not present
         if not tw.get("user_name"):
-            user_doc = await db.users.find_one({"id": tw["_id"]}, {"_id": 0, "full_name": 1})
+            user_doc = await db.users.find_one({"id": user_id}, {"_id": 0, "full_name": 1})
             tw["user_name"] = user_doc.get("full_name", "Sconosciuto") if user_doc else "Sconosciuto"
         top_worker = {
-            "id": tw["_id"],
+            "id": user_id,
             "name": tw["user_name"],
             "hours": tw["total_hours"]
         }

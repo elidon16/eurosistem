@@ -142,7 +142,13 @@ const CantiereDetailPage = () => {
       }
     } catch (err) {
       console.error('Error:', err);
-      toast.error(t('load_error'));
+      if (err.response?.status === 401) {
+        toast.error('Sessione scaduta, effettua nuovamente il login');
+      } else if (err.response?.status === 404) {
+        toast.error(t('site_not_found'));
+      } else {
+        toast.error(t('load_error'));
+      }
     } finally {
       setLoading(false);
     }

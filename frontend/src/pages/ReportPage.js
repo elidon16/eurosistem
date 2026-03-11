@@ -99,7 +99,13 @@ const ReportPage = () => {
       setMonthlyReport(res.data);
     } catch (err) {
       console.error('Error fetching monthly report:', err);
-      toast.error('Errore nel caricamento del report mensile');
+      if (err.response?.status === 401) {
+        toast.error('Sessione scaduta, effettua nuovamente il login');
+      } else if (err.response?.status === 403) {
+        toast.error('Non hai i permessi per visualizzare i report');
+      } else {
+        toast.error('Errore nel caricamento del report mensile');
+      }
     } finally {
       setMonthlyReportLoading(false);
     }

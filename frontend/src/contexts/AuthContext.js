@@ -5,12 +5,46 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const AuthContext = createContext();
 
+// Setup axios interceptors once
+let interceptorSetup = false;
+const setupAxiosInterceptors = (logoutFn) => {
+  if (interceptorSetup) return;
+  interceptorSetup = true;
+  
+  // Request interceptor - always add token from localStorage
+  axios.interceptors.request.use(
+    (config) => {
+      const token = localStorage.getItem('electromanager_token');
+      if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+      }
+      return config;
+    },
+    (error) => Promise.reject(error)
+  );
+  
+  // Response interceptor - handle 401 errors
+  axios.interceptors.response.use(
+    (response) => response,
+    (error) => {
+      if (error.response?.status === 401) {
+        // Token expired or invalid - logout
+        console.warn('Auth token invalid or expired');
+        // Don't auto-logout on every 401, let the component handle it
+      }
+      return Promise.reject(error);
+    }
+  );
+};
+
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    setupAxiosInterceptors(logout);
+    
     const savedToken = localStorage.getItem('electromanager_token');
     const savedUser = localStorage.getItem('electromanager_user');
     
