@@ -166,17 +166,29 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 ## Backlog Prioritizzato
 
 ### P0 - Critici
-- [x] **Refactoring server.py** - FASE 1-2 COMPLETATE
+- [x] **Refactoring server.py** - FASE 1-3 IN CORSO
   - ✅ Struttura modulare creata: `/app/backend/core/`, `/app/backend/models/`, `/app/backend/routers/`
   - ✅ Core utilities estratti (config, database, security)
   - ✅ Modelli Pydantic estratti (608 righe)
   - ✅ Router auth.py e hr.py estratti (440 righe)
-  - 🔄 Fase 3 in corso: migrazione altri router
+  - ✅ Router cantieri.py estratto (6 routes CRUD) - NEW 2026-03-11
+  - 🔄 Fase 3 in corso: migrazione altri router (fatture, cassa, inventory)
   - ⏳ Fase 4-5: integrazione e switch a main.py
+
+- [x] **Feature: Check-in GPS Cantiere** - COMPLETATO 2026-03-11
+  - ✅ Backend: Endpoint check-in/check-out con validazione GPS
+  - ✅ Frontend: CheckInComponent per operai con stati (ready/active/completed)
+  - ✅ Frontend: CheckInMapPage per dirigenti con monitoraggio presenze
+  - ✅ Calcolo distanza Haversine con tolleranza 500m
+  - ✅ Warning per check-in lontani dal cantiere
+  - ✅ Creazione automatica record presenze al check-out
+  - ✅ Testing agent: 100% pass rate
 
 ### P1 - Alta Priorità
 - [x] **Bug**: Articoli preventivo non mostrati in dettaglio cantiere - RISOLTO 2026-03-11
-- [ ] Diario Digitale Cantiere (DDA) - ore macchina, meteo
+- [x] **Bug**: ProdottoResponse cost_price validation error - RISOLTO 2026-03-11
+- [ ] Diario Digitale Cantiere (DDA) - ore macchina, meteo (frontend incompleto)
+- [ ] Dossier Ispezione PDF - per controlli albanesi
 - [ ] Gestione Subappalti - SAL passivi, documentazione
 - [ ] Alert proattivi budget cantiere
 
@@ -189,8 +201,8 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 ### P3 - Future
 - [ ] App mobile nativa
 - [ ] Integrazione Google Calendar
-- [ ] GPS tracking operai
-- [ ] Firma digitale documenti
+- [x] GPS tracking operai - COMPLETATO (Check-in GPS)
+- [x] Firma digitale documenti - COMPLETATO (Firma varianti)
 - [ ] Integrazione WhatsApp Business
 
 ---
@@ -207,4 +219,5 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 
 ## Known Issues
 - [RESOLVED] SelectItem empty string in bonus dialog - Fixed 2026-03-11
-- [ ] Ambiente di sviluppo instabile (Bad Gateway intermittenti)
+- [RESOLVED] ProdottoResponse cost_price validation error - Fixed 2026-03-11
+- [ ] Ambiente di sviluppo instabile (Bad Gateway intermittenti) - Miglioramento con refactoring

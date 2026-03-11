@@ -35,6 +35,7 @@ from core.config import CORS_ORIGINS
 # Import routers (new modular structure)
 from routers.auth import router as auth_router
 from routers.hr import router as hr_router
+from routers.cantieri import router as cantieri_router
 
 # Create FastAPI app
 app = FastAPI(
@@ -46,6 +47,7 @@ app = FastAPI(
 # Include modular routers
 app.include_router(auth_router)
 app.include_router(hr_router)
+app.include_router(cantieri_router)
 
 # CORS middleware
 app.add_middleware(

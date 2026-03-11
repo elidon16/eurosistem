@@ -479,7 +479,7 @@ class ProdottoResponse(BaseModel):
     name: str
     code: Optional[str] = None
     unit: str
-    cost_price: float
+    cost_price: Optional[float] = 0
     sell_price: Optional[float] = None
     category: Optional[str] = None
     created_at: str

@@ -56,3 +56,13 @@ def require_role(*allowed_roles):
 def has_higher_role(user_role: str, target_role: str) -> bool:
     """Check if user_role has higher or equal privilege than target_role"""
     return ROLES_HIERARCHY.get(user_role, 0) >= ROLES_HIERARCHY.get(target_role, 0)
+
+
+def can_view_finances(role: str) -> bool:
+    """Check if role can view financial data (budget, costs, prices)"""
+    return role in ["dirigente", "finanze"]
+
+
+def can_manage_users(role: str) -> bool:
+    """Check if role can manage (create/edit) users"""
+    return role in ["dirigente", "supervisor"]

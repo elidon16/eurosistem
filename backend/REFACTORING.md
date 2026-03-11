@@ -66,7 +66,7 @@
 ### Phase 3: Routers Extraction 🔄 IN PROGRESS
 - [x] Auth router: `routers/auth.py` (7 routes)
 - [x] HR router: `routers/hr.py` (15 routes)
-- [ ] Cantieri router: ~15 routes
+- [x] Cantieri router: `routers/cantieri.py` (6 CRUD routes) - NEW
 - [ ] Fatture router: ~20 routes
 - [ ] Cassa router: ~15 routes
 - [ ] Inventory router: ~20 routes
