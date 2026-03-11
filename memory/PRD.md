@@ -50,6 +50,19 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 
 ## Changelog
 
+### v4.5 (Data: 2026-03-11)
+- **Feature: Integrazione Google Maps**:
+  - Pagina "Mappa Presenze GPS" completamente riscritta con Google Maps
+  - Visualizzazione marker operai attivi (verde) con posizione GPS check-in
+  - Visualizzazione marker cantieri (blu) con coordinate
+  - InfoWindow con dettagli: nome, orario check-in, ore lavorate, distanza dal cantiere
+  - Filtri per mostrare/nascondere Operai o Cantieri
+  - Auto-zoom per includere tutti i marker
+  - Aggiornamento automatico ogni 30 secondi
+- **Fix: Layout Mobile Fatture Acquisto**:
+  - Ristrutturato layout articoli per essere responsive
+  - Sezione destinazioni con flex wrap
+
 ### v4.4 (Data: 2026-03-11)
 - **Feature: Notifiche Push PWA**:
   - Backend: Endpoint VAPID key, subscribe/unsubscribe, test notification
