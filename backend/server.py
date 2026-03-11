@@ -5677,7 +5677,6 @@ async def get_dashboard_stats(user: dict = Depends(get_current_user)):
 @api_router.get("/stats/financial-dashboard")
 async def get_financial_dashboard_stats(user: dict = Depends(require_role("dirigente", "finanze"))):
     """Get financial dashboard statistics for charts"""
-    
     # 1. Stock per magazzino
     magazzini = await db.magazzini.find({}, {"_id": 0, "id": 1, "name": 1}).to_list(100)
     stock_per_magazzino = []
@@ -5753,6 +5752,126 @@ async def get_financial_dashboard_stats(user: dict = Depends(require_role("dirig
             "margine_6m": round(totale_vendite_6m - totale_acquisti_6m, 2)
         }
     }
+
+@api_router.get("/stats/cantieri-profit-margin")
+async def get_cantieri_profit_margin(user: dict = Depends(require_role("dirigente", "finanze"))):
+    """
+    Calculate real profit margin for each cantiere:
+    Margine = (Budget Contratto + Varianti Approvate) - (Fatture Acquisto + Stipendi + Costi proporzionali)
+    """
+    cantieri = await db.cantieri.find({"status": {"$in": ["attivo", "completato"]}}, {"_id": 0}).to_list(500)
+    
+    results = []
+    
+    for cantiere in cantieri:
+        cantiere_id = cantiere["id"]
+        cantiere_name = cantiere["name"]
+        
+        # RICAVI
+        # 1. Budget contratto (preventivo)
+        budget_contratto = cantiere.get("budget", 0) or 0
+        
+        # 2. Varianti approvate
+        varianti = await db.varianti.find({
+            "cantiere_id": cantiere_id,
+            "status": "approvata"
+        }, {"_id": 0, "totale_cliente": 1}).to_list(100)
+        totale_varianti = sum(v.get("totale_cliente", 0) or 0 for v in varianti)
+        
+        totale_ricavi = budget_contratto + totale_varianti
+        
+        # COSTI
+        # 1. Fatture acquisto assegnate al cantiere
+        fatture_acquisto = await db.fatture_acquisto.find({
+            "cantiere_id": cantiere_id
+        }, {"_id": 0, "subtotal": 1}).to_list(500)
+        costo_fatture = sum(f.get("subtotal", 0) or 0 for f in fatture_acquisto)
+        
+        # 2. Stipendi degli operai assegnati (proporzionale ai giorni lavorati)
+        # Trova assegnazioni al cantiere
+        assegnazioni = await db.assegnazioni.find({
+            "cantiere_id": cantiere_id
+        }, {"_id": 0, "operaio_id": 1, "date": 1}).to_list(1000)
+        
+        # Calcola costo giornaliero medio per operaio e moltiplica per giorni
+        costo_stipendi = 0
+        operai_ids = list(set(a.get("operaio_id") for a in assegnazioni))
+        for operaio_id in operai_ids:
+            giorni_lavorati = len([a for a in assegnazioni if a.get("operaio_id") == operaio_id])
+            # Usa costo giornaliero medio di €100 se non specificato
+            user_data = await db.users.find_one({"id": operaio_id}, {"_id": 0, "daily_cost": 1})
+            daily_cost = (user_data.get("daily_cost") if user_data else None) or 100
+            costo_stipendi += giorni_lavorati * daily_cost
+        
+        # 3. Costi fissi proporzionali (basati sulla durata del cantiere)
+        # Calcola durata cantiere in mesi
+        start_date = cantiere.get("start_date")
+        end_date = cantiere.get("estimated_end_date") or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        durata_mesi = 1
+        if start_date:
+            try:
+                start = datetime.strptime(start_date, "%Y-%m-%d")
+                end = datetime.strptime(end_date, "%Y-%m-%d")
+                durata_mesi = max(1, (end - start).days / 30)
+            except:
+                pass
+        
+        # Costi fissi mensili totali divisi per numero cantieri attivi
+        num_cantieri_attivi = await db.cantieri.count_documents({"status": "attivo"})
+        costi_fissi_mese = await db.costi_fissi.aggregate([
+            {"$group": {"_id": None, "total": {"$sum": "$importo"}}}
+        ]).to_list(1)
+        costi_fissi_mensili = costi_fissi_mese[0]["total"] if costi_fissi_mese else 0
+        costo_fissi_proporzionale = (costi_fissi_mensili / max(1, num_cantieri_attivi)) * durata_mesi
+        
+        # TOTALE COSTI
+        totale_costi = costo_fatture + costo_stipendi + costo_fissi_proporzionale
+        
+        # MARGINE
+        margine = totale_ricavi - totale_costi
+        margine_percentuale = (margine / totale_ricavi * 100) if totale_ricavi > 0 else 0
+        
+        results.append({
+            "cantiere_id": cantiere_id,
+            "cantiere_name": cantiere_name,
+            "status": cantiere.get("status"),
+            "progress": cantiere.get("progress", 0),
+            "ricavi": {
+                "budget_contratto": round(budget_contratto, 2),
+                "varianti_approvate": round(totale_varianti, 2),
+                "totale": round(totale_ricavi, 2)
+            },
+            "costi": {
+                "fatture_acquisto": round(costo_fatture, 2),
+                "stipendi_operai": round(costo_stipendi, 2),
+                "costi_fissi_proporzionali": round(costo_fissi_proporzionale, 2),
+                "totale": round(totale_costi, 2)
+            },
+            "margine": round(margine, 2),
+            "margine_percentuale": round(margine_percentuale, 1),
+            "is_profitable": margine >= 0
+        })
+    
+    # Sort by margine (most profitable first)
+    results.sort(key=lambda x: x["margine"], reverse=True)
+    
+    # Summary
+    totale_ricavi_tutti = sum(r["ricavi"]["totale"] for r in results)
+    totale_costi_tutti = sum(r["costi"]["totale"] for r in results)
+    margine_complessivo = totale_ricavi_tutti - totale_costi_tutti
+    
+    return {
+        "cantieri": results,
+        "summary": {
+            "totale_ricavi": round(totale_ricavi_tutti, 2),
+            "totale_costi": round(totale_costi_tutti, 2),
+            "margine_complessivo": round(margine_complessivo, 2),
+            "margine_percentuale": round((margine_complessivo / totale_ricavi_tutti * 100) if totale_ricavi_tutti > 0 else 0, 1),
+            "cantieri_profittevoli": len([r for r in results if r["is_profitable"]]),
+            "cantieri_in_perdita": len([r for r in results if not r["is_profitable"]])
+        }
+    }
+
 
 # ============ SEED DATA ============
 

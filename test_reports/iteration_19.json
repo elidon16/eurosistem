@@ -1,0 +1,71 @@
+{
+  "summary": "Backend and Frontend testing of Cantieri Profit Margin feature completed successfully. All 5 requested features verified: (1) GET /api/stats/cantieri-profit-margin endpoint returns correct data, (2) Dashboard shows 'Margine Profitto Cantieri' section with summary cards and cantieri list, (3) Cantieri sorted by margin (most profitable first), (4) Green badges for profitable cantieri and red badges for loss cantieri, (5) Click on cantiere navigates to detail page.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "features_tested": {
+    "endpoint_cantieri_profit_margin": {
+      "status": "PASSED",
+      "endpoint": "GET /api/stats/cantieri-profit-margin",
+      "notes": "Returns correct structure with cantieri array and summary object. Formula correctly calculates: (Budget Contratto + Varianti Approvate) - (Fatture Acquisto + Stipendi + Costi Fissi proporzionali)"
+    },
+    "dashboard_profit_section": {
+      "status": "PASSED",
+      "notes": "Section 'Margine Profitto Cantieri' displays with 4 summary cards (Ricavi Totali €101,000, Costi Totali €800, Margine Complessivo €100,200, Margine % 99.2%) and header showing '4 Profittevoli' and '1 In Perdita'"
+    },
+    "cantieri_sorted_by_margin": {
+      "status": "PASSED",
+      "notes": "5 cantieri displayed in descending order by margin: Test Cantiere 225100 (€49,900), Cantiere Test 22:12 (€49,700), Test Budget Alert Cantiere (€900), TEST_Empty_Cantiere (€0), Prov (-€300)"
+    },
+    "badge_colors_profitability": {
+      "status": "PASSED",
+      "notes": "Green TrendingUp icons for profitable cantieri (4), Red TrendingDown icon for loss cantiere (Prov). Red background (bg-red-50) applied to loss cantiere row. Badge percentages shown in green/red accordingly."
+    },
+    "click_navigation": {
+      "status": "PASSED",
+      "notes": "Clicking on cantiere item navigates to /cantieri/{cantiere_id} detail page"
+    }
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_cantieri_profit_margin.py",
+    "/app/test_reports/pytest/pytest_profit_margin.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [],
+  "updated_files": [
+    "/app/backend/tests/test_cantieri_profit_margin.py"
+  ],
+  "success_rate": {
+    "backend": "100% - 9/9 pytest tests passed",
+    "frontend": "100% - All UI components and interactions verified"
+  },
+  "test_credentials": {
+    "dirigente": {"username": "dirigente", "password": "string"}
+  },
+  "test_data_verified": {
+    "summary": {
+      "totale_ricavi": 101000,
+      "totale_costi": 800,
+      "margine_complessivo": 100200,
+      "margine_percentuale": "99.2%",
+      "cantieri_profittevoli": 4,
+      "cantieri_in_perdita": 1
+    },
+    "cantieri": [
+      {"name": "Test Cantiere 225100", "margine": 49900, "percentuale": "99.8%", "is_profitable": true},
+      {"name": "Cantiere Test 22:12", "margine": 49700, "percentuale": "99.4%", "is_profitable": true},
+      {"name": "Test Budget Alert Cantiere", "margine": 900, "percentuale": "90%", "is_profitable": true},
+      {"name": "TEST_Empty_Cantiere", "margine": 0, "percentuale": "0%", "is_profitable": true},
+      {"name": "Prov", "margine": -300, "percentuale": "0%", "is_profitable": false}
+    ]
+  },
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Cantieri Profit Margin feature is fully functional. Backend endpoint GET /api/stats/cantieri-profit-margin returns cantieri sorted by margin (descending) with detailed breakdown of ricavi (budget_contratto + varianti_approvate) and costi (fatture_acquisto + stipendi_operai + costi_fissi_proporzionali). Frontend SupervisorDashboard.js displays the section with summary cards and scrollable list. Badge colors work correctly: green for profitable, red for loss. Click navigation to cantiere detail works."
+}

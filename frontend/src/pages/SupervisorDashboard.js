@@ -7,7 +7,7 @@ import { Button } from '../components/ui/button';
 import { Progress } from '../components/ui/progress';
 import { Badge } from '../components/ui/badge';
 import { 
-  Building2, Users, Package, MessageSquare, TrendingUp, 
+  Building2, Users, Package, MessageSquare, TrendingUp, TrendingDown,
   AlertTriangle, Clock, Euro, ChevronRight, Plus, Warehouse,
   ShoppingCart, DollarSign, Bot, Sparkles, Lightbulb, CheckCircle, Info
 } from 'lucide-react';
@@ -25,6 +25,7 @@ const SupervisorDashboard = () => {
   const navigate = useNavigate();
   const [stats, setStats] = useState(null);
   const [financialStats, setFinancialStats] = useState(null);
+  const [profitMargins, setProfitMargins] = useState(null);
   const [aiSuggestions, setAiSuggestions] = useState(null);
   const [cantieri, setCantieri] = useState([]);
   const [materialiPending, setMaterialiPending] = useState([]);
@@ -50,6 +51,7 @@ const SupervisorDashboard = () => {
       if (canViewFinancials) {
         requests.push(axios.get(`${API}/stats/financial-dashboard`));
         requests.push(axios.get(`${API}/ai/suggestions`).catch(() => ({ data: null })));
+        requests.push(axios.get(`${API}/stats/cantieri-profit-margin`).catch(() => ({ data: null })));
       }
       
       const results = await Promise.all(requests);
@@ -64,6 +66,9 @@ const SupervisorDashboard = () => {
       }
       if (canViewFinancials && results[5]?.data) {
         setAiSuggestions(results[5].data);
+      }
+      if (canViewFinancials && results[6]?.data) {
+        setProfitMargins(results[6].data);
       }
     } catch (err) {
       console.error('Error fetching dashboard data:', err);
@@ -452,6 +457,92 @@ const SupervisorDashboard = () => {
               </CardContent>
             </Card>
           </div>
+          
+          {/* Profit Margin per Cantiere */}
+          {profitMargins && (
+            <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+              <CardHeader className="pb-2">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="font-barlow text-lg font-bold text-slate-800 dark:text-white uppercase tracking-tight flex items-center gap-2">
+                    <TrendingUp className="w-5 h-5 text-green-500" />
+                    Margine Profitto Cantieri
+                  </CardTitle>
+                  <div className="flex items-center gap-4 text-sm">
+                    <span className="text-green-600 font-medium">
+                      ✅ {profitMargins.summary?.cantieri_profittevoli || 0} Profittevoli
+                    </span>
+                    <span className="text-red-600 font-medium">
+                      ❌ {profitMargins.summary?.cantieri_in_perdita || 0} In Perdita
+                    </span>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {/* Summary Row */}
+                <div className="grid grid-cols-4 gap-4 mb-4">
+                  <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+                    <p className="text-xs text-blue-600 dark:text-blue-400 uppercase">Ricavi Totali</p>
+                    <p className="text-xl font-bold text-blue-700 dark:text-blue-300">
+                      €{profitMargins.summary?.totale_ricavi?.toLocaleString('it-IT') || 0}
+                    </p>
+                  </div>
+                  <div className="p-3 bg-orange-50 dark:bg-orange-900/20 rounded-lg">
+                    <p className="text-xs text-orange-600 dark:text-orange-400 uppercase">Costi Totali</p>
+                    <p className="text-xl font-bold text-orange-700 dark:text-orange-300">
+                      €{profitMargins.summary?.totale_costi?.toLocaleString('it-IT') || 0}
+                    </p>
+                  </div>
+                  <div className={`p-3 rounded-lg ${profitMargins.summary?.margine_complessivo >= 0 ? 'bg-green-50 dark:bg-green-900/20' : 'bg-red-50 dark:bg-red-900/20'}`}>
+                    <p className={`text-xs uppercase ${profitMargins.summary?.margine_complessivo >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>Margine Complessivo</p>
+                    <p className={`text-xl font-bold ${profitMargins.summary?.margine_complessivo >= 0 ? 'text-green-700 dark:text-green-300' : 'text-red-700 dark:text-red-300'}`}>
+                      €{profitMargins.summary?.margine_complessivo?.toLocaleString('it-IT') || 0}
+                    </p>
+                  </div>
+                  <div className="p-3 bg-purple-50 dark:bg-purple-900/20 rounded-lg">
+                    <p className="text-xs text-purple-600 dark:text-purple-400 uppercase">Margine %</p>
+                    <p className="text-xl font-bold text-purple-700 dark:text-purple-300">
+                      {profitMargins.summary?.margine_percentuale || 0}%
+                    </p>
+                  </div>
+                </div>
+                
+                {/* Cantieri List */}
+                <div className="space-y-2 max-h-[300px] overflow-y-auto">
+                  {profitMargins.cantieri?.map((c) => (
+                    <div 
+                      key={c.cantiere_id}
+                      className={`flex items-center justify-between p-3 rounded-lg cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 ${
+                        c.is_profitable ? 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700' : 'bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800'
+                      }`}
+                      onClick={() => navigate(`/cantieri/${c.cantiere_id}`)}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
+                          c.is_profitable ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600'
+                        }`}>
+                          {c.is_profitable ? <TrendingUp className="w-5 h-5" /> : <TrendingDown className="w-5 h-5" />}
+                        </div>
+                        <div>
+                          <p className="font-medium text-slate-800 dark:text-white">{c.cantiere_name}</p>
+                          <p className="text-xs text-slate-500">
+                            Ricavi: €{c.ricavi?.totale?.toLocaleString('it-IT')} | Costi: €{c.costi?.totale?.toLocaleString('it-IT')}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className={`font-bold text-lg ${c.is_profitable ? 'text-green-600' : 'text-red-600'}`}>
+                          €{c.margine?.toLocaleString('it-IT')}
+                        </p>
+                        <Badge className={c.is_profitable ? 'bg-green-500' : 'bg-red-500'}>
+                          {c.margine_percentuale}%
+                        </Badge>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </div>
       )}
 
