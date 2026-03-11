@@ -151,10 +151,13 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 ## Backlog Prioritizzato
 
 ### P0 - Critici
-- [ ] **Refactoring server.py** (7700+ righe) - Urgente per stabilità
-  - Proposta: `/app/backend/routers/` (auth, cantieri, fatture, payroll, hr, cassa)
-  - `/app/backend/models/` per Pydantic models
-  - `/app/backend/services/` per logica business
+- [x] **Refactoring server.py** - FASE 1-2 COMPLETATE
+  - ✅ Struttura modulare creata: `/app/backend/core/`, `/app/backend/models/`, `/app/backend/routers/`
+  - ✅ Core utilities estratti (config, database, security)
+  - ✅ Modelli Pydantic estratti (608 righe)
+  - ✅ Router auth.py e hr.py estratti (440 righe)
+  - 🔄 Fase 3 in corso: migrazione altri router
+  - ⏳ Fase 4-5: integrazione e switch a main.py
 
 ### P1 - Alta Priorità
 - [ ] Bug: Articoli preventivo non mostrati in dettaglio cantiere
@@ -178,7 +181,9 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 ---
 
 ## Technical Debt
-- [ ] **server.py**: 7700+ righe - CRITICO, refactoring obbligatorio
+- [x] **server.py refactoring**: Fase 1-2 completate, Fase 3 in corso
+  - Nuova struttura: `/app/backend/{core,models,routers}/`
+  - Documentazione: `/app/backend/REFACTORING.md`
 - [ ] CantiereDetailPage.js: 1500+ righe
 - [ ] CassaPage.js: 700+ righe
 - [ ] Cleanup MissingMaterialsPage.js (obsoleto)
