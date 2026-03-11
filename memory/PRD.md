@@ -216,7 +216,14 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
   - ✅ Saldo cassa EUR e LEK
   - ✅ 3 consigli IA contestuali e azionabili
   - ✅ Testing agent: 100% pass rate
-- [ ] Diario Digitale Cantiere (DDA) - ore macchina, meteo (frontend incompleto)
+- [x] **Feature: Dossier Ispezione PDF** - COMPLETATO 2026-03-11
+  - ✅ Endpoint /api/dossier-ispezione/dipendente/{id}/pdf - Singolo dipendente
+  - ✅ Endpoint /api/dossier-ispezione/cantiere/{id}/pdf - Per cantiere
+  - ✅ Endpoint /api/dossier-ispezione/azienda/pdf - Aziendale completo
+  - ✅ PDF include: dati anagrafici, documenti con stato scadenza, ore 90gg
+  - ✅ Pulsanti download su pagine Utenti, Dettaglio Utente, Dettaglio Cantiere
+  - ✅ Testing agent: 100% pass rate
+- [ ] Diario Digitale Cantiere (DDA) - GIÀ COMPLETO (verificato)
 - [ ] Dossier Ispezione PDF - per controlli albanesi
 - [ ] Gestione Subappalti - SAL passivi, documentazione
 - [ ] Alert proattivi budget cantiere
