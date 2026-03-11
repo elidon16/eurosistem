@@ -50,6 +50,19 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 
 ## Changelog
 
+### v4.4 (Data: 2026-03-11)
+- **Feature: Notifiche Push PWA**:
+  - Backend: Endpoint VAPID key, subscribe/unsubscribe, test notification
+  - Backend: Job schedulato ogni mattina (08:00) per controllare scadenze e inviare notifiche
+  - Notifiche automatiche per:
+    - Fatture vendita in scadenza domani
+    - Fatture acquisto/fornitori in scadenza domani
+    - Rate appartamenti tra 3 giorni
+    - Documenti dipendenti tra 7 giorni
+  - Frontend: Hook `usePushNotifications` aggiornato con registrazione automatica subscription
+  - Frontend: Nuova sezione "Notifiche Push" in Impostazioni → Integrazioni
+  - Service Worker già configurato per ricevere e mostrare notifiche
+
 ### v4.3 (Data: 2026-03-11)
 - **Feature: Template Fattura Albanese (FATURE TATIMORE)**:
   - Nuovo endpoint `/api/fatture/{id}/export/pdf-albanese` per fatture vendita
@@ -354,14 +367,13 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 
 ## Next Priority Tasks
 
-1. **P1 - Notifiche Push PWA**
-   - Attivare logica backend per inviare notifiche push
-   - Infrastruttura Service Worker già pronta
-   - Notifiche per rate in scadenza, documenti, fatture
-
-2. **P2 - Migrazione a main.py** (bloccato da config supervisor READONLY)
+1. **P2 - Migrazione a main.py** (bloccato da config supervisor READONLY)
    - Router modulari già creati
    - Supervisor usa ancora server.py
 
-3. **P2 - Parsing OCR Fatture Albanesi**
+2. **P2 - Parsing OCR Fatture Albanesi**
    - Estrazione automatica dati da PDF fatture fornitori
+   - Già implementato parsing base per PDF con pdfplumber
+
+3. **P3 - Integrazione WhatsApp Business**
+   - Notifiche via WhatsApp per scadenze importanti

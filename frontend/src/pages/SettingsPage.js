@@ -9,10 +9,11 @@ import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
-import { Settings, Euro, Percent, Save, Globe, Building2, Mail, MapPin, RefreshCw, Calendar, Link2, Unlink, Loader2, CheckCircle2, Landmark, Plus, Trash2, Edit2 } from 'lucide-react';
+import { Settings, Euro, Percent, Save, Globe, Building2, Mail, MapPin, RefreshCw, Calendar, Link2, Unlink, Loader2, CheckCircle2, Landmark, Plus, Trash2, Edit2, Bell, BellRing, BellOff } from 'lucide-react';
 import { toast } from 'sonner';
 import EuroSistemLogo from '../components/EuroSistemLogo';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
+import { usePushNotifications } from '../hooks/usePushNotifications';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -23,6 +24,9 @@ const SettingsPage = () => {
   const [taxPercentage, setTaxPercentage] = useState('30');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  
+  // Push Notifications
+  const { isSupported: pushSupported, isEnabled: pushEnabled, permission: pushPermission, requestPermission, testNotification } = usePushNotifications();
   
   // Company settings
   const [companyData, setCompanyData] = useState({
@@ -845,6 +849,80 @@ const SettingsPage = () => {
                 <p className="text-sm text-blue-600 dark:text-blue-400">
                   💡 Una volta sincronizzate, le scadenze appariranno come eventi nel tuo Google Calendar con promemoria automatici.
                 </p>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Push Notifications */}
+          <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm mt-6">
+            <CardHeader>
+              <CardTitle className="font-barlow text-lg uppercase tracking-tight flex items-center gap-2">
+                <Bell className="w-5 h-5 text-purple-500" />
+                Notifiche Push
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <p className="text-sm text-slate-600 dark:text-slate-400">
+                Ricevi notifiche push sul tuo dispositivo per scadenze imminenti: fatture, rate, pagamenti fornitori e documenti in scadenza.
+              </p>
+
+              {/* Status */}
+              <div className={`p-4 rounded-sm border ${pushEnabled 
+                ? 'bg-emerald-50 dark:bg-emerald-900/20 border-emerald-200 dark:border-emerald-800' 
+                : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'}`}>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    {pushEnabled ? (
+                      <BellRing className="w-6 h-6 text-emerald-500" />
+                    ) : (
+                      <BellOff className="w-6 h-6 text-slate-400" />
+                    )}
+                    <div>
+                      <p className="font-semibold">
+                        {pushEnabled ? 'Notifiche attive' : 'Notifiche disattivate'}
+                      </p>
+                      {!pushSupported && (
+                        <p className="text-sm text-amber-600">Il tuo browser non supporta le notifiche push</p>
+                      )}
+                    </div>
+                  </div>
+                  
+                  {pushSupported && !pushEnabled && (
+                    <Button 
+                      onClick={requestPermission}
+                      className="bg-purple-600 hover:bg-purple-700"
+                      data-testid="enable-push-btn"
+                    >
+                      <Bell className="w-4 h-4 mr-2" />
+                      Abilita Notifiche
+                    </Button>
+                  )}
+                  
+                  {pushEnabled && (
+                    <Button 
+                      onClick={testNotification}
+                      variant="outline"
+                      className="border-purple-300 text-purple-600"
+                      data-testid="test-push-btn"
+                    >
+                      <BellRing className="w-4 h-4 mr-2" />
+                      Invia Test
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              {/* Info */}
+              <div className="p-4 bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-800 rounded-sm">
+                <p className="text-sm text-purple-600 dark:text-purple-400">
+                  🔔 Le notifiche push vengono inviate automaticamente ogni mattina alle 08:00 per le scadenze imminenti:
+                </p>
+                <ul className="text-sm text-purple-600 dark:text-purple-400 mt-2 space-y-1 ml-4">
+                  <li>• Fatture in scadenza domani</li>
+                  <li>• Pagamenti fornitori domani</li>
+                  <li>• Rate appartamenti tra 3 giorni</li>
+                  <li>• Documenti dipendenti tra 7 giorni</li>
+                </ul>
               </div>
             </CardContent>
           </Card>

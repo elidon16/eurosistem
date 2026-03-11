@@ -1,11 +1,15 @@
 import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
+import axios from 'axios';
+
+const API = process.env.REACT_APP_BACKEND_URL + '/api';
 
 // Hook per gestire le notifiche push
 export const usePushNotifications = () => {
   const [isSupported, setIsSupported] = useState(false);
   const [permission, setPermission] = useState('default');
   const [subscription, setSubscription] = useState(null);
+  const [vapidKey, setVapidKey] = useState(null);
 
   useEffect(() => {
     // Check if push notifications are supported
@@ -14,8 +18,59 @@ export const usePushNotifications = () => {
     
     if (supported) {
       setPermission(Notification.permission);
+      // Fetch VAPID public key
+      fetchVapidKey();
     }
   }, []);
+
+  const fetchVapidKey = async () => {
+    try {
+      const res = await axios.get(`${API}/push/vapid-public-key`);
+      setVapidKey(res.data.publicKey);
+    } catch (err) {
+      console.error('Error fetching VAPID key:', err);
+    }
+  };
+
+  const urlBase64ToUint8Array = (base64String) => {
+    const padding = '='.repeat((4 - base64String.length % 4) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const rawData = window.atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) {
+      outputArray[i] = rawData.charCodeAt(i);
+    }
+    return outputArray;
+  };
+
+  const subscribeToPush = async () => {
+    if (!isSupported || !vapidKey) {
+      console.error('Push not supported or VAPID key not available');
+      return null;
+    }
+
+    try {
+      const registration = await navigator.serviceWorker.ready;
+      
+      const sub = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(vapidKey)
+      });
+
+      // Send subscription to backend
+      const subJson = sub.toJSON();
+      await axios.post(`${API}/push/subscribe`, {
+        endpoint: subJson.endpoint,
+        keys: subJson.keys
+      });
+
+      setSubscription(sub);
+      return sub;
+    } catch (err) {
+      console.error('Error subscribing to push:', err);
+      return null;
+    }
+  };
 
   const requestPermission = useCallback(async () => {
     if (!isSupported) {
@@ -28,8 +83,12 @@ export const usePushNotifications = () => {
       setPermission(result);
       
       if (result === 'granted') {
-        toast.success('Notifiche push abilitate!');
-        return true;
+        // Subscribe to push after permission granted
+        const sub = await subscribeToPush();
+        if (sub) {
+          toast.success('Notifiche push abilitate!');
+          return true;
+        }
       } else if (result === 'denied') {
         toast.error('Permesso notifiche negato');
         return false;
@@ -40,7 +99,16 @@ export const usePushNotifications = () => {
       toast.error('Errore durante la richiesta permesso');
       return false;
     }
-  }, [isSupported]);
+  }, [isSupported, vapidKey]);
+
+  const testNotification = async () => {
+    try {
+      await axios.post(`${API}/push/test`);
+      toast.success('Notifica di test inviata!');
+    } catch (err) {
+      toast.error('Errore invio notifica test');
+    }
+  };
 
   const showLocalNotification = useCallback((title, options = {}) => {
     if (!isSupported || permission !== 'granted') {
@@ -74,21 +142,32 @@ export const usePushNotifications = () => {
     subscription,
     requestPermission,
     showLocalNotification,
+    testNotification,
     isEnabled: permission === 'granted'
   };
 };
 
 // Componente per il pulsante abilita notifiche
-export const NotificationButton = ({ className }) => {
-  const { isSupported, permission, requestPermission, isEnabled } = usePushNotifications();
+export const NotificationButton = ({ className, showTest = false }) => {
+  const { isSupported, requestPermission, isEnabled, testNotification } = usePushNotifications();
 
   if (!isSupported) return null;
 
   if (isEnabled) {
     return (
-      <div className={`text-xs text-green-600 flex items-center gap-1 ${className}`}>
-        <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
-        Notifiche attive
+      <div className={`flex items-center gap-2 ${className}`}>
+        <div className="text-xs text-green-600 flex items-center gap-1">
+          <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
+          Notifiche attive
+        </div>
+        {showTest && (
+          <button
+            onClick={testNotification}
+            className="text-xs text-blue-600 hover:text-blue-700 underline"
+          >
+            Test
+          </button>
+        )}
       </div>
     );
   }

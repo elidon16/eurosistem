@@ -191,8 +191,16 @@ async def start_scheduler():
         replace_existing=True
     )
     
+    # Push notifications for deadlines: 08:00 daily
+    scheduler.add_job(
+        check_and_send_deadline_notifications,
+        CronTrigger(hour=8, minute=0),
+        id="deadline_push_notifications",
+        replace_existing=True
+    )
+    
     scheduler.start()
-    logger.info("✅ Scheduler started with jobs: daily_alerts_morning, daily_alerts_afternoon, monthly_report")
+    logger.info("✅ Scheduler started with jobs: daily_alerts_morning, daily_alerts_afternoon, monthly_report, deadline_push_notifications")
 
 
 @api_router.websocket("/ws/{token}")
@@ -11498,6 +11506,177 @@ async def sync_scadenze_to_calendar(user: dict = Depends(require_role("dirigente
         "synced": synced,
         "errors": errors
     }
+
+# ============ PUSH NOTIFICATIONS ============
+from pywebpush import webpush, WebPushException
+
+VAPID_PUBLIC_KEY = os.environ.get('VAPID_PUBLIC_KEY', '')
+VAPID_PRIVATE_KEY = os.environ.get('VAPID_PRIVATE_KEY', '')
+VAPID_EMAIL = os.environ.get('VAPID_EMAIL', 'mailto:admin@eurosistem.al')
+
+class PushSubscription(BaseModel):
+    endpoint: str
+    keys: dict  # Contains p256dh and auth
+
+@api_router.get("/push/vapid-public-key")
+async def get_vapid_public_key():
+    """Get VAPID public key for push subscription"""
+    return {"publicKey": VAPID_PUBLIC_KEY}
+
+@api_router.post("/push/subscribe")
+async def subscribe_push(data: PushSubscription, user: dict = Depends(get_current_user)):
+    """Register push subscription for user"""
+    subscription = {
+        "id": str(uuid.uuid4()),
+        "user_id": user["id"],
+        "endpoint": data.endpoint,
+        "keys": data.keys,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    # Update or insert subscription
+    await db.push_subscriptions.update_one(
+        {"user_id": user["id"], "endpoint": data.endpoint},
+        {"$set": subscription},
+        upsert=True
+    )
+    
+    return {"success": True, "message": "Sottoscrizione registrata"}
+
+@api_router.delete("/push/unsubscribe")
+async def unsubscribe_push(user: dict = Depends(get_current_user)):
+    """Remove push subscription for user"""
+    await db.push_subscriptions.delete_many({"user_id": user["id"]})
+    return {"success": True, "message": "Sottoscrizione rimossa"}
+
+async def send_push_notification(user_id: str, title: str, body: str, url: str = "/"):
+    """Send push notification to a user"""
+    subscriptions = await db.push_subscriptions.find({"user_id": user_id}, {"_id": 0}).to_list(10)
+    
+    if not subscriptions or not VAPID_PRIVATE_KEY:
+        return False
+    
+    payload = json.dumps({
+        "title": title,
+        "body": body,
+        "url": url
+    })
+    
+    vapid_claims = {"sub": VAPID_EMAIL}
+    
+    for sub in subscriptions:
+        try:
+            webpush(
+                subscription_info={
+                    "endpoint": sub["endpoint"],
+                    "keys": sub["keys"]
+                },
+                data=payload,
+                vapid_private_key=VAPID_PRIVATE_KEY,
+                vapid_claims=vapid_claims
+            )
+            logger.info(f"Push notification sent to user {user_id}")
+        except WebPushException as e:
+            logger.error(f"Push notification failed: {e}")
+            # Remove invalid subscriptions
+            if e.response and e.response.status_code in [404, 410]:
+                await db.push_subscriptions.delete_one({"endpoint": sub["endpoint"]})
+    
+    return True
+
+@api_router.post("/push/test")
+async def test_push_notification(user: dict = Depends(get_current_user)):
+    """Send a test push notification"""
+    result = await send_push_notification(
+        user["id"],
+        "Test Notifica",
+        "Le notifiche push funzionano correttamente!",
+        "/alerts"
+    )
+    return {"success": result}
+
+async def check_and_send_deadline_notifications():
+    """Check deadlines and send push notifications - run by scheduler"""
+    today = datetime.now(timezone.utc).date()
+    tomorrow = today + timedelta(days=1)
+    in_3_days = today + timedelta(days=3)
+    in_7_days = today + timedelta(days=7)
+    
+    notifications_sent = 0
+    
+    # Get all users with push subscriptions
+    subscribed_users = await db.push_subscriptions.distinct("user_id")
+    
+    for user_id in subscribed_users:
+        user = await db.users.find_one({"id": user_id}, {"_id": 0, "role": 1})
+        if not user or user.get("role") not in ["dirigente", "finanze"]:
+            continue
+        
+        # 1. Check invoice deadlines (tomorrow)
+        fatture = await db.fatture.find({
+            "status": {"$in": ["emessa", "inviata"]},
+            "scadenza_pagamento": str(tomorrow)
+        }, {"_id": 0, "number": 1, "cliente_nome": 1, "totale": 1}).to_list(10)
+        
+        for f in fatture:
+            await send_push_notification(
+                user_id,
+                "⚠️ Fattura in scadenza domani",
+                f"Fattura {f.get('number', 'N/A')} - {f.get('cliente_nome', '')} - €{f.get('totale', 0):.2f}",
+                "/invoices"
+            )
+            notifications_sent += 1
+        
+        # 2. Check purchase invoices (tomorrow)
+        fatture_acq = await db.fatture_acquisto.find({
+            "status": {"$in": ["da_pagare", "parzialmente_pagata"]},
+            "scadenza_pagamento": str(tomorrow)
+        }, {"_id": 0, "numero_fattura": 1, "fornitore_nome": 1, "importo_totale": 1}).to_list(10)
+        
+        for fa in fatture_acq:
+            await send_push_notification(
+                user_id,
+                "💳 Pagamento fornitore domani",
+                f"Fatt. {fa.get('numero_fattura', 'N/A')} - €{fa.get('importo_totale', 0):.2f}",
+                "/purchase-invoices"
+            )
+            notifications_sent += 1
+        
+        # 3. Check installments (rate) - 3 days warning
+        permute = await db.permute.find({"piano_rate": {"$exists": True}}, {"_id": 0}).to_list(50)
+        for p in permute:
+            for prop in p.get("proprieta", []):
+                if prop.get("piano_rate"):
+                    for rata in prop["piano_rate"]:
+                        if not rata.get("pagata"):
+                            scadenza = rata.get("scadenza", "")
+                            if scadenza == str(in_3_days):
+                                await send_push_notification(
+                                    user_id,
+                                    "🏠 Rata in scadenza tra 3 giorni",
+                                    f"Rata {rata['numero_rata']} - {prop.get('nome', 'Appartamento')} - €{rata.get('importo', 0):.2f}",
+                                    "/cassa"
+                                )
+                                notifications_sent += 1
+        
+        # 4. Check expiring documents (7 days warning)
+        docs = await db.documenti_dipendente.find({
+            "data_scadenza": str(in_7_days)
+        }, {"_id": 0, "nome_documento": 1, "user_id": 1}).to_list(20)
+        
+        for doc in docs:
+            emp = await db.users.find_one({"id": doc["user_id"]}, {"_id": 0, "full_name": 1})
+            emp_name = emp["full_name"] if emp else "Dipendente"
+            await send_push_notification(
+                user_id,
+                "📋 Documento in scadenza",
+                f"{doc.get('nome_documento', 'Documento')} - {emp_name} scade tra 7 giorni",
+                f"/users/{doc['user_id']}"
+            )
+            notifications_sent += 1
+    
+    logger.info(f"Deadline notifications sent: {notifications_sent}")
+    return notifications_sent
 
 # ============ MAIN ============
 
