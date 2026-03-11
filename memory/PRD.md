@@ -202,6 +202,20 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
   - ✅ Scadenzario tab "Permute" con badge colorati (Da Pagare/In Scadenza/In Ritardo)
   - ✅ Alert automatico per rate scadute (integrato nel cron job)
   - ✅ Testing agent: 100% pass rate (8/8 backend + UI)
+
+- [x] **Feature: Dashboard Margine Profitto Cantieri** - COMPLETATO 2026-03-11
+  - ✅ Endpoint GET /api/stats/cantieri-profit-margin
+  - ✅ Formula: (Budget + Varianti) - (Fatture Acquisto + Stipendi + Costi Fissi)
+  - ✅ Dashboard con summary (ricavi, costi, margine totale, %)
+  - ✅ Lista cantieri ordinata per margine con badge verde/rosso
+  - ✅ Testing agent: 100% pass rate (9/9 pytest + UI)
+
+- [x] **Feature: Gestione Subappalti (SAL)** - COMPLETATO 2026-03-11
+  - ✅ Pagina /subappalti con CRUD completo
+  - ✅ Creazione subappalto: nome, descrizione, importo contratto, date
+  - ✅ Registrazione SAL (Stato Avanzamento Lavori): descrizione, %, importo
+  - ✅ Vista lista con barra avanzamento, totale SAL, badge stato
+  - ✅ Dialog dettaglio con storico SAL completo
 - [x] **Feature: Alert Intelligenti Automatici** - COMPLETATO 2026-03-11
   - ✅ Budget cantiere > 80% → Alert ALTA PRIORITÀ "Budget quasi esaurito"
   - ✅ Fattura non pagata > 30 giorni → Alert ALTA PRIORITÀ "Cliente in ritardo"
@@ -287,16 +301,13 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 
 ## Next Priority Tasks
 
-1. **P1 - Dashboard con Margine di Profitto Reale**
-   - Calcolo: Contratto + Varianti - Costi effettivi
-   - Visualizzazione per cantiere con indicatore positivo/negativo
+1. **P1 - Refactoring Backend (Continuazione)**
+   - Estrarre rotte Fatture Vendita (~500 righe) in routers/fatture.py
+   - Estrarre rotte Fatture Acquisto (~400 righe) in routers/fatture_acquisto.py
+   - Estrarre rotte Cassa (~300 righe) in routers/cassa.py
+   - Obiettivo: ridurre server.py da 10.200 a sotto 7.000 righe
 
-2. **P2 - Gestione Subappalti (SAL)**
-   - CRUD subappaltatori con documenti
-   - Stato Avanzamento Lavori passivo
-   - Pagamenti milestone
-
-3. **P2 - Refactoring Backend (Continuazione)**
-   - Estrarre rotte Fatture in routers/fatture.py
-   - Estrarre rotte Cassa in routers/cassa.py
-   - Obiettivo: ridurre server.py sotto 5000 righe
+2. **P2 - Magazzino Virtuale**
+   - CRUD magazzini con ubicazione
+   - Trasferimenti materiali tra cantieri
+   - Alert stock minimo
