@@ -5610,6 +5610,209 @@ async def delete_notifica(notifica_id: str, user: dict = Depends(get_current_use
     await db.notifiche.delete_one({"id": notifica_id, "user_id": user["id"]})
     return {"message": "Notifica eliminata"}
 
+
+# ============ EXPORT FISCALE ALBANESE ============
+
+@api_router.get("/export/fiscale-albania")
+async def export_fiscale_albania(
+    month: Optional[int] = None,
+    year: Optional[int] = None,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """
+    Export fatture vendita e acquisto per dichiarazione fiscale albanese.
+    Include calcolo TVSh (IVA) al 20% e totali per categoria.
+    """
+    # Default to current month
+    if not month or not year:
+        now = datetime.now(timezone.utc)
+        month = month or now.month
+        year = year or now.year
+    
+    month_str = f"{year}-{str(month).zfill(2)}"
+    
+    # Get fatture vendita (sales)
+    fatture_vendita = await db.fatture.find({
+        "created_at": {"$regex": f"^{month_str}"},
+        "status": {"$ne": "cancelled"}
+    }, {"_id": 0}).to_list(1000)
+    
+    # Get fatture acquisto (purchases)
+    fatture_acquisto = await db.fatture_acquisto.find({
+        "created_at": {"$regex": f"^{month_str}"}
+    }, {"_id": 0}).to_list(1000)
+    
+    # Calculate TVSh (VAT)
+    vendita_imponibile = sum(f.get("subtotal", 0) + (f.get("labor_total") or 0) for f in fatture_vendita)
+    vendita_tvsh = sum(f.get("tax_amount", 0) for f in fatture_vendita)
+    vendita_totale = sum(f.get("total", 0) for f in fatture_vendita)
+    
+    acquisto_imponibile = sum(f.get("subtotal", 0) for f in fatture_acquisto)
+    acquisto_tvsh = acquisto_imponibile * 0.20  # Assume 20% TVSh
+    acquisto_totale = sum(f.get("total", f.get("subtotal", 0)) for f in fatture_acquisto)
+    
+    # TVSh dovuta = TVSh vendite - TVSh acquisti (credito)
+    tvsh_dovuta = vendita_tvsh - acquisto_tvsh
+    
+    # Format export data
+    vendite_detail = []
+    for f in fatture_vendita:
+        vendite_detail.append({
+            "numero": f.get("number"),
+            "data": f.get("created_at", "")[:10],
+            "cliente": f.get("client_name"),
+            "nipt_cliente": f.get("client_vat"),
+            "imponibile": round(f.get("subtotal", 0) + (f.get("labor_total") or 0), 2),
+            "tvsh": round(f.get("tax_amount", 0), 2),
+            "totale": round(f.get("total", 0), 2),
+            "tipo": "F" if f.get("invoice_type") == "F" else "FV"
+        })
+    
+    acquisti_detail = []
+    for f in fatture_acquisto:
+        imponibile = f.get("subtotal", 0)
+        acquisti_detail.append({
+            "numero": f.get("number"),
+            "data": f.get("invoice_date") or f.get("created_at", "")[:10],
+            "fornitore": f.get("fornitore_name"),
+            "nipt_fornitore": f.get("fornitore_vat"),
+            "imponibile": round(imponibile, 2),
+            "tvsh": round(imponibile * 0.20, 2),
+            "totale": round(f.get("total", imponibile * 1.20), 2)
+        })
+    
+    return {
+        "periodo": f"{month_str}",
+        "azienda": {
+            "nome": "EURO SISTEM SH.P.K.",
+            "nipt": "L71234567A",  # Placeholder NIPT
+            "indirizzo": "Rruga Edith Durham, Shkoder 4001, Albania"
+        },
+        "riepilogo": {
+            "vendite": {
+                "numero_fatture": len(fatture_vendita),
+                "imponibile": round(vendita_imponibile, 2),
+                "tvsh": round(vendita_tvsh, 2),
+                "totale": round(vendita_totale, 2)
+            },
+            "acquisti": {
+                "numero_fatture": len(fatture_acquisto),
+                "imponibile": round(acquisto_imponibile, 2),
+                "tvsh_credito": round(acquisto_tvsh, 2),
+                "totale": round(acquisto_totale, 2)
+            },
+            "tvsh_dovuta": round(tvsh_dovuta, 2),
+            "tvsh_credito": round(acquisto_tvsh, 2) if tvsh_dovuta < 0 else 0
+        },
+        "fatture_vendita": vendite_detail,
+        "fatture_acquisto": acquisti_detail
+    }
+
+
+@api_router.get("/export/fiscale-albania/excel")
+async def export_fiscale_albania_excel(
+    month: Optional[int] = None,
+    year: Optional[int] = None,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Export fiscal data as Excel file for Albanian tax declaration"""
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, Alignment, Border, Side, PatternFill
+    import io
+    
+    # Get data from JSON endpoint
+    if not month or not year:
+        now = datetime.now(timezone.utc)
+        month = month or now.month
+        year = year or now.year
+    
+    month_str = f"{year}-{str(month).zfill(2)}"
+    
+    # Fetch data
+    fatture_vendita = await db.fatture.find({
+        "created_at": {"$regex": f"^{month_str}"},
+        "status": {"$ne": "cancelled"}
+    }, {"_id": 0}).to_list(1000)
+    
+    fatture_acquisto = await db.fatture_acquisto.find({
+        "created_at": {"$regex": f"^{month_str}"}
+    }, {"_id": 0}).to_list(1000)
+    
+    # Create workbook
+    wb = Workbook()
+    
+    # Sheet 1: Fatture Vendita
+    ws_vendite = wb.active
+    ws_vendite.title = "Shitjet (Vendite)"
+    
+    header_fill = PatternFill(start_color="1F4E79", end_color="1F4E79", fill_type="solid")
+    header_font = Font(bold=True, color="FFFFFF")
+    
+    headers_v = ["Nr.", "Data", "Nr. Fature", "Klienti", "NIPT", "Imponibile", "TVSh 20%", "Totale"]
+    for col, h in enumerate(headers_v, 1):
+        cell = ws_vendite.cell(row=1, column=col, value=h)
+        cell.fill = header_fill
+        cell.font = header_font
+    
+    for row, f in enumerate(fatture_vendita, 2):
+        imponibile = f.get("subtotal", 0) + (f.get("labor_total") or 0)
+        ws_vendite.cell(row=row, column=1, value=row-1)
+        ws_vendite.cell(row=row, column=2, value=f.get("created_at", "")[:10])
+        ws_vendite.cell(row=row, column=3, value=f.get("number"))
+        ws_vendite.cell(row=row, column=4, value=f.get("client_name"))
+        ws_vendite.cell(row=row, column=5, value=f.get("client_vat") or "")
+        ws_vendite.cell(row=row, column=6, value=round(imponibile, 2))
+        ws_vendite.cell(row=row, column=7, value=round(f.get("tax_amount", 0), 2))
+        ws_vendite.cell(row=row, column=8, value=round(f.get("total", 0), 2))
+    
+    # Totals row
+    total_row = len(fatture_vendita) + 2
+    ws_vendite.cell(row=total_row, column=5, value="TOTALE:").font = Font(bold=True)
+    ws_vendite.cell(row=total_row, column=6, value=sum(f.get("subtotal", 0) + (f.get("labor_total") or 0) for f in fatture_vendita))
+    ws_vendite.cell(row=total_row, column=7, value=sum(f.get("tax_amount", 0) for f in fatture_vendita))
+    ws_vendite.cell(row=total_row, column=8, value=sum(f.get("total", 0) for f in fatture_vendita))
+    
+    # Sheet 2: Fatture Acquisto
+    ws_acquisti = wb.create_sheet("Blerjet (Acquisti)")
+    
+    headers_a = ["Nr.", "Data", "Nr. Fature", "Furnitori", "NIPT", "Imponibile", "TVSh 20%", "Totale"]
+    for col, h in enumerate(headers_a, 1):
+        cell = ws_acquisti.cell(row=1, column=col, value=h)
+        cell.fill = header_fill
+        cell.font = header_font
+    
+    for row, f in enumerate(fatture_acquisto, 2):
+        imponibile = f.get("subtotal", 0)
+        ws_acquisti.cell(row=row, column=1, value=row-1)
+        ws_acquisti.cell(row=row, column=2, value=f.get("invoice_date") or f.get("created_at", "")[:10])
+        ws_acquisti.cell(row=row, column=3, value=f.get("number"))
+        ws_acquisti.cell(row=row, column=4, value=f.get("fornitore_name"))
+        ws_acquisti.cell(row=row, column=5, value=f.get("fornitore_vat") or "")
+        ws_acquisti.cell(row=row, column=6, value=round(imponibile, 2))
+        ws_acquisti.cell(row=row, column=7, value=round(imponibile * 0.20, 2))
+        ws_acquisti.cell(row=row, column=8, value=round(f.get("total", imponibile * 1.20), 2))
+    
+    # Totals row
+    total_row_a = len(fatture_acquisto) + 2
+    imponibile_tot = sum(f.get("subtotal", 0) for f in fatture_acquisto)
+    ws_acquisti.cell(row=total_row_a, column=5, value="TOTALE:").font = Font(bold=True)
+    ws_acquisti.cell(row=total_row_a, column=6, value=round(imponibile_tot, 2))
+    ws_acquisti.cell(row=total_row_a, column=7, value=round(imponibile_tot * 0.20, 2))
+    ws_acquisti.cell(row=total_row_a, column=8, value=sum(f.get("total", f.get("subtotal", 0) * 1.20) for f in fatture_acquisto))
+    
+    # Save to buffer
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    buffer.seek(0)
+    
+    filename = f"Deklarata_TVSh_{month_str}.xlsx"
+    return StreamingResponse(
+        buffer,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )
+
+
 # ============ STATS ============
 
 @api_router.get("/stats/dashboard")

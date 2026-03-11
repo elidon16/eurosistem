@@ -69,7 +69,11 @@
 - [x] Cantieri router: `routers/cantieri.py` (6 CRUD routes) ✅ 
   - Note: File created but NOT yet integrated in server.py
   - server.py still has its own /api/cantieri routes
-- [ ] Fatture router: ~20 routes
+- [x] Fatture router: `routers/fatture.py` (8 routes) ✅ NEW
+  - Created: Create, List, Get, Update, Delete, Status update
+  - Note: File created but NOT yet integrated in server.py
+- [ ] Fatture Acquisto router: ~15 routes (pending)
+- [ ] Cassa router: ~10 routes (pending)
 - [ ] Cassa router: ~15 routes
 - [ ] Inventory router: ~20 routes
 - [ ] Chat router: ~10 routes

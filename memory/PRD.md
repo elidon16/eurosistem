@@ -216,6 +216,14 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
   - ✅ Registrazione SAL (Stato Avanzamento Lavori): descrizione, %, importo
   - ✅ Vista lista con barra avanzamento, totale SAL, badge stato
   - ✅ Dialog dettaglio con storico SAL completo
+
+- [x] **Feature: Export Fiscale Albania (TVSh)** - COMPLETATO 2026-03-11
+  - ✅ Endpoint GET /api/export/fiscale-albania (JSON)
+  - ✅ Endpoint GET /api/export/fiscale-albania/excel (download)
+  - ✅ Tab "Fiscale" in ReportPage con riepilogo vendite/acquisti
+  - ✅ Calcolo automatico TVSh vendite, TVSh credito, TVSh dovuta
+  - ✅ Tabelle dettaglio fatture vendita e acquisto
+  - ✅ Download Excel "Deklarata_TVSh" per dichiarazione fiscale
 - [x] **Feature: Alert Intelligenti Automatici** - COMPLETATO 2026-03-11
   - ✅ Budget cantiere > 80% → Alert ALTA PRIORITÀ "Budget quasi esaurito"
   - ✅ Fattura non pagata > 30 giorni → Alert ALTA PRIORITÀ "Cliente in ritardo"
@@ -302,12 +310,11 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 ## Next Priority Tasks
 
 1. **P1 - Refactoring Backend (Continuazione)**
-   - Estrarre rotte Fatture Vendita (~500 righe) in routers/fatture.py
    - Estrarre rotte Fatture Acquisto (~400 righe) in routers/fatture_acquisto.py
    - Estrarre rotte Cassa (~300 righe) in routers/cassa.py
-   - Obiettivo: ridurre server.py da 10.200 a sotto 7.000 righe
+   - Migrare supervisor da server.py a main.py con router modulari
+   - ✅ routers/fatture.py creato (8 routes)
 
-2. **P2 - Magazzino Virtuale**
-   - CRUD magazzini con ubicazione
-   - Trasferimenti materiali tra cantieri
-   - Alert stock minimo
+2. **P2 - App Mobile / PWA improvements**
+   - Ottimizzazione offline mode
+   - Push notifications per scadenze

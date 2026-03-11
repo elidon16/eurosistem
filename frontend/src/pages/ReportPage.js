@@ -35,6 +35,12 @@ const ReportPage = () => {
   const [monthlyReport, setMonthlyReport] = useState(null);
   const [monthlyReportLoading, setMonthlyReportLoading] = useState(false);
   const [monthlyReportHistory, setMonthlyReportHistory] = useState([]);
+  
+  // Fiscal Export state
+  const [fiscalData, setFiscalData] = useState(null);
+  const [fiscalLoading, setFiscalLoading] = useState(false);
+  const [fiscalMonth, setFiscalMonth] = useState(new Date().getMonth() + 1);
+  const [fiscalYear, setFiscalYear] = useState(new Date().getFullYear());
 
   useEffect(() => {
     fetchInitialData();
@@ -125,6 +131,42 @@ const ReportPage = () => {
       toast.success('PDF scaricato');
     } catch (err) {
       toast.error('Errore nel download del PDF');
+    }
+  };
+
+  // Fiscal Export functions
+  const fetchFiscalData = async () => {
+    setFiscalLoading(true);
+    try {
+      const res = await axios.get(`${API}/export/fiscale-albania?month=${fiscalMonth}&year=${fiscalYear}`);
+      setFiscalData(res.data);
+    } catch (err) {
+      toast.error('Errore nel caricamento dati fiscali');
+    } finally {
+      setFiscalLoading(false);
+    }
+  };
+
+  const downloadFiscalExcel = async () => {
+    try {
+      const response = await axios.get(
+        `${API}/export/fiscale-albania/excel?month=${fiscalMonth}&year=${fiscalYear}`,
+        { responseType: 'blob' }
+      );
+      const blob = new Blob([response.data], { 
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' 
+      });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Deklarata_TVSh_${fiscalYear}-${String(fiscalMonth).padStart(2, '0')}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      toast.success('Excel scaricato');
+    } catch (err) {
+      toast.error('Errore nel download Excel');
     }
   };
 
@@ -244,12 +286,16 @@ const ReportPage = () => {
       </div>
 
       <Tabs defaultValue="summary" className="w-full">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="summary" className="font-barlow uppercase">Riepilogo</TabsTrigger>
           <TabsTrigger value="cantiere" className="font-barlow uppercase">Cantiere</TabsTrigger>
           <TabsTrigger value="monthly" className="font-barlow uppercase" onClick={() => !monthlyReport && fetchMonthlyReport()}>
             <Sparkles className="w-4 h-4 mr-1" />
             Mensile
+          </TabsTrigger>
+          <TabsTrigger value="fiscale" className="font-barlow uppercase" onClick={() => !fiscalData && fetchFiscalData()}>
+            <FileSpreadsheet className="w-4 h-4 mr-1" />
+            Fiscale
           </TabsTrigger>
         </TabsList>
 
@@ -788,6 +834,192 @@ const ReportPage = () => {
               </CardContent>
             </Card>
           )}
+        </TabsContent>
+
+        {/* Fiscale Tab - Albanian Tax Export */}
+        <TabsContent value="fiscale" className="mt-6 space-y-6">
+          <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <CardTitle className="font-barlow uppercase flex items-center gap-2">
+                  <FileSpreadsheet className="w-5 h-5 text-green-500" />
+                  Export Fiscale Albania (TVSh)
+                </CardTitle>
+                <div className="flex items-center gap-2">
+                  <Select value={fiscalMonth.toString()} onValueChange={(v) => setFiscalMonth(parseInt(v))}>
+                    <SelectTrigger className="w-32">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {[1,2,3,4,5,6,7,8,9,10,11,12].map(m => (
+                        <SelectItem key={m} value={m.toString()}>
+                          {new Date(2000, m-1, 1).toLocaleString('it-IT', { month: 'long' })}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select value={fiscalYear.toString()} onValueChange={(v) => setFiscalYear(parseInt(v))}>
+                    <SelectTrigger className="w-24">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {[2024, 2025, 2026, 2027].map(y => (
+                        <SelectItem key={y} value={y.toString()}>{y}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button onClick={fetchFiscalData} variant="outline" size="sm">
+                    <RefreshCw className={`w-4 h-4 mr-1 ${fiscalLoading ? 'animate-spin' : ''}`} />
+                    Carica
+                  </Button>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {fiscalLoading ? (
+                <div className="text-center py-8">
+                  <RefreshCw className="w-8 h-8 mx-auto animate-spin text-blue-500" />
+                  <p className="mt-2 text-slate-500">Caricamento dati fiscali...</p>
+                </div>
+              ) : fiscalData ? (
+                <div className="space-y-6">
+                  {/* Company Info */}
+                  <div className="p-4 bg-slate-100 dark:bg-slate-800 rounded-lg">
+                    <p className="font-bold text-lg">{fiscalData.azienda?.nome}</p>
+                    <p className="text-sm text-slate-500">NIPT: {fiscalData.azienda?.nipt}</p>
+                    <p className="text-sm text-slate-500">{fiscalData.azienda?.indirizzo}</p>
+                    <p className="text-xs text-blue-600 mt-2">Periodo: {fiscalData.periodo}</p>
+                  </div>
+                  
+                  {/* Summary Cards */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {/* Vendite */}
+                    <Card className="border-l-4 border-l-green-500">
+                      <CardContent className="p-4">
+                        <p className="text-xs text-slate-500 uppercase mb-2">Shitjet (Vendite)</p>
+                        <p className="text-2xl font-bold text-green-600">
+                          €{fiscalData.riepilogo?.vendite?.totale?.toLocaleString('it-IT')}
+                        </p>
+                        <div className="mt-2 text-sm space-y-1">
+                          <p>Fatture: {fiscalData.riepilogo?.vendite?.numero_fatture}</p>
+                          <p>Imponibile: €{fiscalData.riepilogo?.vendite?.imponibile?.toLocaleString('it-IT')}</p>
+                          <p className="font-medium">TVSh: €{fiscalData.riepilogo?.vendite?.tvsh?.toLocaleString('it-IT')}</p>
+                        </div>
+                      </CardContent>
+                    </Card>
+                    
+                    {/* Acquisti */}
+                    <Card className="border-l-4 border-l-orange-500">
+                      <CardContent className="p-4">
+                        <p className="text-xs text-slate-500 uppercase mb-2">Blerjet (Acquisti)</p>
+                        <p className="text-2xl font-bold text-orange-600">
+                          €{fiscalData.riepilogo?.acquisti?.totale?.toLocaleString('it-IT')}
+                        </p>
+                        <div className="mt-2 text-sm space-y-1">
+                          <p>Fatture: {fiscalData.riepilogo?.acquisti?.numero_fatture}</p>
+                          <p>Imponibile: €{fiscalData.riepilogo?.acquisti?.imponibile?.toLocaleString('it-IT')}</p>
+                          <p className="font-medium">TVSh Credito: €{fiscalData.riepilogo?.acquisti?.tvsh_credito?.toLocaleString('it-IT')}</p>
+                        </div>
+                      </CardContent>
+                    </Card>
+                    
+                    {/* TVSh Dovuta */}
+                    <Card className={`border-l-4 ${fiscalData.riepilogo?.tvsh_dovuta >= 0 ? 'border-l-red-500' : 'border-l-blue-500'}`}>
+                      <CardContent className="p-4">
+                        <p className="text-xs text-slate-500 uppercase mb-2">TVSh da Versare</p>
+                        <p className={`text-2xl font-bold ${fiscalData.riepilogo?.tvsh_dovuta >= 0 ? 'text-red-600' : 'text-blue-600'}`}>
+                          €{fiscalData.riepilogo?.tvsh_dovuta?.toLocaleString('it-IT')}
+                        </p>
+                        {fiscalData.riepilogo?.tvsh_dovuta < 0 && (
+                          <p className="text-sm text-blue-600 mt-2">
+                            Credito TVSh da riportare
+                          </p>
+                        )}
+                      </CardContent>
+                    </Card>
+                  </div>
+                  
+                  {/* Detail Tables */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Vendite Detail */}
+                    <Card>
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-sm uppercase text-green-600">Dettaglio Vendite</CardTitle>
+                      </CardHeader>
+                      <CardContent className="max-h-64 overflow-y-auto">
+                        {fiscalData.fatture_vendita?.length === 0 ? (
+                          <p className="text-center text-slate-500 py-4">Nessuna fattura</p>
+                        ) : (
+                          <table className="w-full text-xs">
+                            <thead>
+                              <tr className="border-b">
+                                <th className="text-left p-1">Nr.</th>
+                                <th className="text-left p-1">Cliente</th>
+                                <th className="text-right p-1">Totale</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {fiscalData.fatture_vendita?.map((f, i) => (
+                                <tr key={i} className="border-b border-slate-100">
+                                  <td className="p-1">{f.numero}</td>
+                                  <td className="p-1">{f.cliente?.substring(0, 20)}</td>
+                                  <td className="p-1 text-right">€{f.totale?.toLocaleString('it-IT')}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        )}
+                      </CardContent>
+                    </Card>
+                    
+                    {/* Acquisti Detail */}
+                    <Card>
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-sm uppercase text-orange-600">Dettaglio Acquisti</CardTitle>
+                      </CardHeader>
+                      <CardContent className="max-h-64 overflow-y-auto">
+                        {fiscalData.fatture_acquisto?.length === 0 ? (
+                          <p className="text-center text-slate-500 py-4">Nessuna fattura</p>
+                        ) : (
+                          <table className="w-full text-xs">
+                            <thead>
+                              <tr className="border-b">
+                                <th className="text-left p-1">Nr.</th>
+                                <th className="text-left p-1">Fornitore</th>
+                                <th className="text-right p-1">Totale</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {fiscalData.fatture_acquisto?.map((f, i) => (
+                                <tr key={i} className="border-b border-slate-100">
+                                  <td className="p-1">{f.numero}</td>
+                                  <td className="p-1">{f.fornitore?.substring(0, 20)}</td>
+                                  <td className="p-1 text-right">€{f.totale?.toLocaleString('it-IT')}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        )}
+                      </CardContent>
+                    </Card>
+                  </div>
+                  
+                  {/* Download Button */}
+                  <div className="flex justify-center">
+                    <Button onClick={downloadFiscalExcel} className="bg-green-600 hover:bg-green-700">
+                      <Download className="w-4 h-4 mr-2" />
+                      Scarica Excel per Dichiarazione TVSh
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-center py-8 text-slate-500">
+                  <FileSpreadsheet className="w-12 h-12 mx-auto mb-4 opacity-30" />
+                  <p>Seleziona mese e anno, poi clicca "Carica"</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
     </div>
