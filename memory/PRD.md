@@ -50,6 +50,21 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 
 ## Changelog
 
+### v4.7 (Data: 2026-03-12)
+- **Feature: Gestione Dinamica Conti Bancari**:
+  - Nuova tab "BANKAT" nella pagina Arka (/arka)
+  - CRUD completo per conti bancari con campi: Nome Banca, Titolare, IBAN, SWIFT/BIC, Valuta
+  - Dialog per aggiunta/modifica banche con validazione
+  - Lista banche con dettagli visibili (Titolare, IBAN, SWIFT, badge valuta)
+  - Endpoint API: GET/POST/PUT/DELETE `/api/config/banks`
+  - Test backend completi: `/app/backend/tests/test_banks_api.py`
+- **Fix: Traduzioni Complete in Albanese**:
+  - Aggiunte ~60 nuove traduzioni mancanti in LanguageContext.js
+  - Dashboard: VLERA E STOQEVE, SHITJET 6M, BLERJET 6M, MARZHI 6M, VEPRIME TË SHPEJTA
+  - Sezioni: STOKU SIPAS MAGAZINËS, BLERJET SIPAS FURNITORIT, SHITJET VS BLERJET
+  - Pagina Arka: Titolo "ARKA" invece di "CASSA_TITLE"
+- **Backend Stabilizzato**: Backend funzionante senza errori "Bad Gateway"
+
 ### v4.6 (Data: 2026-03-11)
 - **Fix Tab Mobile Cantiere**: Tab ora scrollabili orizzontalmente, niente più testo sovrapposto
 - **Feature: Modifica Cantiere**: Aggiunto pulsante e dialog per modificare informazioni cantiere direttamente dalla pagina dettaglio
@@ -380,21 +395,28 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 ## Known Issues
 - [RESOLVED] SelectItem empty string in bonus dialog - Fixed 2026-03-11
 - [RESOLVED] ProdottoResponse cost_price validation error - Fixed 2026-03-11
-- [ ] Ambiente di sviluppo instabile (Bad Gateway intermittenti) - Miglioramento con refactoring
-  - Causa: server.py con 9820 righe
-  - Soluzione: Continuare migrazione verso architettura modulare
+- [RESOLVED] Traduzioni mancanti Dashboard/Arka - Fixed 2026-03-12
+- [ ] Ambiente di sviluppo occasionalmente instabile - Migliorato, Bad Gateway rari
+  - Causa originale: server.py con 11769 righe
+  - Stato: Backend stabile al momento
 
 ---
 
 ## Next Priority Tasks
 
-1. **P2 - Migrazione a main.py** (bloccato da config supervisor READONLY)
+1. **P1 - Importazione PDF/Excel Fatture**
+   - Verificare parsing automatico PDF fatture albanesi
+   - Endpoint esistente: `/api/fatture-acquisto/upload`
+   - Estendere se necessario per parsing OCR completo
+
+2. **P2 - Migrazione a main.py** (bloccato da config supervisor READONLY)
    - Router modulari già creati
    - Supervisor usa ancora server.py
+   - Permessi scrittura ottenuti ma migrazione rischiosa
 
-2. **P2 - Parsing OCR Fatture Albanesi**
+3. **P2 - Parsing OCR Fatture Albanesi**
    - Estrazione automatica dati da PDF fatture fornitori
    - Già implementato parsing base per PDF con pdfplumber
 
-3. **P3 - Integrazione WhatsApp Business**
+4. **P3 - Integrazione WhatsApp Business**
    - Notifiche via WhatsApp per scadenze importanti
