@@ -38,6 +38,7 @@ import ScadenzarioPage from "./pages/ScadenzarioPage";
 import CheckInMapPage from "./pages/CheckInMapPage";
 import DocumentiCompletezzaPage from "./pages/DocumentiCompletezzaPage";
 import SubappaltiPage from "./pages/SubappaltiPage";
+import MissingMaterialsPage from "./pages/MissingMaterialsPage";
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
   const { isAuthenticated, user, loading } = useAuth();
@@ -274,6 +275,12 @@ function AppRoutes() {
       <Route path="/subappalti" element={
         <ProtectedRoute allowedRoles={['dirigente', 'finanze']}>
           <SubappaltiPage />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/materials" element={
+        <ProtectedRoute allowedRoles={['dirigente', 'supervisor', 'finanze', 'capo_cantiere']}>
+          <MissingMaterialsPage />
         </ProtectedRoute>
       } />
       
