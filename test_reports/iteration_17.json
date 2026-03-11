@@ -1,0 +1,65 @@
+{
+  "summary": "Frontend testing of UserDetailPage Document Tab functionality completed successfully. All 5 features tested and working correctly: (1) Document tab navigation, (2) Completezza card with percentage display, (3) 'Documenti Obbligatori da Caricare' section showing missing/expired documents, (4) Click on missing document opens pre-filled dialog, (5) Document list and add functionality working.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "features_tested": {
+    "document_tab_navigation": {
+      "status": "PASSED",
+      "data_testid": "tab-documenti",
+      "notes": "Tab navigation works correctly"
+    },
+    "completezza_card": {
+      "status": "PASSED",
+      "notes": "Shows percentage (71%), valid count (5), missing count (1), expired count (1). Updates correctly when documents are added."
+    },
+    "documenti_obbligatori_section": {
+      "status": "PASSED",
+      "notes": "Orange section displays missing ('Permesso di Soggiorno - Mancante') and expired ('Visita Medica Idoneità - Scaduto') mandatory documents"
+    },
+    "click_missing_doc_opens_dialog": {
+      "status": "PASSED",
+      "notes": "Clicking on 'Permesso di Soggiorno' opens dialog pre-filled with categoria='Permesso di Soggiorno' and nome_documento='Permesso di Soggiorno'. Same for expired 'Visita Medica Idoneità'."
+    },
+    "document_list_and_add": {
+      "status": "PASSED",
+      "data_testid": "add-document-btn",
+      "notes": "'+ Aggiungi' button visible. Adding new document works - count increases from 6 to 7, success toast shown."
+    },
+    "backend_endpoint_completezza": {
+      "status": "PASSED",
+      "endpoint": "GET /api/documenti/completezza/{user_id}",
+      "response": "Returns completezza_percentuale, documenti_validi, documenti_mancanti, documenti_scaduti, pronto_ispezione, and dettaglio array with all document categories and their status"
+    }
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [],
+  "updated_files": [],
+  "success_rate": {
+    "backend": "100% - GET /api/documenti/completezza/{user_id} returns correct data",
+    "frontend": "100% - All 5 features working correctly"
+  },
+  "test_credentials": {
+    "dirigente": {"username": "dirigente", "password": "string"}
+  },
+  "seed_data_creation": "Created and deleted TEST_Patente_Guida_12345 document during testing to verify add functionality",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "UserDetailPage /users/{id} Document Tab fully functional. Key features: (1) Completezza card shows document compliance percentage calculated from mandatory documents only, (2) 'Documenti Obbligatori da Caricare' section shows clickable missing/expired mandatory documents in orange panel, (3) Clicking opens pre-filled dialog with categoria and nome_documento auto-populated, (4) 'Documenti Caricati' section shows all uploaded documents with expiry status badges. Test user Giuseppe Verdi (id: bf172ecc-d61b-432b-a7da-ccfe828dc76b) has 71% completeness with 1 missing (Permesso di Soggiorno) and 1 expired (Visita Medica) document.",
+  "testing_type": "frontend only",
+  "test_user": {
+    "id": "bf172ecc-d61b-432b-a7da-ccfe828dc76b",
+    "name": "Giuseppe Verdi",
+    "completezza": "71%",
+    "documenti_validi": 5,
+    "documenti_mancanti": 1,
+    "documenti_scaduti": 1
+  }
+}
