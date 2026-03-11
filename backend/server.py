@@ -2706,6 +2706,47 @@ async def delete_prodotto(prodotto_id: str, user: dict = Depends(require_role("d
         raise HTTPException(status_code=404, detail="Prodotto non trovato")
     return {"message": "Prodotto eliminato"}
 
+# ============ CATEGORIE PRODOTTI ============
+
+@api_router.get("/prodotti/categorie")
+async def get_categorie_prodotti(user: dict = Depends(get_current_user)):
+    """Get all product categories"""
+    # Get categories from config
+    config = await db.config.find_one({"key": "categorie_prodotti"}, {"_id": 0})
+    default_categories = ['Cavi', 'Interruttori', 'Prese', 'Quadri', 'Illuminazione', 'Materiale Idraulico', 'Ferramenta', 'Altro']
+    
+    if config and config.get("categorie"):
+        return config["categorie"]
+    
+    # Also get unique categories from existing products
+    existing = await db.prodotti.distinct("category")
+    all_cats = list(set(default_categories + [c for c in existing if c]))
+    return sorted(all_cats)
+
+class CategoriaCreate(BaseModel):
+    nome: str
+
+@api_router.post("/prodotti/categorie")
+async def create_categoria_prodotto(data: CategoriaCreate, user: dict = Depends(get_current_user)):
+    """Add a new product category"""
+    nome = data.nome.strip()
+    if not nome:
+        raise HTTPException(status_code=400, detail="Nome categoria richiesto")
+    
+    # Get existing categories
+    config = await db.config.find_one({"key": "categorie_prodotti"}, {"_id": 0})
+    existing = config.get("categorie", []) if config else []
+    
+    if nome not in existing:
+        existing.append(nome)
+        await db.config.update_one(
+            {"key": "categorie_prodotti"},
+            {"$set": {"categorie": existing}},
+            upsert=True
+        )
+    
+    return {"success": True, "categoria": nome}
+
 # ============ COSTI OPERAI CONFIG ============
 
 @api_router.post("/config/costi-operai")

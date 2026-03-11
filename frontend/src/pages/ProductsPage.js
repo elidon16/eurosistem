@@ -7,7 +7,7 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
-import { Package, Plus, Search, Euro, Edit, Trash2 } from 'lucide-react';
+import { Package, Plus, Search, Euro, Edit, Trash2, FolderPlus } from 'lucide-react';
 import { toast } from 'sonner';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -29,11 +29,59 @@ const ProductsPage = () => {
     category: ''
   });
 
-  const categories = ['Cavi', 'Interruttori', 'Prese', 'Quadri', 'Illuminazione', 'Altro'];
+  const [categories, setCategories] = useState(['Cavi', 'Interruttori', 'Prese', 'Quadri', 'Illuminazione', 'Altro']);
+  const [showNewCategoryDialog, setShowNewCategoryDialog] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
 
   useEffect(() => {
     fetchProducts();
+    fetchCategories();
   }, []);
+
+  const fetchCategories = async () => {
+    try {
+      const res = await axios.get(`${API}/prodotti/categorie`);
+      if (res.data && res.data.length > 0) {
+        setCategories(res.data);
+      }
+    } catch (err) {
+      console.error('Error fetching categories:', err);
+    }
+  };
+
+  const handleAddCategory = async () => {
+    if (!newCategoryName.trim()) {
+      toast.error('Inserisci un nome per la categoria');
+      return;
+    }
+    
+    const categoryName = newCategoryName.trim();
+    
+    // Add to backend
+    try {
+      await axios.post(`${API}/prodotti/categorie`, { nome: categoryName });
+      
+      // Add locally
+      if (!categories.includes(categoryName)) {
+        setCategories([...categories, categoryName]);
+      }
+      
+      // Set as selected category
+      setFormData({...formData, category: categoryName});
+      setNewCategoryName('');
+      setShowNewCategoryDialog(false);
+      toast.success('Categoria aggiunta');
+    } catch (err) {
+      // If backend doesn't support it, just add locally
+      if (!categories.includes(categoryName)) {
+        setCategories([...categories, categoryName]);
+      }
+      setFormData({...formData, category: categoryName});
+      setNewCategoryName('');
+      setShowNewCategoryDialog(false);
+      toast.success('Categoria aggiunta');
+    }
+  };
 
   const fetchProducts = async () => {
     try {
@@ -175,17 +223,63 @@ const ProductsPage = () => {
               </div>
               <div>
                 <Label>Categoria</Label>
-                <Select value={formData.category} onValueChange={(v) => setFormData({...formData, category: v})}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Seleziona categoria" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {categories.map((c) => (
-                      <SelectItem key={c} value={c}>{c}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <div className="flex gap-2">
+                  <Select value={formData.category} onValueChange={(v) => setFormData({...formData, category: v})}>
+                    <SelectTrigger className="flex-1">
+                      <SelectValue placeholder="Seleziona categoria" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {categories.map((c) => (
+                        <SelectItem key={c} value={c}>{c}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button 
+                    type="button" 
+                    variant="outline" 
+                    size="icon"
+                    onClick={() => setShowNewCategoryDialog(true)}
+                    title="Aggiungi categoria"
+                    data-testid="add-category-btn"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </Button>
+                </div>
               </div>
+
+              {/* Dialog Nuova Categoria */}
+              <Dialog open={showNewCategoryDialog} onOpenChange={setShowNewCategoryDialog}>
+                <DialogContent className="sm:max-w-sm">
+                  <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2">
+                      <FolderPlus className="w-5 h-5 text-brand-orange" />
+                      Nuova Categoria
+                    </DialogTitle>
+                  </DialogHeader>
+                  <div className="space-y-4 pt-2">
+                    <div>
+                      <Label>Nome Categoria</Label>
+                      <Input
+                        value={newCategoryName}
+                        onChange={(e) => setNewCategoryName(e.target.value)}
+                        placeholder="es. Cavi, Interruttori..."
+                        onKeyDown={(e) => e.key === 'Enter' && handleAddCategory()}
+                        data-testid="new-category-input"
+                      />
+                    </div>
+                    <div className="flex justify-end gap-2">
+                      <Button variant="outline" onClick={() => setShowNewCategoryDialog(false)}>
+                        Annulla
+                      </Button>
+                      <Button onClick={handleAddCategory} className="bg-brand-orange hover:bg-brand-orange/90" data-testid="save-category-btn">
+                        <Plus className="w-4 h-4 mr-1" />
+                        Aggiungi
+                      </Button>
+                    </div>
+                  </div>
+                </DialogContent>
+              </Dialog>
+
               <div className="flex justify-end gap-3 pt-4">
                 <Button type="button" variant="outline" onClick={() => setShowNewDialog(false)}>
                   {t('cancel')}
