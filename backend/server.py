@@ -839,7 +839,8 @@ class FatturaAcquistoLineItem(BaseModel):
 
 class FatturaAcquistoCreate(BaseModel):
     fornitore_id: str
-    invoice_number: Optional[str] = None
+    serial_number: Optional[str] = None  # Nr. Serial (es. 4256)
+    invoice_number: Optional[str] = None  # Nr. i Faturës (es. 193383)
     invoice_date: Optional[str] = None
     due_date: Optional[str] = None
     items: List[FatturaAcquistoLineItem]
@@ -851,6 +852,7 @@ class FatturaAcquistoResponse(BaseModel):
     id: str
     fornitore_id: str
     fornitore_name: Optional[str] = None
+    serial_number: Optional[str] = None
     invoice_number: Optional[str] = None
     invoice_date: Optional[str] = None
     due_date: Optional[str] = None
@@ -7142,7 +7144,9 @@ async def create_fattura_acquisto(data: FatturaAcquistoCreate, user: dict = Depe
         "id": str(uuid.uuid4()),
         "fornitore_id": data.fornitore_id,
         "fornitore_name": fornitore["name"],
+        "serial_number": data.serial_number,
         "invoice_number": data.invoice_number,
+        "numero_fattura": f"{data.serial_number or ''}-{data.invoice_number or ''}".strip('-'),  # Combined for compatibility
         "invoice_date": data.invoice_date,
         "due_date": data.due_date,
         "items": items,

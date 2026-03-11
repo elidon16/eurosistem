@@ -63,7 +63,8 @@ const PurchaseInvoicesPage = () => {
   
   const [formData, setFormData] = useState({
     fornitore_id: '',
-    invoice_number: '',
+    serial_number: '',      // Nr. Serial (es. 4256)
+    invoice_number: '',     // Nr. i Faturës (es. 193383)
     invoice_date: '',
     due_date: '',
     currency: 'EUR',
@@ -107,6 +108,7 @@ const PurchaseInvoicesPage = () => {
   const resetForm = () => {
     setFormData({
       fornitore_id: '',
+      serial_number: '',
       invoice_number: '',
       invoice_date: '',
       due_date: '',
@@ -549,37 +551,45 @@ const PurchaseInvoicesPage = () => {
             <DialogTrigger asChild>
               <Button onClick={() => { resetForm(); }} data-testid="add-purchase-invoice-btn">
                 <Plus className="w-4 h-4 mr-2" />
-                {t('new_invoice') || 'Nuova Fattura'}
+                {t('new_invoice') || 'Faturë e Re'}
               </Button>
             </DialogTrigger>
             <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
-                <DialogTitle>{t('new_purchase_invoice') || 'Nuova Fattura Acquisto'}</DialogTitle>
+                <DialogTitle>{t('new_purchase_invoice') || 'Faturë e Re Blerjeje'}</DialogTitle>
               </DialogHeader>
               <form onSubmit={handleSubmit} className="space-y-4">
                 {/* Header Fields */}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   <div className="col-span-2">
-                    <Label>{t('supplier') || 'Fornitore'} *</Label>
+                    <Label>{t('supplier') || 'Furnitori'} *</Label>
                     <ReactSelect
                       options={fornitoreOptions}
                       value={fornitoreOptions.find(o => o.value === formData.fornitore_id)}
                       onChange={(selected) => setFormData({...formData, fornitore_id: selected?.value || ''})}
-                      placeholder={t('select_supplier') || 'Seleziona...'}
+                      placeholder={t('select_supplier') || 'Zgjidh...'}
                       className="react-select-container"
                       classNamePrefix="react-select"
                     />
                   </div>
                   <div>
-                    <Label>{t('invoice_number') || 'N. Fattura'}</Label>
+                    <Label>Nr. Serial</Label>
                     <Input
-                      value={formData.invoice_number}
-                      onChange={(e) => setFormData({...formData, invoice_number: e.target.value})}
-                      placeholder="FAT-001"
+                      value={formData.serial_number}
+                      onChange={(e) => setFormData({...formData, serial_number: e.target.value})}
+                      placeholder="4256"
                     />
                   </div>
                   <div>
-                    <Label>{t('currency') || 'Valuta'}</Label>
+                    <Label>Numri i Faturës</Label>
+                    <Input
+                      value={formData.invoice_number}
+                      onChange={(e) => setFormData({...formData, invoice_number: e.target.value})}
+                      placeholder="193383"
+                    />
+                  </div>
+                  <div>
+                    <Label>{t('currency') || 'Monedha'}</Label>
                     <ShadcnSelect 
                       value={formData.currency} 
                       onValueChange={(v) => setFormData({...formData, currency: v})}
@@ -594,7 +604,7 @@ const PurchaseInvoicesPage = () => {
                     </ShadcnSelect>
                   </div>
                   <div>
-                    <Label>{t('invoice_date') || 'Data Fattura'}</Label>
+                    <Label>{t('invoice_date') || 'Data e Faturës'}</Label>
                     <Input
                       type="date"
                       value={formData.invoice_date}
@@ -602,7 +612,7 @@ const PurchaseInvoicesPage = () => {
                     />
                   </div>
                   <div>
-                    <Label>{t('due_date') || 'Scadenza'}</Label>
+                    <Label>{t('due_date') || 'Data e Pagesës'}</Label>
                     <Input
                       type="date"
                       value={formData.due_date}
@@ -995,10 +1005,12 @@ const PurchaseInvoicesPage = () => {
                       {getStatusBadge(fattura.status)}
                     </div>
                     <div className="flex flex-wrap gap-4 text-sm text-slate-500">
-                      {fattura.invoice_number && (
+                      {(fattura.serial_number || fattura.invoice_number) && (
                         <span className="flex items-center gap-1">
                           <FileText className="w-3 h-3" />
-                          {fattura.invoice_number}
+                          {fattura.serial_number && <span className="font-medium">S:{fattura.serial_number}</span>}
+                          {fattura.serial_number && fattura.invoice_number && ' / '}
+                          {fattura.invoice_number && <span>Nr:{fattura.invoice_number}</span>}
                         </span>
                       )}
                       {fattura.invoice_date && (
