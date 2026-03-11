@@ -326,6 +326,7 @@ class CantiereResponse(BaseModel):
     notes: Optional[str] = None
     preventivo_id: Optional[str] = None
     preventivo_number: Optional[str] = None
+    preventivo_items: Optional[List[dict]] = None
     status: str = "attivo"
     progress: int = 0
     created_at: str
@@ -1160,6 +1161,13 @@ async def get_cantiere(cantiere_id: str, user: dict = Depends(get_current_user))
     
     if not can_view_finances(user["role"]) and user["role"] not in ["dirigente"]:
         cantiere["budget"] = None
+    
+    # Populate preventivo items if cantiere has a linked preventivo
+    if cantiere.get("preventivo_id"):
+        preventivo = await db.preventivi.find_one({"id": cantiere["preventivo_id"]}, {"_id": 0})
+        if preventivo:
+            cantiere["preventivo_items"] = preventivo.get("items", [])
+            cantiere["preventivo_number"] = preventivo.get("number")
     
     return CantiereResponse(**cantiere)
 

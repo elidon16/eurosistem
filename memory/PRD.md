@@ -160,7 +160,7 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
   - ⏳ Fase 4-5: integrazione e switch a main.py
 
 ### P1 - Alta Priorità
-- [ ] Bug: Articoli preventivo non mostrati in dettaglio cantiere
+- [x] **Bug**: Articoli preventivo non mostrati in dettaglio cantiere - RISOLTO 2026-03-11
 - [ ] Diario Digitale Cantiere (DDA) - ore macchina, meteo
 - [ ] Gestione Subappalti - SAL passivi, documentazione
 - [ ] Alert proattivi budget cantiere

@@ -29,6 +29,7 @@ class CantiereResponse(BaseModel):
     supervisor_name: Optional[str] = None
     preventivo_id: Optional[str] = None
     preventivo_numero: Optional[str] = None
+    preventivo_items: Optional[List[dict]] = None
     created_at: Optional[str] = None
     total_presenze: Optional[int] = 0
     total_materials: Optional[int] = 0
