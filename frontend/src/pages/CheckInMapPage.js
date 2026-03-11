@@ -41,10 +41,33 @@ const CheckInMapPage = () => {
   const [showWorkers, setShowWorkers] = useState(true);
   const [showCantieri, setShowCantieri] = useState(true);
   const [mapCenter, setMapCenter] = useState(DEFAULT_CENTER);
+  const [myLocation, setMyLocation] = useState(null);
+  const [locationError, setLocationError] = useState(null);
 
   const { isLoaded, loadError } = useJsApiLoader({
     googleMapsApiKey: GOOGLE_MAPS_API_KEY,
   });
+
+  // Get user's current location
+  useEffect(() => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const pos = {
+            lat: position.coords.latitude,
+            lng: position.coords.longitude
+          };
+          setMyLocation(pos);
+          setMapCenter(pos); // Center map on user's location
+        },
+        (error) => {
+          console.error('Geolocation error:', error);
+          setLocationError(error.message);
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+      );
+    }
+  }, []);
 
   const fetchData = async () => {
     try {
@@ -223,6 +246,16 @@ const CheckInMapPage = () => {
             <div className="flex gap-2">
               <Button 
                 size="sm" 
+                variant="outline"
+                onClick={() => myLocation && setMapCenter(myLocation)}
+                disabled={!myLocation}
+                className="text-blue-600 border-blue-300"
+                title="Centra sulla mia posizione"
+              >
+                <Navigation className="w-4 h-4" />
+              </Button>
+              <Button 
+                size="sm" 
                 variant={showWorkers ? "default" : "outline"}
                 onClick={() => setShowWorkers(!showWorkers)}
                 className={showWorkers ? "bg-emerald-500 hover:bg-emerald-600" : ""}
@@ -263,6 +296,25 @@ const CheckInMapPage = () => {
               options={mapOptions}
               onLoad={onMapLoad}
             >
+              {/* My Location marker (blue pulsing dot) */}
+              {myLocation && (
+                <Marker
+                  position={myLocation}
+                  icon={{
+                    url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+                      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="10" fill="#3b82f6" fill-opacity="0.3" stroke="#3b82f6" stroke-width="2"/>
+                        <circle cx="12" cy="12" r="5" fill="#3b82f6"/>
+                      </svg>
+                    `),
+                    scaledSize: new window.google.maps.Size(24, 24),
+                    anchor: new window.google.maps.Point(12, 12),
+                  }}
+                  onClick={() => setSelectedMarker({ type: 'myLocation', data: myLocation })}
+                  zIndex={1000}
+                />
+              )}
+
               {/* Worker markers */}
               {showWorkers && data?.active?.map((worker, idx) => (
                 worker.check_in_latitude && worker.check_in_longitude && (
@@ -310,12 +362,27 @@ const CheckInMapPage = () => {
                   position={
                     selectedMarker.type === 'worker'
                       ? { lat: selectedMarker.data.check_in_latitude, lng: selectedMarker.data.check_in_longitude }
+                      : selectedMarker.type === 'myLocation'
+                      ? myLocation
                       : { lat: selectedMarker.data.latitude, lng: selectedMarker.data.longitude }
                   }
                   onCloseClick={() => setSelectedMarker(null)}
                 >
                   <div className="p-2 min-w-[200px]">
-                    {selectedMarker.type === 'worker' ? (
+                    {selectedMarker.type === 'myLocation' ? (
+                      <>
+                        <h3 className="font-bold text-blue-600 flex items-center gap-1">
+                          <Navigation className="w-4 h-4" />
+                          La tua posizione
+                        </h3>
+                        <p className="text-sm text-slate-600 mt-1">
+                          Lat: {myLocation?.lat.toFixed(6)}
+                        </p>
+                        <p className="text-sm text-slate-600">
+                          Lng: {myLocation?.lng.toFixed(6)}
+                        </p>
+                      </>
+                    ) : selectedMarker.type === 'worker' ? (
                       <>
                         <h3 className="font-bold text-emerald-600 flex items-center gap-1">
                           <User className="w-4 h-4" />

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -13,11 +13,13 @@ import { Progress } from '../components/ui/progress';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
 import { 
   Building2, Plus, Search, MapPin, Users, 
-  Calendar, Euro, ChevronRight, Edit, Trash2
+  Calendar, Euro, ChevronRight, Edit, Trash2, Navigation, X
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { GoogleMap, useJsApiLoader, Marker } from '@react-google-maps/api';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+const GOOGLE_MAPS_API_KEY = process.env.REACT_APP_GOOGLE_MAPS_API_KEY;
 
 const CantieriPage = () => {
   const { t } = useLanguage();
@@ -28,6 +30,11 @@ const CantieriPage = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [showNewDialog, setShowNewDialog] = useState(false);
+  const [showMapPicker, setShowMapPicker] = useState(false);
+  
+  const { isLoaded } = useJsApiLoader({
+    googleMapsApiKey: GOOGLE_MAPS_API_KEY,
+  });
   
   // Form state
   const [formData, setFormData] = useState({
@@ -39,7 +46,9 @@ const CantieriPage = () => {
     start_date: '',
     estimated_end_date: '',
     budget: '',
-    description: ''
+    description: '',
+    latitude: null,
+    longitude: null
   });
 
   useEffect(() => {
@@ -66,7 +75,9 @@ const CantieriPage = () => {
     try {
       const payload = {
         ...formData,
-        budget: formData.budget ? parseFloat(formData.budget) : null
+        budget: formData.budget ? parseFloat(formData.budget) : null,
+        latitude: formData.latitude,
+        longitude: formData.longitude
       };
       await axios.post(`${API}/cantieri`, payload);
       toast.success(t('cantiere_created'));
@@ -74,11 +85,42 @@ const CantieriPage = () => {
       setFormData({
         name: '', address: '', client_name: '', client_phone: '',
         capo_cantiere_id: '', start_date: '', estimated_end_date: '',
-        budget: '', description: ''
+        budget: '', description: '', latitude: null, longitude: null
       });
       fetchData();
     } catch (err) {
       toast.error(t('error'));
+    }
+  };
+
+  const handleMapClick = useCallback((e) => {
+    const lat = e.latLng.lat();
+    const lng = e.latLng.lng();
+    setFormData(prev => ({
+      ...prev,
+      latitude: lat,
+      longitude: lng
+    }));
+  }, []);
+
+  const getCurrentLocation = () => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setFormData(prev => ({
+            ...prev,
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude
+          }));
+          toast.success('Posizione GPS acquisita');
+        },
+        (error) => {
+          toast.error('Errore GPS: ' + error.message);
+        },
+        { enableHighAccuracy: true }
+      );
+    } else {
+      toast.error('GPS non supportato');
     }
   };
 
@@ -208,6 +250,86 @@ const CantieriPage = () => {
                   rows={3}
                 />
               </div>
+              
+              {/* GPS Location Section */}
+              <div className="border-t pt-4">
+                <Label className="flex items-center gap-2 mb-3">
+                  <MapPin className="w-4 h-4 text-brand-orange" />
+                  Posizione GPS (opzionale)
+                </Label>
+                
+                <div className="flex gap-2 mb-3">
+                  <Button 
+                    type="button" 
+                    variant="outline" 
+                    onClick={getCurrentLocation}
+                    className="flex-1"
+                  >
+                    <Navigation className="w-4 h-4 mr-2" />
+                    Usa posizione attuale
+                  </Button>
+                  <Button 
+                    type="button" 
+                    variant="outline" 
+                    onClick={() => setShowMapPicker(!showMapPicker)}
+                    className="flex-1"
+                  >
+                    <MapPin className="w-4 h-4 mr-2" />
+                    {showMapPicker ? 'Nascondi mappa' : 'Scegli dalla mappa'}
+                  </Button>
+                </div>
+                
+                {formData.latitude && formData.longitude && (
+                  <div className="flex items-center gap-2 p-2 bg-emerald-50 dark:bg-emerald-900/20 rounded-md text-sm mb-3">
+                    <MapPin className="w-4 h-4 text-emerald-500" />
+                    <span className="text-emerald-700 dark:text-emerald-400">
+                      Lat: {formData.latitude.toFixed(6)}, Lng: {formData.longitude.toFixed(6)}
+                    </span>
+                    <Button 
+                      type="button" 
+                      variant="ghost" 
+                      size="sm" 
+                      onClick={() => setFormData({...formData, latitude: null, longitude: null})}
+                      className="ml-auto h-6 w-6 p-0 text-red-500"
+                    >
+                      <X className="w-3 h-3" />
+                    </Button>
+                  </div>
+                )}
+                
+                {showMapPicker && isLoaded && (
+                  <div className="rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700">
+                    <p className="text-xs text-slate-500 p-2 bg-slate-50 dark:bg-slate-800">
+                      Clicca sulla mappa per selezionare la posizione del cantiere
+                    </p>
+                    <GoogleMap
+                      mapContainerStyle={{ width: '100%', height: '250px' }}
+                      center={formData.latitude && formData.longitude 
+                        ? { lat: formData.latitude, lng: formData.longitude }
+                        : { lat: 42.0693, lng: 19.5033 }
+                      }
+                      zoom={13}
+                      onClick={handleMapClick}
+                      options={{ disableDefaultUI: true, zoomControl: true }}
+                    >
+                      {formData.latitude && formData.longitude && (
+                        <Marker 
+                          position={{ lat: formData.latitude, lng: formData.longitude }}
+                          icon={{
+                            url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+                              <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="#ef4444">
+                                <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
+                              </svg>
+                            `),
+                            scaledSize: new window.google.maps.Size(32, 32),
+                          }}
+                        />
+                      )}
+                    </GoogleMap>
+                  </div>
+                )}
+              </div>
+
               <div className="flex justify-end gap-3 pt-4">
                 <Button type="button" variant="outline" onClick={() => setShowNewDialog(false)}>
                   {t('cancel')}
