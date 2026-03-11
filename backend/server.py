@@ -3929,6 +3929,12 @@ async def set_company_config(data: dict, user: dict = Depends(require_role("diri
 
 class BankAccountCreate(BaseModel):
     nome_banca: str
+    titolare: Optional[str] = "Euro Sistem shpk"
+    iban: Optional[str] = None
+    swift_bic: Optional[str] = None
+    valuta: str = "EUR"  # EUR or LEK
+    nr_conto: Optional[str] = None
+    # Legacy fields for backwards compatibility
     nr_conto_lek: Optional[str] = None
     iban_lek: Optional[str] = None
     nr_conto_eur: Optional[str] = None
@@ -3937,6 +3943,11 @@ class BankAccountCreate(BaseModel):
 class BankAccountResponse(BaseModel):
     id: str
     nome_banca: str
+    titolare: Optional[str] = None
+    iban: Optional[str] = None
+    swift_bic: Optional[str] = None
+    valuta: str = "EUR"
+    nr_conto: Optional[str] = None
     nr_conto_lek: Optional[str] = None
     iban_lek: Optional[str] = None
     nr_conto_eur: Optional[str] = None
@@ -3955,6 +3966,11 @@ async def create_bank_account(data: BankAccountCreate, user: dict = Depends(requ
     bank = {
         "id": str(uuid.uuid4()),
         "nome_banca": data.nome_banca,
+        "titolare": data.titolare or "Euro Sistem shpk",
+        "iban": data.iban,
+        "swift_bic": data.swift_bic,
+        "valuta": data.valuta,
+        "nr_conto": data.nr_conto,
         "nr_conto_lek": data.nr_conto_lek,
         "iban_lek": data.iban_lek,
         "nr_conto_eur": data.nr_conto_eur,
@@ -3972,6 +3988,11 @@ async def update_bank_account(bank_id: str, data: BankAccountCreate, user: dict 
         {"id": bank_id},
         {"$set": {
             "nome_banca": data.nome_banca,
+            "titolare": data.titolare,
+            "iban": data.iban,
+            "swift_bic": data.swift_bic,
+            "valuta": data.valuta,
+            "nr_conto": data.nr_conto,
             "nr_conto_lek": data.nr_conto_lek,
             "iban_lek": data.iban_lek,
             "nr_conto_eur": data.nr_conto_eur,

@@ -32,6 +32,7 @@ const CassaPage = () => {
   const [permute, setPermute] = useState([]);
   const [cantieri, setCantieri] = useState([]);
   const [clienti, setClienti] = useState([]);
+  const [bankAccounts, setBankAccounts] = useState([]);
   
   // Dialog states
   const [showMovimentoDialog, setShowMovimentoDialog] = useState(false);
@@ -39,9 +40,21 @@ const CassaPage = () => {
   const [showVenditaDialog, setShowVenditaDialog] = useState(false);
   const [showPagamentoDialog, setShowPagamentoDialog] = useState(false);
   const [showPagaRataDialog, setShowPagaRataDialog] = useState(false);
+  const [showBankDialog, setShowBankDialog] = useState(false);
+  const [editingBank, setEditingBank] = useState(null);
   const [selectedPermuta, setSelectedPermuta] = useState(null);
   const [selectedProprieta, setSelectedProprieta] = useState(null);
   const [selectedRata, setSelectedRata] = useState(null);
+  
+  // Bank form
+  const [bankForm, setBankForm] = useState({
+    nome_banca: '',
+    titolare: 'Euro Sistem shpk',
+    iban: '',
+    swift_bic: '',
+    valuta: 'EUR',
+    nr_conto: ''
+  });
   
   // Movimento form
   const [movimentoForm, setMovimentoForm] = useState({
@@ -55,15 +68,10 @@ const CassaPage = () => {
     notes: ''
   });
   
-  // Lista banche supportate
-  const BANCHE = [
-    "OTP Bank",
-    "Raiffeisen Bank",
-    "BKT",
-    "Union Bank",
-    "Credins Bank",
-    "Intesa San Paolo"
-  ];
+  // Get bank names from loaded bank accounts
+  const BANCHE = useMemo(() => {
+    return bankAccounts.map(b => b.nome_banca);
+  }, [bankAccounts]);
   
   // Permuta form
   const [permutaForm, setPermutaForm] = useState({
@@ -108,6 +116,7 @@ const CassaPage = () => {
 
   useEffect(() => {
     fetchData();
+    fetchBankAccounts();
   }, []);
 
   const fetchData = async () => {
@@ -130,6 +139,65 @@ const CassaPage = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const fetchBankAccounts = async () => {
+    try {
+      const res = await axios.get(`${API}/config/banks`);
+      setBankAccounts(res.data || []);
+    } catch (err) {
+      console.error('Error fetching banks:', err);
+    }
+  };
+
+  const handleSaveBank = async (e) => {
+    e.preventDefault();
+    try {
+      if (editingBank) {
+        await axios.put(`${API}/config/banks/${editingBank.id}`, bankForm);
+        toast.success('Banka u përditësua');
+      } else {
+        await axios.post(`${API}/config/banks`, bankForm);
+        toast.success('Banka u shtua');
+      }
+      setShowBankDialog(false);
+      setEditingBank(null);
+      setBankForm({
+        nome_banca: '',
+        titolare: 'Euro Sistem shpk',
+        iban: '',
+        swift_bic: '',
+        valuta: 'EUR',
+        nr_conto: ''
+      });
+      fetchBankAccounts();
+    } catch (err) {
+      toast.error(err.response?.data?.detail || 'Gabim');
+    }
+  };
+
+  const handleDeleteBank = async (bankId) => {
+    if (!window.confirm('Fshi këtë bankë?')) return;
+    try {
+      await axios.delete(`${API}/config/banks/${bankId}`);
+      toast.success('Banka u fshi');
+      fetchBankAccounts();
+    } catch (err) {
+      toast.error('Gabim');
+    }
+  };
+
+  const openEditBank = (bank) => {
+    setBankForm({
+      nome_banca: bank.nome_banca || '',
+      titolare: bank.titolare || 'Euro Sistem shpk',
+      iban: bank.iban || '',
+      swift_bic: bank.swift_bic || '',
+      valuta: bank.valuta || 'EUR',
+      nr_conto: bank.nr_conto || ''
+    });
+    setEditingBank(bank);
+    setShowBankDialog(true);
   };
 
   // Stats
@@ -533,20 +601,124 @@ const CassaPage = () => {
 
       {/* Tabs */}
       <Tabs defaultValue="movimenti" className="w-full">
-        <TabsList className="grid w-full grid-cols-3 mb-4">
-          <TabsTrigger value="movimenti" className="font-barlow uppercase" data-testid="tab-movimenti">
-            <Banknote className="w-4 h-4 mr-2" />
-            {t('movimenti')}
+        <TabsList className="grid w-full grid-cols-4 mb-4">
+          <TabsTrigger value="movimenti" className="font-barlow uppercase text-xs md:text-sm" data-testid="tab-movimenti">
+            <Banknote className="w-4 h-4 mr-1 md:mr-2" />
+            <span className="hidden sm:inline">{t('movimenti')}</span>
+            <span className="sm:hidden">Lëvizje</span>
           </TabsTrigger>
-          <TabsTrigger value="permute" className="font-barlow uppercase" data-testid="tab-permute">
-            <Home className="w-4 h-4 mr-2" />
-            {t('permute')}
+          <TabsTrigger value="banche" className="font-barlow uppercase text-xs md:text-sm" data-testid="tab-banche">
+            <CreditCard className="w-4 h-4 mr-1 md:mr-2" />
+            <span className="hidden sm:inline">Bankat</span>
+            <span className="sm:hidden">Banka</span>
           </TabsTrigger>
-          <TabsTrigger value="report" className="font-barlow uppercase" data-testid="tab-report">
-            <BarChart3 className="w-4 h-4 mr-2" />
-            {t('report')}
+          <TabsTrigger value="permute" className="font-barlow uppercase text-xs md:text-sm" data-testid="tab-permute">
+            <Home className="w-4 h-4 mr-1 md:mr-2" />
+            <span className="hidden sm:inline">{t('permute')}</span>
+            <span className="sm:hidden">Përm.</span>
+          </TabsTrigger>
+          <TabsTrigger value="report" className="font-barlow uppercase text-xs md:text-sm" data-testid="tab-report">
+            <BarChart3 className="w-4 h-4 mr-1 md:mr-2" />
+            <span className="hidden sm:inline">{t('report')}</span>
+            <span className="sm:hidden">Rap.</span>
           </TabsTrigger>
         </TabsList>
+
+        {/* Banche Tab */}
+        <TabsContent value="banche">
+          <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 rounded-sm">
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle className="font-barlow uppercase">Llogaritë Bankare</CardTitle>
+              <Button 
+                onClick={() => {
+                  setBankForm({
+                    nome_banca: '',
+                    titolare: 'Euro Sistem shpk',
+                    iban: '',
+                    swift_bic: '',
+                    valuta: 'EUR',
+                    nr_conto: ''
+                  });
+                  setEditingBank(null);
+                  setShowBankDialog(true);
+                }}
+                className="bg-brand-blue hover:bg-brand-blue/90"
+              >
+                <Plus className="w-4 h-4 mr-2" />
+                Shto Bankë
+              </Button>
+            </CardHeader>
+            <CardContent>
+              {bankAccounts.length === 0 ? (
+                <div className="text-center py-12 text-slate-500">
+                  <CreditCard className="w-12 h-12 mx-auto mb-4 opacity-30" />
+                  <p>Asnjë llogari bankare e regjistruar</p>
+                  <Button 
+                    variant="outline" 
+                    className="mt-4"
+                    onClick={() => setShowBankDialog(true)}
+                  >
+                    <Plus className="w-4 h-4 mr-2" />
+                    Shto llogarinë e parë
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {bankAccounts.map((bank) => (
+                    <div 
+                      key={bank.id}
+                      className="p-4 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-2">
+                            <CreditCard className="w-5 h-5 text-brand-blue" />
+                            <h3 className="font-bold text-lg">{bank.nome_banca}</h3>
+                            <Badge variant={bank.valuta === 'EUR' ? 'default' : 'secondary'}>
+                              {bank.valuta}
+                            </Badge>
+                          </div>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
+                            <div>
+                              <span className="text-slate-500">Titullari: </span>
+                              <span className="font-medium">{bank.titolare || 'Euro Sistem shpk'}</span>
+                            </div>
+                            {bank.iban && (
+                              <div>
+                                <span className="text-slate-500">IBAN: </span>
+                                <span className="font-mono text-xs">{bank.iban}</span>
+                              </div>
+                            )}
+                            {bank.swift_bic && (
+                              <div>
+                                <span className="text-slate-500">SWIFT/BIC: </span>
+                                <span className="font-mono">{bank.swift_bic}</span>
+                              </div>
+                            )}
+                            {bank.nr_conto && (
+                              <div>
+                                <span className="text-slate-500">Nr. Llogari: </span>
+                                <span className="font-mono">{bank.nr_conto}</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex gap-2">
+                          <Button variant="ghost" size="sm" onClick={() => openEditBank(bank)}>
+                            Ndrysho
+                          </Button>
+                          <Button variant="ghost" size="sm" className="text-red-500" onClick={() => handleDeleteBank(bank.id)}>
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
 
         {/* Movimenti Tab */}
         <TabsContent value="movimenti">
@@ -1711,6 +1883,88 @@ const CassaReportTab = ({ t }) => {
           </div>
         </CardContent>
       </Card>
+
+      {/* Bank Account Dialog */}
+      <Dialog open={showBankDialog} onOpenChange={setShowBankDialog}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="font-barlow uppercase">
+              {editingBank ? 'Ndrysho Llogarinë Bankare' : 'Shto Llogari Bankare të Re'}
+            </DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleSaveBank} className="space-y-4 pt-4">
+            <div>
+              <Label>Emri i Bankës *</Label>
+              <Input
+                value={bankForm.nome_banca}
+                onChange={(e) => setBankForm(prev => ({ ...prev, nome_banca: e.target.value }))}
+                placeholder="P.sh. OTP Bank"
+                required
+              />
+            </div>
+            
+            <div>
+              <Label>Titullari</Label>
+              <Input
+                value={bankForm.titolare}
+                onChange={(e) => setBankForm(prev => ({ ...prev, titolare: e.target.value }))}
+                placeholder="Euro Sistem shpk"
+              />
+            </div>
+            
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Valuta *</Label>
+                <Select value={bankForm.valuta} onValueChange={(v) => setBankForm(prev => ({ ...prev, valuta: v }))}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="EUR">EUR (Euro)</SelectItem>
+                    <SelectItem value="LEK">LEK (Lekë)</SelectItem>
+                    <SelectItem value="USD">USD (Dollarë)</SelectItem>
+                    <SelectItem value="GBP">GBP (Stërlinë)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Nr. Llogari</Label>
+                <Input
+                  value={bankForm.nr_conto}
+                  onChange={(e) => setBankForm(prev => ({ ...prev, nr_conto: e.target.value }))}
+                  placeholder="Nr. llogarisë"
+                />
+              </div>
+            </div>
+            
+            <div>
+              <Label>IBAN</Label>
+              <Input
+                value={bankForm.iban}
+                onChange={(e) => setBankForm(prev => ({ ...prev, iban: e.target.value }))}
+                placeholder="AL00 0000 0000 0000 0000 0000 0000"
+                className="font-mono"
+              />
+            </div>
+            
+            <div>
+              <Label>SWIFT/BIC</Label>
+              <Input
+                value={bankForm.swift_bic}
+                onChange={(e) => setBankForm(prev => ({ ...prev, swift_bic: e.target.value }))}
+                placeholder="P.sh. OTPVAALX"
+              />
+            </div>
+            
+            <div className="flex justify-end gap-3 pt-4">
+              <Button type="button" variant="outline" onClick={() => setShowBankDialog(false)}>
+                Anulo
+              </Button>
+              <Button type="submit" className="bg-brand-blue hover:bg-brand-blue/90">
+                {editingBank ? 'Ruaj Ndryshimet' : 'Shto Bankën'}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
