@@ -614,7 +614,7 @@ const PurchaseInvoicesPage = () => {
                 {/* Items */}
                 <div>
                   <div className="flex justify-between items-center mb-2">
-                    <Label className="text-base font-semibold">{t('items') || 'Articoli'} ({formData.items.length})</Label>
+                    <Label className="text-base font-semibold">{t('items') || 'Artikujt'} ({formData.items.length})</Label>
                     <div className="flex gap-2">
                       {/* Send All Button */}
                       <Button 
@@ -629,7 +629,7 @@ const PurchaseInvoicesPage = () => {
                       </Button>
                       <Button type="button" variant="outline" size="sm" onClick={addItem}>
                         <Plus className="w-4 h-4 mr-1" />
-                        {t('add_item') || 'Aggiungi'}
+                        {t('add_item') || 'Shto Artikull'}
                       </Button>
                     </div>
                   </div>
@@ -637,75 +637,83 @@ const PurchaseInvoicesPage = () => {
                   <div className="space-y-3 max-h-[45vh] overflow-y-auto pr-2">
                     {formData.items.map((item, index) => (
                       <div key={index} className="p-3 border rounded-lg bg-slate-50 dark:bg-slate-800 space-y-3">
-                        {/* Item Header - Row 1: Code and Description */}
-                        <div className="grid grid-cols-12 gap-2 items-end">
-                          <div className="col-span-2">
-                            <Label className="text-xs">{t('code') || 'Codice'}</Label>
-                            <Input
-                              value={item.code || ''}
-                              onChange={(e) => updateItem(index, 'code', e.target.value)}
-                              placeholder="COD"
-                              className="text-xs"
-                            />
-                          </div>
-                          <div className="col-span-4">
-                            <Label className="text-xs">{t('description') || 'Descrizione'}</Label>
-                            <Input
-                              value={item.description}
-                              onChange={(e) => updateItem(index, 'description', e.target.value)}
-                              placeholder="Nome articolo"
-                            />
-                          </div>
-                          <div className="col-span-2">
-                            <Label className="text-xs">{t('quantity') || 'Quantità'}</Label>
-                            <Input
-                              type="text"
-                              inputMode="decimal"
-                              value={item.original_quantity}
-                              onChange={(e) => {
-                                const val = e.target.value.replace(',', '.');
-                                updateItem(index, 'quantity', parseFloat(val) || 0);
-                              }}
-                            />
-                          </div>
-                          <div className="col-span-1">
-                            <Label className="text-xs">{t('unit') || 'Unità'}</Label>
-                            <Input
-                              value={item.unit || 'pz'}
-                              onChange={(e) => updateItem(index, 'unit', e.target.value)}
-                              placeholder="pz"
-                              className="text-xs px-1"
-                            />
-                          </div>
-                          <div className="col-span-2">
-                            <Label className="text-xs">{t('unit_price') || 'Unitario'}</Label>
-                            <Input
-                              type="text"
-                              inputMode="decimal"
-                              value={item.unit_price}
-                              onChange={(e) => {
-                                const val = e.target.value.replace(',', '.');
-                                updateItem(index, 'unit_price', parseFloat(val) || 0);
-                              }}
-                            />
-                          </div>
-                          <div className="col-span-1 flex items-end gap-1">
-                            <div className="flex-1">
-                              <Label className="text-xs">{t('total') || 'Totale'}</Label>
-                              <div className="h-9 px-2 flex items-center bg-slate-100 dark:bg-slate-700 rounded-md text-sm font-medium">
-                                {formData.currency === 'EUR' ? '€' : 'L'}{(item.original_quantity * item.unit_price).toFixed(2)}
-                              </div>
+                        {/* Item Header - Responsive layout */}
+                        {/* Mobile: Stack vertically, Desktop: Grid */}
+                        <div className="space-y-2">
+                          {/* Row 1: Code + Description + Delete */}
+                          <div className="flex gap-2 items-end">
+                            <div className="w-20 flex-shrink-0">
+                              <Label className="text-xs">{t('code') || 'Kodi'}</Label>
+                              <Input
+                                value={item.code || ''}
+                                onChange={(e) => updateItem(index, 'code', e.target.value)}
+                                placeholder="COD"
+                                className="text-xs"
+                              />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <Label className="text-xs">{t('description') || 'Përshkrimi'}</Label>
+                              <Input
+                                value={item.description}
+                                onChange={(e) => updateItem(index, 'description', e.target.value)}
+                                placeholder="Nome articolo"
+                              />
                             </div>
                             <Button
                               type="button"
                               variant="ghost"
                               size="sm"
                               onClick={() => removeItem(index)}
-                              className="text-red-500 h-9 w-9 p-0"
+                              className="text-red-500 h-9 w-9 p-0 flex-shrink-0"
                               disabled={formData.items.length === 1}
                             >
                               <Trash2 className="w-4 h-4" />
                             </Button>
+                          </div>
+                          
+                          {/* Row 2: Qty, Unit, Price, Total */}
+                          <div className="grid grid-cols-4 gap-2">
+                            <div>
+                              <Label className="text-xs">{t('quantity') || 'Sasia'}</Label>
+                              <Input
+                                type="text"
+                                inputMode="decimal"
+                                value={item.original_quantity}
+                                onChange={(e) => {
+                                  const val = e.target.value.replace(',', '.');
+                                  updateItem(index, 'quantity', parseFloat(val) || 0);
+                                }}
+                                className="text-center"
+                              />
+                            </div>
+                            <div>
+                              <Label className="text-xs">{t('unit') || 'Njësia'}</Label>
+                              <Input
+                                value={item.unit || 'pz'}
+                                onChange={(e) => updateItem(index, 'unit', e.target.value)}
+                                placeholder="pz"
+                                className="text-center text-xs"
+                              />
+                            </div>
+                            <div>
+                              <Label className="text-xs">{t('unit_price') || 'Çmimi'}</Label>
+                              <Input
+                                type="text"
+                                inputMode="decimal"
+                                value={item.unit_price}
+                                onChange={(e) => {
+                                  const val = e.target.value.replace(',', '.');
+                                  updateItem(index, 'unit_price', parseFloat(val) || 0);
+                                }}
+                                className="text-center"
+                              />
+                            </div>
+                            <div>
+                              <Label className="text-xs">{t('total') || 'Totali'}</Label>
+                              <div className="h-9 px-2 flex items-center justify-center bg-slate-100 dark:bg-slate-700 rounded-md text-sm font-semibold text-emerald-600">
+                                {formData.currency === 'EUR' ? '€' : 'L'}{(item.original_quantity * item.unit_price).toFixed(2)}
+                              </div>
+                            </div>
                           </div>
                         </div>
                         
@@ -713,10 +721,10 @@ const PurchaseInvoicesPage = () => {
                         <div className="border-t pt-2 mt-2">
                           <div className="flex justify-between items-center mb-2">
                             <Label className="text-xs font-medium text-slate-600">
-                              {t('destinations') || 'Destinazioni'} 
+                              {t('destinations') || 'Destinacionet'} 
                               {getRemainingQuantity(item) !== 0 && (
                                 <span className={`ml-2 ${getRemainingQuantity(item) > 0 ? 'text-orange-500' : 'text-red-500'}`}>
-                                  ({getRemainingQuantity(item) > 0 ? '+' : ''}{getRemainingQuantity(item).toFixed(2)} {t('remaining') || 'rimanenti'})
+                                  ({getRemainingQuantity(item) > 0 ? '+' : ''}{getRemainingQuantity(item).toFixed(2)})
                                 </span>
                               )}
                             </Label>
@@ -728,13 +736,14 @@ const PurchaseInvoicesPage = () => {
                               className="text-blue-600 h-6 px-2"
                             >
                               <Split className="w-3 h-3 mr-1" />
-                              {t('split') || 'Dividi'}
+                              {t('split') || 'Ndaj'}
                             </Button>
                           </div>
                           
                           {item.destinations.map((dest, destIndex) => (
-                            <div key={destIndex} className="grid grid-cols-12 gap-2 items-center mb-2">
-                              <div className="col-span-2">
+                            <div key={destIndex} className="flex flex-wrap gap-2 items-center mb-2">
+                              {/* Quantity */}
+                              <div className="w-16 flex-shrink-0">
                                 <Input
                                   type="text"
                                   inputMode="decimal"
@@ -743,58 +752,57 @@ const PurchaseInvoicesPage = () => {
                                     const val = e.target.value.replace(',', '.');
                                     updateDestination(index, destIndex, 'quantity', parseFloat(val) || 0);
                                   }}
-                                  className="text-sm"
+                                  className="text-sm text-center"
                                   placeholder="Qtà"
                                 />
                               </div>
-                              <div className="col-span-3">
-                                <div className="flex gap-1">
-                                  <Button
-                                    type="button"
-                                    variant={dest.type === 'cantiere' ? 'default' : 'outline'}
-                                    size="sm"
-                                    className="flex-1 h-9"
-                                    onClick={() => updateDestination(index, destIndex, 'type', 'cantiere')}
-                                  >
-                                    <Building2 className="w-3 h-3" />
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    variant={dest.type === 'magazzino' ? 'default' : 'outline'}
-                                    size="sm"
-                                    className="flex-1 h-9"
-                                    onClick={() => updateDestination(index, destIndex, 'type', 'magazzino')}
-                                  >
-                                    <Warehouse className="w-3 h-3" />
-                                  </Button>
-                                </div>
+                              {/* Type buttons */}
+                              <div className="flex gap-1 flex-shrink-0">
+                                <Button
+                                  type="button"
+                                  variant={dest.type === 'cantiere' ? 'default' : 'outline'}
+                                  size="sm"
+                                  className="h-9 w-9 p-0"
+                                  onClick={() => updateDestination(index, destIndex, 'type', 'cantiere')}
+                                >
+                                  <Building2 className="w-4 h-4" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant={dest.type === 'magazzino' ? 'default' : 'outline'}
+                                  size="sm"
+                                  className="h-9 w-9 p-0"
+                                  onClick={() => updateDestination(index, destIndex, 'type', 'magazzino')}
+                                >
+                                  <Warehouse className="w-4 h-4" />
+                                </Button>
                               </div>
-                              <div className="col-span-6">
+                              {/* Select destination */}
+                              <div className="flex-1 min-w-[120px]">
                                 <ReactSelect
                                   options={dest.type === 'cantiere' ? cantiereOptions : magazzinoOptions}
                                   value={(dest.type === 'cantiere' ? cantiereOptions : magazzinoOptions)
                                     .find(o => o.value === dest.id)}
                                   onChange={(selected) => updateDestination(index, destIndex, 'id', selected?.value || '')}
-                                  placeholder={dest.type === 'cantiere' ? (t('select_site') || 'Cantiere...') : (t('select_warehouse') || 'Magazzino...')}
+                                  placeholder={dest.type === 'cantiere' ? 'Zgjidh Kantierin' : 'Zgjidh Magazinën'}
                                   className="react-select-container text-sm"
                                   classNamePrefix="react-select"
                                   menuPortalTarget={document.body}
                                   styles={{ menuPortal: base => ({ ...base, zIndex: 9999 }) }}
                                 />
                               </div>
-                              <div className="col-span-1">
-                                {item.destinations.length > 1 && (
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => removeDestination(index, destIndex)}
-                                    className="text-red-500 h-9 w-9 p-0"
-                                  >
-                                    <Trash2 className="w-3 h-3" />
-                                  </Button>
-                                )}
-                              </div>
+                              {/* Remove button */}
+                              {item.destinations.length > 1 && (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => removeDestination(index, destIndex)}
+                                  className="text-red-500 h-9 w-9 p-0 flex-shrink-0"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </Button>
+                              )}
                             </div>
                           ))}
                         </div>
@@ -807,8 +815,8 @@ const PurchaseInvoicesPage = () => {
                 <div className="p-4 bg-slate-100 dark:bg-slate-800 rounded-lg space-y-3">
                   {/* VAT Rate Selector */}
                   <div className="flex items-center justify-between">
-                    <Label className="text-sm">{t('vat_rate') || 'Aliquota IVA'} (%)</Label>
-                    <div className="w-32">
+                    <Label className="text-sm">{t('vat_rate') || 'Norma TVSH'} (%)</Label>
+                    <div className="w-24">
                       <Input
                         type="text"
                         inputMode="decimal"
@@ -824,7 +832,7 @@ const PurchaseInvoicesPage = () => {
                   
                   {/* Subtotal */}
                   <div className="flex justify-between items-center text-sm">
-                    <span className="text-slate-600 dark:text-slate-400">{t('subtotal') || 'Totale senza IVA'}</span>
+                    <span className="text-slate-600 dark:text-slate-400">{t('subtotal') || 'Nëntotali'}</span>
                     <span className="font-medium">
                       {formData.currency === 'EUR' ? '€' : 'L'} {calculateTotal().toFixed(2)}
                     </span>
@@ -833,7 +841,7 @@ const PurchaseInvoicesPage = () => {
                   {/* VAT Amount */}
                   <div className="flex justify-between items-center text-sm">
                     <span className="text-slate-600 dark:text-slate-400">
-                      {t('vat') || 'IVA'} ({formData.vat_rate}%)
+                      TVSH ({formData.vat_rate}%)
                     </span>
                     <span className="font-medium">
                       {formData.currency === 'EUR' ? '€' : 'L'} {calculateVat().toFixed(2)}
@@ -845,8 +853,8 @@ const PurchaseInvoicesPage = () => {
                   
                   {/* Total with VAT */}
                   <div className="flex justify-between items-center">
-                    <span className="font-semibold text-lg">{t('total_with_vat') || 'Totale con IVA'}</span>
-                    <span className="font-bold text-2xl text-brand-blue">
+                    <span className="font-semibold">{t('total_with_vat') || 'Totali me TVSH'}</span>
+                    <span className="font-bold text-xl text-emerald-600">
                       {formData.currency === 'EUR' ? '€' : 'L'} {calculateTotalWithVat().toFixed(2)}
                     </span>
                   </div>
