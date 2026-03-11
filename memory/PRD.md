@@ -187,6 +187,12 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 ### P1 - Alta Priorità
 - [x] **Bug**: Articoli preventivo non mostrati in dettaglio cantiere - RISOLTO 2026-03-11
 - [x] **Bug**: ProdottoResponse cost_price validation error - RISOLTO 2026-03-11
+- [x] **Feature: Miglioramento UI Documenti Dipendenti** - COMPLETATO 2026-03-11
+  - ✅ Sezione "Documenti Obbligatori da Caricare" con segnaposto per documenti mancanti/scaduti
+  - ✅ Click su documento mancante apre dialog pre-compilato con categoria e nome
+  - ✅ Card completezza con percentuale e conteggio (validi/mancanti/scaduti)
+  - ✅ Badge "Mancante" e "Scaduto" per documenti non conformi
+  - ✅ Testing agent: 100% pass rate
 - [x] **Feature: Alert Intelligenti Automatici** - COMPLETATO 2026-03-11
   - ✅ Budget cantiere > 80% → Alert ALTA PRIORITÀ "Budget quasi esaurito"
   - ✅ Fattura non pagata > 30 giorni → Alert ALTA PRIORITÀ "Cliente in ritardo"
@@ -265,3 +271,23 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 - [RESOLVED] SelectItem empty string in bonus dialog - Fixed 2026-03-11
 - [RESOLVED] ProdottoResponse cost_price validation error - Fixed 2026-03-11
 - [ ] Ambiente di sviluppo instabile (Bad Gateway intermittenti) - Miglioramento con refactoring
+  - Causa: server.py con 9820 righe
+  - Soluzione: Continuare migrazione verso architettura modulare
+
+---
+
+## Next Priority Tasks
+
+1. **P1 - Dashboard con Margine di Profitto Reale**
+   - Calcolo: Contratto + Varianti - Costi effettivi
+   - Visualizzazione per cantiere con indicatore positivo/negativo
+
+2. **P2 - Gestione Subappalti (SAL)**
+   - CRUD subappaltatori con documenti
+   - Stato Avanzamento Lavori passivo
+   - Pagamenti milestone
+
+3. **P2 - Refactoring Backend (Continuazione)**
+   - Estrarre rotte Fatture in routers/fatture.py
+   - Estrarre rotte Cassa in routers/cassa.py
+   - Obiettivo: ridurre server.py sotto 5000 righe
