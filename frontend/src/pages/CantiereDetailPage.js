@@ -472,11 +472,38 @@ const CantiereDetailPage = () => {
 
   return (
     <div className="space-y-6" data-testid="cantiere-detail-page">
-      {/* Back Button */}
-      <Button variant="ghost" onClick={() => navigate('/cantieri')} className="mb-4">
-        <ArrowLeft className="w-4 h-4 mr-2" />
-        {t('back')}
-      </Button>
+      {/* Back Button and Actions */}
+      <div className="flex items-center justify-between">
+        <Button variant="ghost" onClick={() => navigate('/cantieri')} className="mb-4">
+          <ArrowLeft className="w-4 h-4 mr-2" />
+          {t('back')}
+        </Button>
+        <Button 
+          variant="outline" 
+          onClick={async () => {
+            try {
+              const response = await axios.get(`${API}/dossier-ispezione/cantiere/${id}/pdf`, {
+                responseType: 'blob'
+              });
+              const blob = new Blob([response.data], { type: 'application/pdf' });
+              const url = window.URL.createObjectURL(blob);
+              const link = document.createElement('a');
+              link.href = url;
+              link.download = `Dossier_Cantiere_${cantiere?.name?.replace(/\s/g, '_') || 'Cantiere'}.pdf`;
+              document.body.appendChild(link);
+              link.click();
+              document.body.removeChild(link);
+              toast.success('Dossier scaricato');
+            } catch (err) {
+              toast.error('Errore: ' + (err.response?.data?.detail || 'Download fallito'));
+            }
+          }}
+          data-testid="download-dossier-cantiere-btn"
+        >
+          <Download className="w-4 h-4 mr-2" />
+          Dossier Ispezione Cantiere
+        </Button>
+      </div>
 
       {/* Header Card */}
       <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">

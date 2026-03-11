@@ -9,7 +9,7 @@ import { Label } from '../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Badge } from '../components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
-import { Users, Plus, Search, Mail, Phone, Edit, Trash2, Shield, ChevronRight } from 'lucide-react';
+import { Users, Plus, Search, Mail, Phone, Edit, Trash2, Shield, ChevronRight, Download, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -108,7 +108,34 @@ const UsersPage = () => {
           <p className="font-manrope text-slate-500">{users.length} {t('total_users')}</p>
         </div>
         
-        <Dialog open={showNewDialog} onOpenChange={setShowNewDialog}>
+        <div className="flex gap-2">
+          <Button 
+            variant="outline"
+            onClick={async () => {
+              try {
+                const response = await axios.get(`${API}/dossier-ispezione/azienda/pdf`, {
+                  responseType: 'blob'
+                });
+                const blob = new Blob([response.data], { type: 'application/pdf' });
+                const url = window.URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `Dossier_Aziendale_${new Date().toISOString().split('T')[0]}.pdf`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                toast.success('Dossier aziendale scaricato');
+              } catch (err) {
+                toast.error('Errore nel download');
+              }
+            }}
+            data-testid="download-dossier-azienda-btn"
+          >
+            <FileText className="w-4 h-4 mr-2" />
+            Dossier Aziendale
+          </Button>
+          
+          <Dialog open={showNewDialog} onOpenChange={setShowNewDialog}>
           <DialogTrigger asChild>
             <Button className="bg-brand-blue hover:bg-brand-blue/90 font-barlow uppercase tracking-wide" data-testid="new-user-btn">
               <Plus className="w-4 h-4 mr-2" />
@@ -192,6 +219,7 @@ const UsersPage = () => {
             </form>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       {/* Filters */}

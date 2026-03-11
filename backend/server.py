@@ -8700,6 +8700,268 @@ async def get_categorie_documenti(user: dict = Depends(get_current_user)):
     """Get list of document categories"""
     return CATEGORIE_DOCUMENTI
 
+
+# ============ DOSSIER ISPEZIONE PDF ============
+
+async def generate_employee_dossier_data(user_id: str):
+    """Generate dossier data for a single employee"""
+    employee = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not employee:
+        return None
+    
+    documenti = await db.documenti_dipendente.find({"user_id": user_id}, {"_id": 0}).sort("data_scadenza", 1).to_list(100)
+    
+    three_months_ago = (datetime.now(timezone.utc) - timedelta(days=90)).strftime("%Y-%m-%d")
+    presenze = await db.presenze.find({"user_id": user_id, "date": {"$gte": three_months_ago}}, {"_id": 0}).to_list(500)
+    total_hours = sum(p.get("hours_worked", 0) for p in presenze)
+    
+    anticipi = await db.anticipi.find({"user_id": user_id, "recuperato": False}, {"_id": 0}).to_list(100)
+    total_anticipi = sum(a.get("importo", 0) for a in anticipi)
+    
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    assegnazioni = await db.assegnazioni.find({"user_id": user_id, "date": {"$gte": today}}, {"_id": 0}).to_list(10)
+    
+    return {
+        "employee": employee,
+        "documenti": documenti,
+        "presenze_count": len(presenze),
+        "total_hours_3m": total_hours,
+        "anticipi_non_recuperati": total_anticipi,
+        "assegnazioni_attive": len(assegnazioni)
+    }
+
+
+@api_router.get("/dossier-ispezione/dipendente/{user_id}/pdf")
+async def get_dossier_dipendente_pdf(user_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Generate inspection dossier PDF for a single employee"""
+    from io import BytesIO
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib import colors
+    from reportlab.lib.units import cm
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    
+    data = await generate_employee_dossier_data(user_id)
+    if not data:
+        raise HTTPException(status_code=404, detail="Dipendente non trovato")
+    
+    emp = data["employee"]
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=1.5*cm, bottomMargin=1.5*cm)
+    styles = getSampleStyleSheet()
+    
+    title_style = ParagraphStyle('Title', parent=styles['Heading1'], fontSize=16, spaceAfter=15)
+    heading_style = ParagraphStyle('Heading', parent=styles['Heading2'], fontSize=12, spaceAfter=8, spaceBefore=12)
+    normal_style = styles['Normal']
+    
+    elements = []
+    elements.append(Paragraph("DOSSIER ISPEZIONE DIPENDENTE", title_style))
+    elements.append(Paragraph(f"EURO SISTEM S.r.l. - {datetime.now().strftime('%d/%m/%Y %H:%M')}", normal_style))
+    elements.append(Spacer(1, 0.5*cm))
+    
+    elements.append(Paragraph("DATI ANAGRAFICI", heading_style))
+    emp_table = Table([
+        ["Nome Completo", emp.get("full_name", "N/A")],
+        ["Email", emp.get("email", "N/A")],
+        ["Ruolo", emp.get("role", "N/A").upper()],
+        ["Telefono", emp.get("phone", "N/A")],
+        ["Data Assunzione", emp.get("data_assunzione", "N/A")],
+        ["Tipo Contratto", emp.get("tipo_contratto", "N/A")],
+    ], colWidths=[5*cm, 10*cm])
+    emp_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (0, -1), colors.Color(0.9, 0.9, 0.9)),
+        ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+        ('FONTSIZE', (0, 0), (-1, -1), 9),
+        ('PADDING', (0, 0), (-1, -1), 6),
+    ]))
+    elements.append(emp_table)
+    
+    elements.append(Paragraph("DOCUMENTI", heading_style))
+    if data["documenti"]:
+        doc_rows = [["Tipo", "Numero", "Scadenza", "Stato"]]
+        for d in data["documenti"]:
+            scadenza = d.get("data_scadenza", "N/A")
+            stato = "SCADUTO" if scadenza and scadenza < datetime.now().strftime("%Y-%m-%d") else "Valido"
+            doc_rows.append([d.get("tipo", "N/A"), d.get("numero", "N/A"), scadenza, stato])
+        doc_table = Table(doc_rows, colWidths=[4*cm, 4*cm, 3.5*cm, 3.5*cm])
+        doc_table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.Color(0.2, 0.4, 0.6)),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+            ('FONTSIZE', (0, 0), (-1, -1), 8),
+        ]))
+        elements.append(doc_table)
+    else:
+        elements.append(Paragraph("Nessun documento registrato", normal_style))
+    
+    elements.append(Paragraph("RIEPILOGO LAVORO (90 giorni)", heading_style))
+    work_table = Table([
+        ["Presenze", str(data["presenze_count"])],
+        ["Ore Lavorate", f"{data['total_hours_3m']:.1f}h"],
+        ["Anticipi Non Recuperati", f"EUR {data['anticipi_non_recuperati']:.2f}"],
+    ], colWidths=[7*cm, 8*cm])
+    work_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (0, -1), colors.Color(0.9, 0.9, 0.9)),
+        ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+    ]))
+    elements.append(work_table)
+    
+    doc.build(elements)
+    buffer.seek(0)
+    
+    return Response(content=buffer.getvalue(), media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename=Dossier_{emp.get('full_name', 'Dip').replace(' ', '_')}.pdf"})
+
+
+@api_router.get("/dossier-ispezione/cantiere/{cantiere_id}/pdf")
+async def get_dossier_cantiere_pdf(cantiere_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Generate inspection dossier PDF for all employees assigned to a cantiere"""
+    from io import BytesIO
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib import colors
+    from reportlab.lib.units import cm
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, PageBreak
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    
+    cantiere = await db.cantieri.find_one({"id": cantiere_id}, {"_id": 0})
+    if not cantiere:
+        raise HTTPException(status_code=404, detail="Cantiere non trovato")
+    
+    assigned_user_ids = set()
+    presenze = await db.presenze.find({"cantiere_id": cantiere_id}, {"_id": 0, "user_id": 1}).to_list(1000)
+    for p in presenze:
+        if p.get("user_id"): assigned_user_ids.add(p["user_id"])
+    assegnazioni = await db.assegnazioni.find({"cantiere_id": cantiere_id}, {"_id": 0, "user_id": 1}).to_list(1000)
+    for a in assegnazioni:
+        if a.get("user_id"): assigned_user_ids.add(a["user_id"])
+    if cantiere.get("capo_cantiere_id"): assigned_user_ids.add(cantiere["capo_cantiere_id"])
+    
+    if not assigned_user_ids:
+        raise HTTPException(status_code=400, detail="Nessun dipendente assegnato")
+    
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=1.5*cm, bottomMargin=1.5*cm)
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle('Title', parent=styles['Heading1'], fontSize=16, spaceAfter=15)
+    heading_style = ParagraphStyle('Heading', parent=styles['Heading2'], fontSize=12, spaceAfter=8)
+    normal_style = styles['Normal']
+    
+    elements = []
+    elements.append(Paragraph("DOSSIER ISPEZIONE CANTIERE", title_style))
+    elements.append(Paragraph(f"EURO SISTEM - {datetime.now().strftime('%d/%m/%Y')}", normal_style))
+    elements.append(Spacer(1, 0.5*cm))
+    
+    elements.append(Paragraph("DATI CANTIERE", heading_style))
+    cantiere_table = Table([
+        ["Nome", cantiere.get("name", "N/A")],
+        ["Indirizzo", cantiere.get("address", "N/A")],
+        ["Cliente", cantiere.get("client_name", "N/A")],
+        ["Dipendenti", str(len(assigned_user_ids))],
+    ], colWidths=[4*cm, 11*cm])
+    cantiere_table.setStyle(TableStyle([('GRID', (0, 0), (-1, -1), 0.5, colors.grey)]))
+    elements.append(cantiere_table)
+    
+    for idx, uid in enumerate(assigned_user_ids):
+        data = await generate_employee_dossier_data(uid)
+        if not data: continue
+        emp = data["employee"]
+        elements.append(PageBreak())
+        elements.append(Paragraph(f"DIPENDENTE {idx+1}: {emp.get('full_name', 'N/A')}", heading_style))
+        emp_table = Table([
+            ["Ruolo", emp.get("role", "").upper()],
+            ["Contratto", emp.get("tipo_contratto", "N/A")],
+            ["Ore (90gg)", f"{data['total_hours_3m']:.1f}h"],
+        ], colWidths=[4*cm, 11*cm])
+        emp_table.setStyle(TableStyle([('GRID', (0, 0), (-1, -1), 0.5, colors.grey)]))
+        elements.append(emp_table)
+        
+        if data["documenti"]:
+            doc_rows = [["Tipo", "Scadenza", "Stato"]]
+            for d in data["documenti"]:
+                scad = d.get("data_scadenza", "N/A")
+                stato = "SCADUTO" if scad and scad < datetime.now().strftime("%Y-%m-%d") else "OK"
+                doc_rows.append([d.get("tipo", "N/A"), scad, stato])
+            doc_table = Table(doc_rows, colWidths=[5*cm, 5*cm, 5*cm])
+            doc_table.setStyle(TableStyle([('GRID', (0, 0), (-1, -1), 0.5, colors.grey)]))
+            elements.append(doc_table)
+    
+    doc.build(elements)
+    buffer.seek(0)
+    return Response(content=buffer.getvalue(), media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename=Dossier_Cantiere_{cantiere.get('name','').replace(' ','_')}.pdf"})
+
+
+@api_router.get("/dossier-ispezione/azienda/pdf")
+async def get_dossier_azienda_pdf(user: dict = Depends(require_role("dirigente"))):
+    """Generate inspection dossier PDF for all company employees"""
+    from io import BytesIO
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib import colors
+    from reportlab.lib.units import cm
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, PageBreak
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    
+    employees = await db.users.find({"role": {"$in": ["operaio", "capo_cantiere", "magazziniere", "finanze"]}}, {"_id": 0}).to_list(500)
+    if not employees:
+        raise HTTPException(status_code=400, detail="Nessun dipendente")
+    
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=1.5*cm, bottomMargin=1.5*cm)
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle('Title', parent=styles['Heading1'], fontSize=18, spaceAfter=15)
+    heading_style = ParagraphStyle('Heading', parent=styles['Heading2'], fontSize=12, spaceAfter=8)
+    normal_style = styles['Normal']
+    
+    elements = []
+    elements.append(Paragraph("DOSSIER ISPEZIONE AZIENDALE", title_style))
+    elements.append(Paragraph(f"EURO SISTEM S.r.l. - {datetime.now().strftime('%d/%m/%Y')}", normal_style))
+    elements.append(Paragraph(f"Totale dipendenti: {len(employees)}", normal_style))
+    elements.append(Spacer(1, 0.5*cm))
+    
+    emp_rows = [["#", "Nome", "Ruolo", "Contratto"]]
+    for i, e in enumerate(employees, 1):
+        emp_rows.append([str(i), e.get("full_name", "N/A"), e.get("role", ""), e.get("tipo_contratto", "N/A")])
+    emp_table = Table(emp_rows, colWidths=[1*cm, 6*cm, 4*cm, 4*cm])
+    emp_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.Color(0.2, 0.4, 0.6)),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+        ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+    ]))
+    elements.append(emp_table)
+    
+    for idx, emp in enumerate(employees):
+        data = await generate_employee_dossier_data(emp["id"])
+        if not data: continue
+        elements.append(PageBreak())
+        elements.append(Paragraph(f"SCHEDA {idx+1}/{len(employees)}: {emp.get('full_name', 'N/A')}", heading_style))
+        info_table = Table([
+            ["Ruolo", emp.get("role", "").upper()],
+            ["Email", emp.get("email", "N/A")],
+            ["Contratto", emp.get("tipo_contratto", "N/A")],
+            ["Ore (90gg)", f"{data['total_hours_3m']:.1f}h"],
+        ], colWidths=[4*cm, 11*cm])
+        info_table.setStyle(TableStyle([('GRID', (0, 0), (-1, -1), 0.5, colors.grey)]))
+        elements.append(info_table)
+        
+        if data["documenti"]:
+            doc_rows = [["Tipo", "Numero", "Scadenza", "Stato"]]
+            for d in data["documenti"]:
+                scad = d.get("data_scadenza", "N/A")
+                stato = "SCADUTO" if scad and scad < datetime.now().strftime("%Y-%m-%d") else "OK"
+                doc_rows.append([d.get("tipo", ""), d.get("numero", ""), scad, stato])
+            doc_table = Table(doc_rows, colWidths=[4*cm, 4*cm, 4*cm, 3*cm])
+            doc_table.setStyle(TableStyle([('GRID', (0, 0), (-1, -1), 0.5, colors.grey)]))
+            elements.append(doc_table)
+        else:
+            elements.append(Paragraph("Nessun documento", normal_style))
+    
+    doc.build(elements)
+    buffer.seek(0)
+    return Response(content=buffer.getvalue(), media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename=Dossier_Aziendale_{datetime.now().strftime('%Y%m%d')}.pdf"})
+
+
+
 # ============ ANTICIPI STIPENDIO ROUTES ============
 
 @api_router.get("/anticipi")

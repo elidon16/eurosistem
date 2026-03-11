@@ -283,10 +283,35 @@ const UserDetailPage = () => {
   return (
     <div className="space-y-6" data-testid="user-detail-page">
       {/* Header */}
-      <div className="flex items-center gap-4">
+      <div className="flex items-center justify-between">
         <Button variant="ghost" onClick={() => navigate('/users')} data-testid="back-to-users-btn">
           <ArrowLeft className="w-4 h-4 mr-2" />
           {t('back')}
+        </Button>
+        <Button 
+          variant="outline" 
+          onClick={async () => {
+            try {
+              const response = await axios.get(`${API}/dossier-ispezione/dipendente/${id}/pdf`, {
+                responseType: 'blob'
+              });
+              const blob = new Blob([response.data], { type: 'application/pdf' });
+              const url = window.URL.createObjectURL(blob);
+              const link = document.createElement('a');
+              link.href = url;
+              link.download = `Dossier_${user?.full_name?.replace(/\s/g, '_') || 'Dipendente'}.pdf`;
+              document.body.appendChild(link);
+              link.click();
+              document.body.removeChild(link);
+              toast.success('Dossier scaricato');
+            } catch (err) {
+              toast.error('Errore nel download');
+            }
+          }}
+          data-testid="download-dossier-btn"
+        >
+          <Download className="w-4 h-4 mr-2" />
+          Dossier Ispezione
         </Button>
       </div>
 
