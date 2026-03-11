@@ -16,7 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs'
 import { 
   FileText, Plus, Search, Eye, Trash2, CheckCircle, XCircle, Clock,
   Building2, User, Euro, Calendar, Download, Printer, UserPlus,
-  ArrowRight, Check, X
+  ArrowRight, Check, X, Sparkles, Bot, Send, RefreshCw, Wand2
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { downloadInvoicePDF, previewInvoicePDF } from '../components/InvoicePDF';
@@ -34,10 +34,17 @@ const PreventiviPage = () => {
   const [showNewDialog, setShowNewDialog] = useState(false);
   const [showViewDialog, setShowViewDialog] = useState(false);
   const [showNewClientDialog, setShowNewClientDialog] = useState(false);
+  const [showAIDialog, setShowAIDialog] = useState(false);
   const [selectedPreventivo, setSelectedPreventivo] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [exchangeRate, setExchangeRate] = useState(97.38);
+  
+  // AI Generation state
+  const [aiInput, setAiInput] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiGeneratedPreventivo, setAiGeneratedPreventivo] = useState(null);
+  const [aiMessages, setAiMessages] = useState([]);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -271,6 +278,78 @@ const PreventiviPage = () => {
     }
   };
 
+  // AI Preventivo Generation
+  const handleAIGenerate = async () => {
+    if (!aiInput.trim() || aiLoading) return;
+    
+    const userMessage = aiInput.trim();
+    setAiInput('');
+    setAiMessages(prev => [...prev, { role: 'user', content: userMessage }]);
+    setAiLoading(true);
+    
+    try {
+      const payload = {
+        message: userMessage,
+        context: aiGeneratedPreventivo ? { items: aiGeneratedPreventivo.items } : null
+      };
+      
+      const res = await axios.post(`${API}/ai/generate-preventivo`, payload);
+      
+      if (res.data.success) {
+        setAiGeneratedPreventivo(res.data.preventivo);
+        setAiMessages(prev => [...prev, { 
+          role: 'assistant', 
+          content: `✅ Preventivo generato!\n\n**${res.data.preventivo.title}**\n${res.data.preventivo.items?.length || 0} voci • Totale: €${res.data.preventivo.total?.toFixed(2)}\n\n${res.data.preventivo.ai_reasoning || ''}\n\nPuoi modificare il preventivo o chiedermi di cambiare qualcosa.`
+        }]);
+      } else {
+        setAiMessages(prev => [...prev, { 
+          role: 'assistant', 
+          content: `❌ ${res.data.error || 'Errore nella generazione. Riprova con più dettagli.'}`
+        }]);
+      }
+    } catch (err) {
+      console.error('AI Error:', err);
+      setAiMessages(prev => [...prev, { 
+        role: 'assistant', 
+        content: `❌ Errore: ${err.response?.data?.detail || 'Impossibile generare il preventivo'}`
+      }]);
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const applyAIPreventivo = () => {
+    if (!aiGeneratedPreventivo) return;
+    
+    setFormData({
+      ...formData,
+      title: aiGeneratedPreventivo.title || '',
+      description: aiGeneratedPreventivo.description || '',
+      notes: aiGeneratedPreventivo.notes || '',
+      items: aiGeneratedPreventivo.items?.map(item => ({
+        description: item.description || '',
+        quantity: item.quantity || 1,
+        unit_price: item.unit_price || 0,
+        unit: item.unit || 'pz',
+        code: item.code || '',
+        item_type: item.item_type || 'FV'
+      })) || [{ description: '', quantity: 1, unit_price: 0, unit: 'pz', code: '', item_type: 'FV' }]
+    });
+    
+    setShowAIDialog(false);
+    setShowNewDialog(true);
+    toast.success('Preventivo IA applicato! Puoi modificarlo prima di salvare.');
+  };
+
+  const resetAIDialog = () => {
+    setAiInput('');
+    setAiMessages([{
+      role: 'assistant',
+      content: `👋 Ciao! Sono l'assistente per la generazione preventivi.\n\nDescrivimi il lavoro da preventivare in italiano o albanese. Esempio:\n\n• "Impianto elettrico appartamento 80mq a Tirana"\n• "Ristrutturazione bagno completa"\n• "Posa pavimento in gres 120mq"\n\nAnalizzerò i preventivi passati e il catalogo prodotti per generare un preventivo accurato.`
+    }]);
+    setAiGeneratedPreventivo(null);
+  };
+
   const filteredPreventivi = preventivi.filter(p => {
     const matchesSearch = p.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          p.client_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -300,10 +379,20 @@ const PreventiviPage = () => {
           <p className="text-slate-500">{preventivi.length} {t('total') || 'totali'}</p>
         </div>
         {canEditFinances && (
-          <Button onClick={() => setShowNewDialog(true)} className="bg-brand-orange hover:bg-brand-orange/90" data-testid="new-preventivo-btn">
-            <Plus className="w-4 h-4 mr-2" />
-            {t('new_preventivo') || 'Nuovo Preventivo'}
-          </Button>
+          <div className="flex gap-2">
+            <Button 
+              onClick={() => { resetAIDialog(); setShowAIDialog(true); }} 
+              className="bg-gradient-to-r from-purple-500 to-blue-600 hover:from-purple-600 hover:to-blue-700"
+              data-testid="ai-generate-btn"
+            >
+              <Sparkles className="w-4 h-4 mr-2" />
+              {t('generate_with_ai') || 'Genera con IA'}
+            </Button>
+            <Button onClick={() => setShowNewDialog(true)} className="bg-brand-orange hover:bg-brand-orange/90" data-testid="new-preventivo-btn">
+              <Plus className="w-4 h-4 mr-2" />
+              {t('new_preventivo') || 'Nuovo Preventivo'}
+            </Button>
+          </div>
         )}
       </div>
 
@@ -921,6 +1010,161 @@ const PreventiviPage = () => {
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* AI Generate Preventivo Dialog */}
+      <Dialog open={showAIDialog} onOpenChange={setShowAIDialog}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <div className="p-2 bg-gradient-to-br from-purple-500 to-blue-600 rounded-lg">
+                <Wand2 className="w-5 h-5 text-white" />
+              </div>
+              {t('generate_preventivo_ai') || 'Genera Preventivo con IA'}
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="flex gap-4 flex-1 min-h-0">
+            {/* Chat Section */}
+            <div className="flex-1 flex flex-col border rounded-lg overflow-hidden">
+              {/* Messages */}
+              <ScrollArea className="flex-1 p-4">
+                <div className="space-y-4">
+                  {aiMessages.map((msg, idx) => (
+                    <div key={idx} className={`flex gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                      {msg.role === 'assistant' && (
+                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-blue-600 flex items-center justify-center flex-shrink-0">
+                          <Bot className="w-4 h-4 text-white" />
+                        </div>
+                      )}
+                      <div className={`max-w-[85%] p-3 rounded-2xl ${
+                        msg.role === 'user'
+                          ? 'bg-brand-blue text-white rounded-br-md'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-white rounded-bl-md'
+                      }`}>
+                        <div className="whitespace-pre-wrap text-sm leading-relaxed">
+                          {msg.content.split('\n').map((line, i) => {
+                            let formatted = line.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+                            return (
+                              <span key={i}>
+                                <span dangerouslySetInnerHTML={{ __html: formatted }} />
+                                {i < msg.content.split('\n').length - 1 && <br />}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </div>
+                      {msg.role === 'user' && (
+                        <div className="w-8 h-8 rounded-full bg-slate-300 dark:bg-slate-600 flex items-center justify-center flex-shrink-0">
+                          <User className="w-4 h-4 text-slate-600 dark:text-slate-300" />
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                  
+                  {aiLoading && (
+                    <div className="flex gap-3">
+                      <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-blue-600 flex items-center justify-center">
+                        <Bot className="w-4 h-4 text-white" />
+                      </div>
+                      <div className="bg-slate-100 dark:bg-slate-800 p-3 rounded-2xl rounded-bl-md">
+                        <div className="flex items-center gap-2 text-slate-500">
+                          <RefreshCw className="w-4 h-4 animate-spin" />
+                          <span className="text-sm">Sto generando il preventivo...</span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </ScrollArea>
+
+              {/* Input */}
+              <div className="p-3 border-t">
+                <div className="flex gap-2">
+                  <Input
+                    value={aiInput}
+                    onChange={(e) => setAiInput(e.target.value)}
+                    onKeyPress={(e) => e.key === 'Enter' && !e.shiftKey && handleAIGenerate()}
+                    placeholder="Descrivi il lavoro da preventivare..."
+                    disabled={aiLoading}
+                    className="flex-1"
+                    data-testid="ai-preventivo-input"
+                  />
+                  <Button 
+                    onClick={handleAIGenerate}
+                    disabled={!aiInput.trim() || aiLoading}
+                    className="bg-gradient-to-r from-purple-500 to-blue-600"
+                    data-testid="ai-preventivo-send"
+                  >
+                    <Send className="w-4 h-4" />
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            {/* Preview Section */}
+            {aiGeneratedPreventivo && (
+              <div className="w-80 border rounded-lg p-4 flex flex-col">
+                <h3 className="font-semibold mb-3 flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-brand-orange" />
+                  Anteprima Preventivo
+                </h3>
+                
+                <div className="flex-1 overflow-auto space-y-3 text-sm">
+                  <div className="p-2 bg-slate-50 dark:bg-slate-800 rounded">
+                    <p className="font-medium">{aiGeneratedPreventivo.title}</p>
+                    {aiGeneratedPreventivo.description && (
+                      <p className="text-slate-500 text-xs mt-1">{aiGeneratedPreventivo.description}</p>
+                    )}
+                  </div>
+                  
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium text-slate-500">Voci ({aiGeneratedPreventivo.items?.length || 0})</p>
+                    {aiGeneratedPreventivo.items?.slice(0, 5).map((item, idx) => (
+                      <div key={idx} className="flex justify-between text-xs p-1.5 bg-slate-50 dark:bg-slate-800 rounded">
+                        <span className="truncate flex-1">{item.description}</span>
+                        <span className="font-mono ml-2">€{(item.quantity * item.unit_price).toFixed(0)}</span>
+                      </div>
+                    ))}
+                    {(aiGeneratedPreventivo.items?.length || 0) > 5 && (
+                      <p className="text-xs text-slate-400 text-center">...e altre {aiGeneratedPreventivo.items.length - 5} voci</p>
+                    )}
+                  </div>
+                  
+                  <div className="border-t pt-2 space-y-1">
+                    <div className="flex justify-between text-xs">
+                      <span>Imponibile</span>
+                      <span>€{aiGeneratedPreventivo.subtotal?.toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between text-xs">
+                      <span>IVA 20%</span>
+                      <span>€{aiGeneratedPreventivo.tax_amount?.toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between font-bold text-brand-orange">
+                      <span>Totale</span>
+                      <span>€{aiGeneratedPreventivo.total?.toFixed(2)}</span>
+                    </div>
+                  </div>
+                  
+                  {aiGeneratedPreventivo.estimated_days && (
+                    <p className="text-xs text-slate-500">
+                      ⏱️ Durata stimata: {aiGeneratedPreventivo.estimated_days} giorni
+                    </p>
+                  )}
+                </div>
+                
+                <Button 
+                  onClick={applyAIPreventivo}
+                  className="w-full mt-3 bg-brand-orange hover:bg-brand-orange/90"
+                  data-testid="apply-ai-preventivo"
+                >
+                  <Check className="w-4 h-4 mr-2" />
+                  Usa questo Preventivo
+                </Button>
+              </div>
+            )}
+          </div>
         </DialogContent>
       </Dialog>
     </div>

@@ -6521,6 +6521,193 @@ async def clear_ai_chat_history(session_id: str, user: dict = Depends(get_curren
     await db.ai_chat_history.delete_many({"session_id": session_id})
     return {"message": "Cronologia eliminata"}
 
+
+# ============ AI PREVENTIVO GENERATION ============
+
+class AIPreventivoChatRequest(BaseModel):
+    message: str
+    session_id: Optional[str] = None
+    context: Optional[dict] = None  # Previous items/data to refine
+
+
+@api_router.post("/ai/generate-preventivo")
+async def ai_generate_preventivo(request: AIPreventivoChatRequest, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """
+    Generate a preventivo using AI based on work description.
+    
+    The AI analyzes:
+    - Past preventivi for similar works
+    - Product catalog prices
+    - Average worker hours for similar jobs
+    
+    Returns a complete preventivo draft with materials, quantities, prices and labor.
+    """
+    if not EMERGENT_LLM_KEY:
+        raise HTTPException(status_code=500, detail="AI non configurata")
+    
+    session_id = request.session_id or f"preventivo_gen_{user['id']}_{datetime.now().strftime('%Y%m%d%H%M%S')}"
+    
+    # Gather context data for AI
+    # 1. Get past preventivi (last 50 for learning)
+    past_preventivi = await db.preventivi.find(
+        {"status": {"$in": ["approved", "pending"]}},
+        {"_id": 0, "title": 1, "items": 1, "total": 1}
+    ).sort("created_at", -1).limit(50).to_list(50)
+    
+    # 2. Get product catalog with prices
+    prodotti = await db.prodotti.find({}, {"_id": 0, "name": 1, "code": 1, "unit": 1, "cost_price": 1, "sell_price": 1}).to_list(500)
+    
+    # 3. Get average labor rates from presenze
+    avg_labor_pipeline = [
+        {"$group": {
+            "_id": None,
+            "avg_hours_per_day": {"$avg": "$hours_worked"},
+            "total_records": {"$sum": 1}
+        }}
+    ]
+    labor_stats = await db.presenze.aggregate(avg_labor_pipeline).to_list(1)
+    avg_labor_data = labor_stats[0] if labor_stats else {"avg_hours_per_day": 8, "total_records": 0}
+    
+    # 4. Get exchange rate (EUR/LEK)
+    exchange_rate = 97.38  # Default
+    
+    # Format context for AI
+    preventivi_examples = []
+    for p in past_preventivi[:10]:  # Use top 10 for context
+        items_summary = ", ".join([f"{i['description']} (qtà:{i['quantity']}, €{i['unit_price']})" for i in (p.get('items') or [])[:5]])
+        preventivi_examples.append(f"- {p['title']}: {items_summary} [Tot: €{p.get('total', 0):.0f}]")
+    
+    prodotti_catalog = []
+    for prod in prodotti[:30]:  # Top 30 products
+        price = prod.get('sell_price') or prod.get('cost_price', 0)
+        prodotti_catalog.append(f"- {prod['name']} ({prod.get('code', 'N/A')}): €{price:.2f}/{prod.get('unit', 'pz')}")
+    
+    system_message = f"""Sei un esperto preventivista per un'impresa edile albanese (EURO SISTEM). 
+Il tuo compito è generare preventivi accurati basandoti sulla descrizione del lavoro fornita.
+
+DATI AZIENDALI DISPONIBILI:
+
+📋 ESEMPI DI PREVENTIVI PASSATI:
+{chr(10).join(preventivi_examples) if preventivi_examples else "Nessun esempio disponibile"}
+
+📦 CATALOGO PRODOTTI (prezzi di vendita):
+{chr(10).join(prodotti_catalog) if prodotti_catalog else "Catalogo vuoto - usa prezzi di mercato"}
+
+👷 COSTI MANODOPERA:
+- Tariffa oraria operaio: €15-20/ora
+- Tariffa oraria specializzato: €25-35/ora
+- Ore medie giornata: {avg_labor_data.get('avg_hours_per_day', 8):.1f}
+
+💱 TASSO DI CAMBIO: 1 EUR = {exchange_rate} LEK
+
+ISTRUZIONI:
+1. Analizza la descrizione del lavoro (in italiano o albanese)
+2. Identifica i materiali necessari e le quantità stimate
+3. Calcola le ore di manodopera necessarie
+4. Usa i prezzi del catalogo quando disponibili, altrimenti stima prezzi di mercato
+5. Aggiungi un margine del 15-25% sui materiali per il profitto
+
+FORMATO RISPOSTA JSON (OBBLIGATORIO):
+{{
+  "title": "Titolo breve del preventivo",
+  "description": "Descrizione del lavoro",
+  "items": [
+    {{"description": "Nome materiale/servizio", "quantity": 10, "unit_price": 15.00, "unit": "pz", "item_type": "FV", "code": ""}},
+    {{"description": "Manodopera specializzata", "quantity": 8, "unit_price": 30.00, "unit": "ore", "item_type": "V", "code": ""}}
+  ],
+  "notes": "Condizioni e note aggiuntive",
+  "estimated_days": 5,
+  "ai_reasoning": "Breve spiegazione delle scelte fatte"
+}}
+
+item_type: "FV" = Fornitura e Vendita (materiali), "V" = Vendita (solo servizio/manodopera)
+
+Rispondi SOLO con il JSON, senza markdown o altro testo.
+Capisci sia italiano che albanese.
+"""
+
+    try:
+        chat = LlmChat(
+            api_key=EMERGENT_LLM_KEY,
+            session_id=session_id,
+            system_message=system_message
+        ).with_model("openai", "gpt-5.2")
+        
+        # If there's context (previous items to refine), add it
+        user_prompt = request.message
+        if request.context and request.context.get("items"):
+            prev_items = request.context.get("items", [])
+            items_str = "\n".join([f"- {i['description']}: {i['quantity']} x €{i['unit_price']}" for i in prev_items])
+            user_prompt = f"{request.message}\n\nPREVENTIVO ATTUALE DA MODIFICARE:\n{items_str}"
+        
+        user_message = UserMessage(text=user_prompt)
+        response = await chat.send_message(user_message)
+        
+        # Parse JSON response
+        try:
+            clean_response = response.strip()
+            if clean_response.startswith("```"):
+                clean_response = clean_response.split("```")[1]
+                if clean_response.startswith("json"):
+                    clean_response = clean_response[4:]
+                clean_response = clean_response.strip()
+            
+            preventivo_data = json.loads(clean_response)
+            
+            # Calculate totals
+            subtotal = sum(item["quantity"] * item["unit_price"] for item in preventivo_data.get("items", []))
+            tax_rate = 20
+            tax_amount = subtotal * (tax_rate / 100)
+            total = subtotal + tax_amount
+            
+            preventivo_data["subtotal"] = round(subtotal, 2)
+            preventivo_data["tax_rate"] = tax_rate
+            preventivo_data["tax_amount"] = round(tax_amount, 2)
+            preventivo_data["total"] = round(total, 2)
+            preventivo_data["session_id"] = session_id
+            
+            # Log for future learning
+            await db.ai_preventivo_logs.insert_one({
+                "user_id": user["id"],
+                "session_id": session_id,
+                "prompt": request.message,
+                "response": preventivo_data,
+                "created_at": datetime.now(timezone.utc).isoformat()
+            })
+            
+            return {
+                "success": True,
+                "preventivo": preventivo_data,
+                "session_id": session_id
+            }
+            
+        except json.JSONDecodeError as e:
+            logger.error(f"Failed to parse AI response: {response}")
+            return {
+                "success": False,
+                "error": "L'IA ha generato una risposta non valida. Riprova con una descrizione più dettagliata.",
+                "raw_response": response[:500],
+                "session_id": session_id
+            }
+    
+    except Exception as e:
+        logger.error(f"AI Preventivo generation error: {e}")
+        raise HTTPException(status_code=500, detail=f"Errore generazione preventivo: {str(e)}")
+
+
+@api_router.post("/ai/refine-preventivo")
+async def ai_refine_preventivo(request: AIPreventivoChatRequest, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """
+    Refine an existing AI-generated preventivo based on user feedback.
+    Send the current preventivo in context along with modification request.
+    """
+    if not request.context or not request.context.get("items"):
+        raise HTTPException(status_code=400, detail="Invia il preventivo attuale nel campo 'context'")
+    
+    # Use the main generation endpoint with context
+    return await ai_generate_preventivo(request, user)
+
+
 # ============ CASSA (CASH MANAGEMENT) ROUTES ============
 
 @api_router.get("/cassa/saldo")

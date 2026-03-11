@@ -1,0 +1,93 @@
+{
+  "summary": "Comprehensive testing of AI Preventivo Generation feature. All backend API endpoints working correctly. Frontend AI chat dialog opens properly, accepts user input in Italian and Albanian, generates detailed preventivi with items/prices/totals, and successfully applies generated data to the preventivo creation form. AI uses product catalog prices (CAV001 visible) when available.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "screen": "PreventiviPage - AI button",
+        "issues": ["Button label shows 'generate_with_ai' translation key instead of 'Genera con IA' - translation key missing from LanguageContext.js. The fallback || 'Genera con IA' is present but not being used correctly."]
+      }
+    ]
+  },
+  "features_tested": {
+    "backend_endpoints": {
+      "POST /api/ai/generate-preventivo": {
+        "status": "PASSED",
+        "tests": [
+          "Returns 200 with success:true for Italian description",
+          "Returns 200 with success:true for Albanian description",
+          "Returns complete preventivo with title, description, items array",
+          "Calculates subtotal, tax_amount (20%), total correctly",
+          "Uses product catalog prices when available (CAV001 code referenced)",
+          "Returns ai_reasoning explaining the estimate",
+          "Returns estimated_days for work duration",
+          "Correctly rejects unauthorized users (operaio) with 403",
+          "Correctly rejects unauthenticated requests with 401/403"
+        ]
+      },
+      "POST /api/ai/refine-preventivo": {
+        "status": "PASSED",
+        "tests": [
+          "Correctly adds items based on user request",
+          "Preserves existing context items",
+          "Returns 400 when context is missing",
+          "Increments labor hours when adding work"
+        ]
+      }
+    },
+    "frontend_ai_dialog": {
+      "status": "PASSED",
+      "elements_tested": [
+        "'Genera con IA' button visible on Preventivi page (data-testid='ai-generate-btn')",
+        "Dialog opens with chat interface (generate_preventivo_ai title)",
+        "Initial welcome message shows examples in Italian",
+        "Chat input field (data-testid='ai-preventivo-input') accepts text",
+        "Send button (data-testid='ai-preventivo-send') triggers AI generation",
+        "Loading state shows 'Sto generando il preventivo...' spinner",
+        "AI response displays in chat bubble format",
+        "Preview panel (Anteprima Preventivo) shows generated items",
+        "Preview shows subtotal, IVA 20%, total correctly",
+        "Preview shows estimated duration (Durata stimata)",
+        "'Usa questo Preventivo' button (data-testid='apply-ai-preventivo') applies to form",
+        "Form pre-fills with title, description, and all items",
+        "Toast notification confirms: 'Preventivo IA applicato! Puoi modificarlo prima di salvare.'",
+        "Form allows further editing before saving"
+      ]
+    },
+    "ai_capabilities": {
+      "italian_understanding": "PASSED - 'Impianto elettrico appartamento 80mq' correctly generated",
+      "albanian_understanding": "PASSED - 'Punime hidraulike per nje banje' correctly generated in Albanian",
+      "catalog_integration": "PASSED - Uses product catalog prices (CAV001 code visible)",
+      "labor_estimation": "PASSED - Adds manodopera specializzata with hours and rate",
+      "tax_calculation": "PASSED - 20% IVA correctly calculated"
+    }
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_ai_preventivo.py",
+    "/app/test_reports/pytest/pytest_ai_preventivo.xml"
+  ],
+  "action_items": [
+    "Add 'generate_with_ai': 'Genera con IA' to Italian translations in LanguageContext.js",
+    "Add 'generate_preventivo_ai': 'Genera Preventivo con IA' to translations"
+  ],
+  "critical_code_review_comments": [],
+  "updated_files": [
+    "/app/backend/tests/test_ai_preventivo.py (new test file - 9 tests)"
+  ],
+  "success_rate": {
+    "backend": "100% (9/9 tests passed)",
+    "frontend": "100% - all UI elements working correctly"
+  },
+  "test_credentials": {
+    "dirigente": {"username": "dirigente", "password": "dirigente123"}
+  },
+  "seed_data_creation": "No seed data created - tested with existing product catalog and preventivi history",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "AI Preventivo Generation feature fully tested. Backend uses GPT-5.2 via emergentintegrations with EMERGENT_LLM_KEY. Endpoints: POST /api/ai/generate-preventivo (requires dirigente/finanze role) generates preventivi from Italian/Albanian descriptions. POST /api/ai/refine-preventivo modifies existing preventivi. Frontend dialog at PreventiviPage shows chat interface with preview panel. AI responses take 8-15 seconds. Full flow: describe work -> AI generates -> preview shows -> click 'Usa questo Preventivo' -> form pre-fills. Minor issue: translation keys shown instead of Italian text on button (needs adding to LanguageContext.js)."
+}
