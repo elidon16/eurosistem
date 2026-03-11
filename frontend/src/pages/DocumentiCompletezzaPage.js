@@ -162,7 +162,7 @@ const DocumentiCompletezzaPage = () => {
             {data?.dipendenti?.map((dip) => (
               <div 
                 key={dip.user_id}
-                className={`flex items-center justify-between p-4 rounded-lg border cursor-pointer transition-colors hover:bg-slate-50 dark:hover:bg-slate-800 ${
+                className={`p-3 rounded-lg border cursor-pointer transition-colors hover:bg-slate-50 dark:hover:bg-slate-800 ${
                   dip.status === 'ok' ? 'border-green-200 bg-green-50/50 dark:bg-green-900/10' :
                   dip.status === 'attenzione' ? 'border-amber-200 bg-amber-50/50 dark:bg-amber-900/10' :
                   'border-red-200 bg-red-50/50 dark:bg-red-900/10'
@@ -170,47 +170,48 @@ const DocumentiCompletezzaPage = () => {
                 onClick={() => navigate(`/users/${dip.user_id}`)}
                 data-testid={`employee-row-${dip.user_id}`}
               >
-                <div className="flex items-center gap-4">
-                  <div className={`w-12 h-12 rounded-full flex items-center justify-center ${
-                    dip.status === 'ok' ? 'bg-green-100 text-green-600' :
-                    dip.status === 'attenzione' ? 'bg-amber-100 text-amber-600' :
-                    'bg-red-100 text-red-600'
-                  }`}>
-                    {dip.status === 'ok' ? <CheckCircle className="w-6 h-6" /> :
-                     dip.status === 'attenzione' ? <AlertTriangle className="w-6 h-6" /> :
-                     <XCircle className="w-6 h-6" />}
-                  </div>
-                  <div>
-                    <p className="font-semibold text-slate-800 dark:text-white">{dip.user_name}</p>
-                    <p className="text-sm text-slate-500 capitalize">{dip.role}</p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-6">
-                  <div className="text-center">
-                    <p className="text-2xl font-bold text-slate-700 dark:text-white">{dip.completezza_pct}%</p>
-                    <Progress value={dip.completezza_pct} className="w-20 h-1.5 mt-1" />
+                {/* Mobile: Stack vertically */}
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${
+                      dip.status === 'ok' ? 'bg-green-100 text-green-600' :
+                      dip.status === 'attenzione' ? 'bg-amber-100 text-amber-600' :
+                      'bg-red-100 text-red-600'
+                    }`}>
+                      {dip.status === 'ok' ? <CheckCircle className="w-5 h-5" /> :
+                       dip.status === 'attenzione' ? <AlertTriangle className="w-5 h-5" /> :
+                       <XCircle className="w-5 h-5" />}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-semibold text-slate-800 dark:text-white truncate">{dip.user_name}</p>
+                      <p className="text-xs text-slate-500 capitalize">{dip.role}</p>
+                    </div>
                   </div>
                   
-                  <div className="flex gap-4 text-sm">
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <div className="text-right">
+                      <p className="text-lg font-bold text-slate-700 dark:text-white">{dip.completezza_pct}%</p>
+                    </div>
+                    {getStatusBadge(dip.status)}
+                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                  </div>
+                </div>
+                
+                {/* Stats row */}
+                {(dip.documenti_mancanti > 0 || dip.documenti_scaduti > 0) && (
+                  <div className="flex gap-4 mt-2 ml-13 pl-13">
                     {dip.documenti_mancanti > 0 && (
-                      <div className="text-center">
-                        <p className="text-red-600 font-bold">{dip.documenti_mancanti}</p>
-                        <p className="text-xs text-slate-500">Mungojnë</p>
-                      </div>
+                      <span className="text-xs text-red-600">
+                        <span className="font-bold">{dip.documenti_mancanti}</span> mungojnë
+                      </span>
                     )}
                     {dip.documenti_scaduti > 0 && (
-                      <div className="text-center">
-                        <p className="text-amber-600 font-bold">{dip.documenti_scaduti}</p>
-                        <p className="text-xs text-slate-500">Skaduar</p>
-                      </div>
+                      <span className="text-xs text-amber-600">
+                        <span className="font-bold">{dip.documenti_scaduti}</span> skaduar
+                      </span>
                     )}
                   </div>
-
-                  {getStatusBadge(dip.status)}
-                  
-                  <ChevronRight className="w-5 h-5 text-slate-400" />
-                </div>
+                )}
               </div>
             ))}
           </div>
