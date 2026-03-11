@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useLanguage } from '../contexts/LanguageContext';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
@@ -8,13 +9,14 @@ import { Label } from '../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Badge } from '../components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
-import { Users, Plus, Search, Mail, Phone, Edit, Trash2, Shield } from 'lucide-react';
+import { Users, Plus, Search, Mail, Phone, Edit, Trash2, Shield, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const UsersPage = () => {
   const { t } = useLanguage();
+  const navigate = useNavigate();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -222,7 +224,9 @@ const UsersPage = () => {
         {filteredUsers.map((user) => (
           <Card 
             key={user.id}
-            className={`bg-white dark:bg-slate-900 border rounded-sm transition-all ${!user.active ? 'opacity-50' : 'border-slate-200 dark:border-slate-800 hover:border-brand-blue/50'}`}
+            className={`bg-white dark:bg-slate-900 border rounded-sm transition-all cursor-pointer ${!user.active ? 'opacity-50' : 'border-slate-200 dark:border-slate-800 hover:border-brand-blue/50 hover:shadow-md'}`}
+            onClick={() => navigate(`/users/${user.id}`)}
+            data-testid={`user-card-${user.id}`}
           >
             <CardContent className="p-4">
               <div className="flex items-start justify-between mb-3">
@@ -241,7 +245,10 @@ const UsersPage = () => {
                     <p className="text-sm text-slate-500">@{user.username}</p>
                   </div>
                 </div>
-                {!user.active && <Badge variant="secondary">{t('inactive')}</Badge>}
+                <div className="flex items-center gap-2">
+                  {!user.active && <Badge variant="secondary">{t('inactive')}</Badge>}
+                  <ChevronRight className="w-5 h-5 text-slate-400" />
+                </div>
               </div>
               
               <div className="space-y-2 text-sm">
@@ -264,7 +271,7 @@ const UsersPage = () => {
               
               {user.active && user.role !== 'supervisor' && (
                 <div className="flex justify-end gap-2 mt-4 pt-4 border-t border-slate-200 dark:border-slate-700">
-                  <Button size="sm" variant="ghost" onClick={() => deleteUser(user.id)}>
+                  <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); deleteUser(user.id); }}>
                     <Trash2 className="w-4 h-4 text-red-500" />
                   </Button>
                 </div>

@@ -1,0 +1,818 @@
+import React, { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import axios from 'axios';
+import { useLanguage } from '../contexts/LanguageContext';
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import { Badge } from '../components/ui/badge';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
+import { Textarea } from '../components/ui/textarea';
+import { 
+  ArrowLeft, Users, Mail, Phone, Shield, FileText, Gift, 
+  Banknote, Calendar, Plus, Trash2, AlertTriangle, Clock,
+  CheckCircle, XCircle, Upload, Download, Euro
+} from 'lucide-react';
+import { toast } from 'sonner';
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+const CATEGORIE_DOCUMENTI = [
+  { id: 'passaporto', label: 'Passaporto' },
+  { id: 'carta_identita', label: 'Carta di Identità' },
+  { id: 'permesso_soggiorno', label: 'Permesso di Soggiorno' },
+  { id: 'patente', label: 'Patente' },
+  { id: 'certificazione_sicurezza', label: 'Certificazione Sicurezza' },
+  { id: 'visita_medica', label: 'Visita Medica' },
+  { id: 'contratto', label: 'Contratto di Lavoro' },
+  { id: 'altro', label: 'Altro' }
+];
+
+const TIPI_BONUS = [
+  { id: 'premio_produzione', label: 'Premio Produzione' },
+  { id: 'bonus_presenza', label: 'Bonus Presenza' },
+  { id: 'indennita_trasferta', label: 'Indennità Trasferta' },
+  { id: 'straordinario', label: 'Straordinario' },
+  { id: 'premio_fine_lavoro', label: 'Premio Fine Lavoro' },
+  { id: 'altro', label: 'Altro' }
+];
+
+const BANCHE = [
+  { id: 'otp', label: 'OTP Bank' },
+  { id: 'raiffeisen', label: 'Raiffeisen Bank' },
+  { id: 'bkt', label: 'BKT' },
+  { id: 'union', label: 'Union Bank' },
+  { id: 'credins', label: 'Credins Bank' },
+  { id: 'intesa', label: 'Intesa San Paolo' }
+];
+
+const UserDetailPage = () => {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { t } = useLanguage();
+  
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState('info');
+  
+  // Documents state
+  const [documenti, setDocumenti] = useState([]);
+  const [showDocDialog, setShowDocDialog] = useState(false);
+  const [docForm, setDocForm] = useState({
+    categoria: 'passaporto',
+    nome_documento: '',
+    file_url: '',
+    data_scadenza: '',
+    note: ''
+  });
+  
+  // Anticipi state
+  const [anticipi, setAnticipi] = useState([]);
+  const [showAnticipoDialog, setShowAnticipoDialog] = useState(false);
+  const [anticipoForm, setAnticipoForm] = useState({
+    importo: '',
+    valuta: 'EUR',
+    metodo_pagamento: 'contanti',
+    banca_nome: '',
+    note: ''
+  });
+  
+  // Bonus state
+  const [bonus, setBonus] = useState([]);
+  const [showBonusDialog, setShowBonusDialog] = useState(false);
+  const [bonusForm, setBonusForm] = useState({
+    tipo_bonus: 'premio_produzione',
+    descrizione: '',
+    importo: '',
+    note: ''
+  });
+  
+  // Cantieri for bonus assignment
+  const [cantieri, setCantieri] = useState([]);
+  const [selectedCantiere, setSelectedCantiere] = useState('');
+
+  useEffect(() => {
+    fetchUser();
+    fetchDocumenti();
+    fetchAnticipi();
+    fetchBonus();
+    fetchCantieri();
+  }, [id]);
+
+  const fetchUser = async () => {
+    try {
+      const res = await axios.get(`${API}/users`);
+      const foundUser = res.data.find(u => u.id === id);
+      if (foundUser) {
+        setUser(foundUser);
+      } else {
+        toast.error('Utente non trovato');
+        navigate('/users');
+      }
+    } catch (err) {
+      console.error('Error:', err);
+      toast.error('Errore nel caricamento utente');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchDocumenti = async () => {
+    try {
+      const res = await axios.get(`${API}/documenti-dipendente?user_id=${id}`);
+      setDocumenti(res.data);
+    } catch (err) {
+      console.error('Error:', err);
+    }
+  };
+
+  const fetchAnticipi = async () => {
+    try {
+      const res = await axios.get(`${API}/anticipi?user_id=${id}`);
+      setAnticipi(res.data);
+    } catch (err) {
+      console.error('Error:', err);
+    }
+  };
+
+  const fetchBonus = async () => {
+    try {
+      const res = await axios.get(`${API}/bonus?user_id=${id}`);
+      setBonus(res.data);
+    } catch (err) {
+      console.error('Error:', err);
+    }
+  };
+
+  const fetchCantieri = async () => {
+    try {
+      const res = await axios.get(`${API}/cantieri`);
+      setCantieri(res.data.filter(c => c.status === 'in_progress'));
+    } catch (err) {
+      console.error('Error:', err);
+    }
+  };
+
+  // Document handlers
+  const handleCreateDocument = async () => {
+    if (!docForm.nome_documento) {
+      toast.error('Inserire il nome del documento');
+      return;
+    }
+    try {
+      await axios.post(`${API}/documenti-dipendente`, {
+        user_id: id,
+        ...docForm
+      });
+      toast.success('Documento aggiunto');
+      setShowDocDialog(false);
+      setDocForm({ categoria: 'passaporto', nome_documento: '', file_url: '', data_scadenza: '', note: '' });
+      fetchDocumenti();
+    } catch (err) {
+      toast.error(err.response?.data?.detail || 'Errore');
+    }
+  };
+
+  const handleDeleteDocument = async (docId) => {
+    if (!window.confirm('Eliminare questo documento?')) return;
+    try {
+      await axios.delete(`${API}/documenti-dipendente/${docId}`);
+      toast.success('Documento eliminato');
+      fetchDocumenti();
+    } catch (err) {
+      toast.error('Errore');
+    }
+  };
+
+  // Anticipo handlers
+  const handleCreateAnticipo = async () => {
+    if (!anticipoForm.importo || parseFloat(anticipoForm.importo) <= 0) {
+      toast.error('Inserire un importo valido');
+      return;
+    }
+    try {
+      await axios.post(`${API}/anticipi`, {
+        user_id: id,
+        importo: parseFloat(anticipoForm.importo),
+        valuta: anticipoForm.valuta,
+        metodo_pagamento: anticipoForm.metodo_pagamento,
+        banca_nome: anticipoForm.metodo_pagamento === 'banca' ? anticipoForm.banca_nome : null,
+        note: anticipoForm.note
+      });
+      toast.success('Anticipo erogato e registrato in cassa');
+      setShowAnticipoDialog(false);
+      setAnticipoForm({ importo: '', valuta: 'EUR', metodo_pagamento: 'contanti', banca_nome: '', note: '' });
+      fetchAnticipi();
+    } catch (err) {
+      toast.error(err.response?.data?.detail || 'Errore');
+    }
+  };
+
+  // Bonus handlers  
+  const handleCreateBonus = async () => {
+    if (!bonusForm.importo || parseFloat(bonusForm.importo) <= 0) {
+      toast.error('Inserire un importo valido');
+      return;
+    }
+    try {
+      await axios.post(`${API}/bonus`, {
+        user_id: id,
+        cantiere_id: selectedCantiere && selectedCantiere !== 'none' ? selectedCantiere : null,
+        tipo_bonus: bonusForm.tipo_bonus,
+        descrizione: bonusForm.descrizione,
+        importo: parseFloat(bonusForm.importo),
+        note: bonusForm.note
+      });
+      toast.success('Bonus assegnato');
+      setShowBonusDialog(false);
+      setBonusForm({ tipo_bonus: 'premio_produzione', descrizione: '', importo: '', note: '' });
+      setSelectedCantiere('');
+      fetchBonus();
+    } catch (err) {
+      toast.error(err.response?.data?.detail || 'Errore');
+    }
+  };
+
+  const getRoleBadgeColor = (role) => {
+    switch (role) {
+      case 'dirigente': return 'bg-amber-500/10 text-amber-600 border-amber-500/30';
+      case 'supervisor': return 'bg-purple-500/10 text-purple-500 border-purple-500/30';
+      case 'finanze': return 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30';
+      case 'capo_cantiere': return 'bg-brand-blue/10 text-brand-blue border-brand-blue/30';
+      default: return 'bg-slate-500/10 text-slate-600 border-slate-500/30';
+    }
+  };
+
+  const getDocumentStatusBadge = (doc) => {
+    if (!doc.data_scadenza) return null;
+    const today = new Date();
+    const scadenza = new Date(doc.data_scadenza);
+    const diffDays = Math.ceil((scadenza - today) / (1000 * 60 * 60 * 24));
+    
+    if (diffDays < 0) {
+      return <Badge className="bg-red-500/10 text-red-500 border-red-500/30">Scaduto</Badge>;
+    } else if (diffDays <= 30) {
+      return <Badge className="bg-amber-500/10 text-amber-600 border-amber-500/30">In scadenza ({diffDays}g)</Badge>;
+    }
+    return <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/30">Valido</Badge>;
+  };
+
+  // Calculate totals
+  const totaleAnticipiNonRecuperati = anticipi.filter(a => !a.recuperato).reduce((sum, a) => sum + a.importo, 0);
+  const totaleBonusNonInclusi = bonus.filter(b => !b.incluso_in_payslip_id).reduce((sum, b) => sum + b.importo, 0);
+  const documentiScaduti = documenti.filter(d => d.scaduto).length;
+  const documentiInScadenza = documenti.filter(d => {
+    if (!d.data_scadenza || d.scaduto) return false;
+    const diffDays = Math.ceil((new Date(d.data_scadenza) - new Date()) / (1000 * 60 * 60 * 24));
+    return diffDays <= 30 && diffDays >= 0;
+  }).length;
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="animate-spin w-8 h-8 border-4 border-brand-blue border-t-transparent rounded-full"></div>
+      </div>
+    );
+  }
+
+  if (!user) return null;
+
+  return (
+    <div className="space-y-6" data-testid="user-detail-page">
+      {/* Header */}
+      <div className="flex items-center gap-4">
+        <Button variant="ghost" onClick={() => navigate('/users')} data-testid="back-to-users-btn">
+          <ArrowLeft className="w-4 h-4 mr-2" />
+          {t('back')}
+        </Button>
+      </div>
+
+      {/* User Info Card */}
+      <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+        <CardContent className="p-6">
+          <div className="flex flex-col md:flex-row md:items-center gap-6">
+            <div className={`w-20 h-20 rounded-sm flex items-center justify-center ${
+              user.role === 'supervisor' ? 'bg-purple-500/10' : 
+              user.role === 'dirigente' ? 'bg-amber-500/10' :
+              user.role === 'capo_cantiere' ? 'bg-brand-blue/10' : 'bg-emerald-500/10'
+            }`}>
+              {user.role === 'supervisor' || user.role === 'dirigente' ? (
+                <Shield className={`w-10 h-10 ${user.role === 'supervisor' ? 'text-purple-500' : 'text-amber-600'}`} />
+              ) : (
+                <Users className={`w-10 h-10 ${user.role === 'capo_cantiere' ? 'text-brand-blue' : 'text-emerald-500'}`} />
+              )}
+            </div>
+            <div className="flex-1">
+              <h1 className="text-2xl font-barlow font-bold text-slate-800 dark:text-white uppercase">
+                {user.full_name}
+              </h1>
+              <p className="text-slate-500">@{user.username}</p>
+              <div className="flex flex-wrap items-center gap-3 mt-2">
+                <Badge className={getRoleBadgeColor(user.role)}>{t(user.role)}</Badge>
+                {!user.active && <Badge variant="secondary">Inattivo</Badge>}
+              </div>
+            </div>
+            <div className="text-sm space-y-2">
+              {user.email && (
+                <p className="flex items-center gap-2 text-slate-500">
+                  <Mail className="w-4 h-4" />
+                  {user.email}
+                </p>
+              )}
+              {user.phone && (
+                <p className="flex items-center gap-2 text-slate-500">
+                  <Phone className="w-4 h-4" />
+                  {user.phone}
+                </p>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-sm bg-brand-blue/10 flex items-center justify-center">
+                <FileText className="w-5 h-5 text-brand-blue" />
+              </div>
+              <div>
+                <p className="text-2xl font-bold text-slate-800 dark:text-white">{documenti.length}</p>
+                <p className="text-xs text-slate-500">Documenti</p>
+              </div>
+            </div>
+            {(documentiScaduti > 0 || documentiInScadenza > 0) && (
+              <div className="mt-2 flex gap-2">
+                {documentiScaduti > 0 && (
+                  <Badge className="bg-red-500/10 text-red-500 text-xs">{documentiScaduti} scaduti</Badge>
+                )}
+                {documentiInScadenza > 0 && (
+                  <Badge className="bg-amber-500/10 text-amber-600 text-xs">{documentiInScadenza} in scadenza</Badge>
+                )}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-sm bg-amber-500/10 flex items-center justify-center">
+                <Banknote className="w-5 h-5 text-amber-600" />
+              </div>
+              <div>
+                <p className="text-2xl font-bold text-slate-800 dark:text-white">{anticipi.length}</p>
+                <p className="text-xs text-slate-500">Anticipi</p>
+              </div>
+            </div>
+            {totaleAnticipiNonRecuperati > 0 && (
+              <p className="mt-2 text-sm text-amber-600">
+                Da recuperare: {totaleAnticipiNonRecuperati.toFixed(2)}
+              </p>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-sm bg-emerald-500/10 flex items-center justify-center">
+                <Gift className="w-5 h-5 text-emerald-500" />
+              </div>
+              <div>
+                <p className="text-2xl font-bold text-slate-800 dark:text-white">{bonus.length}</p>
+                <p className="text-xs text-slate-500">Bonus</p>
+              </div>
+            </div>
+            {totaleBonusNonInclusi > 0 && (
+              <p className="mt-2 text-sm text-emerald-600">
+                Da includere: {totaleBonusNonInclusi.toFixed(2)}
+              </p>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-sm bg-purple-500/10 flex items-center justify-center">
+                <Euro className="w-5 h-5 text-purple-500" />
+              </div>
+              <div>
+                <p className="text-2xl font-bold text-slate-800 dark:text-white">
+                  {(totaleBonusNonInclusi - totaleAnticipiNonRecuperati).toFixed(2)}
+                </p>
+                <p className="text-xs text-slate-500">Saldo Bonus/Anticipi</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Tabs */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <TabsList className="grid w-full grid-cols-3 bg-slate-100 dark:bg-slate-800 rounded-sm">
+          <TabsTrigger value="documenti" className="rounded-sm" data-testid="tab-documenti">
+            <FileText className="w-4 h-4 mr-2" />
+            Documenti
+          </TabsTrigger>
+          <TabsTrigger value="anticipi" className="rounded-sm" data-testid="tab-anticipi">
+            <Banknote className="w-4 h-4 mr-2" />
+            Anticipi
+          </TabsTrigger>
+          <TabsTrigger value="bonus" className="rounded-sm" data-testid="tab-bonus">
+            <Gift className="w-4 h-4 mr-2" />
+            Bonus
+          </TabsTrigger>
+        </TabsList>
+
+        {/* Documenti Tab */}
+        <TabsContent value="documenti" className="mt-4">
+          <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-lg">Documenti Dipendente</CardTitle>
+              <Button size="sm" onClick={() => setShowDocDialog(true)} data-testid="add-document-btn">
+                <Plus className="w-4 h-4 mr-2" />
+                Aggiungi
+              </Button>
+            </CardHeader>
+            <CardContent>
+              {documenti.length === 0 ? (
+                <div className="text-center py-8 text-slate-500">
+                  <FileText className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                  <p>Nessun documento caricato</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {documenti.map((doc) => (
+                    <div 
+                      key={doc.id}
+                      className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800 rounded-sm border border-slate-200 dark:border-slate-700"
+                    >
+                      <div className="flex items-center gap-3">
+                        <FileText className="w-5 h-5 text-brand-blue" />
+                        <div>
+                          <p className="font-medium text-slate-800 dark:text-white">{doc.nome_documento}</p>
+                          <p className="text-sm text-slate-500">
+                            {CATEGORIE_DOCUMENTI.find(c => c.id === doc.categoria)?.label || doc.categoria}
+                            {doc.data_scadenza && ` - Scadenza: ${new Date(doc.data_scadenza).toLocaleDateString('it-IT')}`}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {getDocumentStatusBadge(doc)}
+                        <Button size="sm" variant="ghost" onClick={() => handleDeleteDocument(doc.id)}>
+                          <Trash2 className="w-4 h-4 text-red-500" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Anticipi Tab */}
+        <TabsContent value="anticipi" className="mt-4">
+          <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-lg">Anticipi Stipendio</CardTitle>
+              <Button size="sm" onClick={() => setShowAnticipoDialog(true)} data-testid="add-anticipo-btn">
+                <Plus className="w-4 h-4 mr-2" />
+                Eroga Anticipo
+              </Button>
+            </CardHeader>
+            <CardContent>
+              {anticipi.length === 0 ? (
+                <div className="text-center py-8 text-slate-500">
+                  <Banknote className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                  <p>Nessun anticipo erogato</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {anticipi.map((ant) => (
+                    <div 
+                      key={ant.id}
+                      className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800 rounded-sm border border-slate-200 dark:border-slate-700"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className={`w-10 h-10 rounded-sm flex items-center justify-center ${ant.recuperato ? 'bg-emerald-500/10' : 'bg-amber-500/10'}`}>
+                          {ant.recuperato ? (
+                            <CheckCircle className="w-5 h-5 text-emerald-500" />
+                          ) : (
+                            <Clock className="w-5 h-5 text-amber-600" />
+                          )}
+                        </div>
+                        <div>
+                          <p className="font-bold text-slate-800 dark:text-white">
+                            {ant.importo.toFixed(2)} {ant.valuta}
+                          </p>
+                          <p className="text-sm text-slate-500">
+                            {new Date(ant.data_erogazione).toLocaleDateString('it-IT')} - {ant.metodo_pagamento === 'banca' ? `Banca: ${ant.banca_nome}` : 'Contanti'}
+                          </p>
+                          {ant.note && <p className="text-xs text-slate-400">{ant.note}</p>}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {ant.recuperato ? (
+                          <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/30">Recuperato</Badge>
+                        ) : (
+                          <Badge className="bg-amber-500/10 text-amber-600 border-amber-500/30">Da recuperare</Badge>
+                        )}
+                        {ant.confermato_dipendente && (
+                          <Badge className="bg-brand-blue/10 text-brand-blue border-brand-blue/30">Confermato</Badge>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Bonus Tab */}
+        <TabsContent value="bonus" className="mt-4">
+          <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-lg">Bonus e Premi</CardTitle>
+              <Button size="sm" onClick={() => setShowBonusDialog(true)} data-testid="add-bonus-btn">
+                <Plus className="w-4 h-4 mr-2" />
+                Assegna Bonus
+              </Button>
+            </CardHeader>
+            <CardContent>
+              {bonus.length === 0 ? (
+                <div className="text-center py-8 text-slate-500">
+                  <Gift className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                  <p>Nessun bonus assegnato</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {bonus.map((b) => (
+                    <div 
+                      key={b.id}
+                      className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800 rounded-sm border border-slate-200 dark:border-slate-700"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className={`w-10 h-10 rounded-sm flex items-center justify-center ${b.incluso_in_payslip_id ? 'bg-emerald-500/10' : 'bg-purple-500/10'}`}>
+                          <Gift className={`w-5 h-5 ${b.incluso_in_payslip_id ? 'text-emerald-500' : 'text-purple-500'}`} />
+                        </div>
+                        <div>
+                          <p className="font-bold text-slate-800 dark:text-white">
+                            {b.importo.toFixed(2)} EUR
+                          </p>
+                          <p className="text-sm text-slate-500">
+                            {TIPI_BONUS.find(t => t.id === b.tipo_bonus)?.label || b.tipo_bonus}
+                            {b.cantiere_name && ` - ${b.cantiere_name}`}
+                          </p>
+                          {b.descrizione && <p className="text-xs text-slate-400">{b.descrizione}</p>}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm text-slate-500">{new Date(b.data).toLocaleDateString('it-IT')}</span>
+                        {b.incluso_in_payslip_id ? (
+                          <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/30">In busta paga</Badge>
+                        ) : (
+                          <Badge className="bg-purple-500/10 text-purple-500 border-purple-500/30">Da includere</Badge>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+
+      {/* Dialog: Nuovo Documento */}
+      <Dialog open={showDocDialog} onOpenChange={setShowDocDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Aggiungi Documento</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label>Categoria *</Label>
+              <Select value={docForm.categoria} onValueChange={(v) => setDocForm({...docForm, categoria: v})}>
+                <SelectTrigger data-testid="doc-categoria-select">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CATEGORIE_DOCUMENTI.map(cat => (
+                    <SelectItem key={cat.id} value={cat.id}>{cat.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Nome Documento *</Label>
+              <Input 
+                value={docForm.nome_documento}
+                onChange={(e) => setDocForm({...docForm, nome_documento: e.target.value})}
+                placeholder="es. Passaporto Mario Rossi"
+                data-testid="doc-nome-input"
+              />
+            </div>
+            <div>
+              <Label>Data Scadenza</Label>
+              <Input 
+                type="date"
+                value={docForm.data_scadenza}
+                onChange={(e) => setDocForm({...docForm, data_scadenza: e.target.value})}
+                data-testid="doc-scadenza-input"
+              />
+            </div>
+            <div>
+              <Label>Note</Label>
+              <Textarea 
+                value={docForm.note}
+                onChange={(e) => setDocForm({...docForm, note: e.target.value})}
+                placeholder="Note opzionali..."
+                rows={2}
+              />
+            </div>
+            <div className="flex justify-end gap-3 pt-2">
+              <Button variant="outline" onClick={() => setShowDocDialog(false)}>Annulla</Button>
+              <Button onClick={handleCreateDocument} className="bg-brand-blue hover:bg-brand-blue/90" data-testid="save-document-btn">
+                Salva
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog: Nuovo Anticipo */}
+      <Dialog open={showAnticipoDialog} onOpenChange={setShowAnticipoDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Eroga Anticipo Stipendio</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Importo *</Label>
+                <Input 
+                  type="number"
+                  step="0.01"
+                  value={anticipoForm.importo}
+                  onChange={(e) => setAnticipoForm({...anticipoForm, importo: e.target.value})}
+                  placeholder="0.00"
+                  data-testid="anticipo-importo-input"
+                />
+              </div>
+              <div>
+                <Label>Valuta</Label>
+                <Select value={anticipoForm.valuta} onValueChange={(v) => setAnticipoForm({...anticipoForm, valuta: v})}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="EUR">EUR</SelectItem>
+                    <SelectItem value="LEK">LEK</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div>
+              <Label>Metodo Pagamento *</Label>
+              <Select value={anticipoForm.metodo_pagamento} onValueChange={(v) => setAnticipoForm({...anticipoForm, metodo_pagamento: v})}>
+                <SelectTrigger data-testid="anticipo-metodo-select">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="contanti">Contanti</SelectItem>
+                  <SelectItem value="banca">Bonifico Bancario</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {anticipoForm.metodo_pagamento === 'banca' && (
+              <div>
+                <Label>Banca *</Label>
+                <Select value={anticipoForm.banca_nome} onValueChange={(v) => setAnticipoForm({...anticipoForm, banca_nome: v})}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Seleziona banca" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {BANCHE.map(b => (
+                      <SelectItem key={b.id} value={b.label}>{b.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            <div>
+              <Label>Note</Label>
+              <Textarea 
+                value={anticipoForm.note}
+                onChange={(e) => setAnticipoForm({...anticipoForm, note: e.target.value})}
+                placeholder="Note opzionali..."
+                rows={2}
+              />
+            </div>
+            <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-sm p-3">
+              <p className="text-sm text-amber-700 dark:text-amber-400">
+                <AlertTriangle className="w-4 h-4 inline mr-1" />
+                L'anticipo verrà registrato automaticamente come uscita in Cassa e sarà recuperato nella prossima busta paga.
+              </p>
+            </div>
+            <div className="flex justify-end gap-3 pt-2">
+              <Button variant="outline" onClick={() => setShowAnticipoDialog(false)}>Annulla</Button>
+              <Button onClick={handleCreateAnticipo} className="bg-amber-600 hover:bg-amber-600/90" data-testid="save-anticipo-btn">
+                Eroga Anticipo
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog: Nuovo Bonus */}
+      <Dialog open={showBonusDialog} onOpenChange={setShowBonusDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Assegna Bonus</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label>Tipo Bonus *</Label>
+              <Select value={bonusForm.tipo_bonus} onValueChange={(v) => setBonusForm({...bonusForm, tipo_bonus: v})}>
+                <SelectTrigger data-testid="bonus-tipo-select">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {TIPI_BONUS.map(t => (
+                    <SelectItem key={t.id} value={t.id}>{t.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Importo *</Label>
+              <Input 
+                type="number"
+                step="0.01"
+                value={bonusForm.importo}
+                onChange={(e) => setBonusForm({...bonusForm, importo: e.target.value})}
+                placeholder="0.00"
+                data-testid="bonus-importo-input"
+              />
+            </div>
+            <div>
+              <Label>Cantiere (opzionale)</Label>
+              <Select value={selectedCantiere} onValueChange={setSelectedCantiere}>
+                <SelectTrigger data-testid="bonus-cantiere-select">
+                  <SelectValue placeholder="Nessun cantiere specifico" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Nessuno</SelectItem>
+                  {cantieri.map(c => (
+                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Descrizione</Label>
+              <Textarea 
+                value={bonusForm.descrizione}
+                onChange={(e) => setBonusForm({...bonusForm, descrizione: e.target.value})}
+                placeholder="Descrizione del bonus..."
+                rows={2}
+              />
+            </div>
+            <div>
+              <Label>Note</Label>
+              <Textarea 
+                value={bonusForm.note}
+                onChange={(e) => setBonusForm({...bonusForm, note: e.target.value})}
+                placeholder="Note opzionali..."
+                rows={2}
+              />
+            </div>
+            <div className="bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 rounded-sm p-3">
+              <p className="text-sm text-emerald-700 dark:text-emerald-400">
+                <Gift className="w-4 h-4 inline mr-1" />
+                Il bonus sarà incluso automaticamente nella prossima busta paga del dipendente.
+              </p>
+            </div>
+            <div className="flex justify-end gap-3 pt-2">
+              <Button variant="outline" onClick={() => setShowBonusDialog(false)}>Annulla</Button>
+              <Button onClick={handleCreateBonus} className="bg-emerald-600 hover:bg-emerald-600/90" data-testid="save-bonus-btn">
+                Assegna Bonus
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};
+
+export default UserDetailPage;

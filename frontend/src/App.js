@@ -12,6 +12,7 @@ import OperaioDashboard from "./pages/OperaioDashboard";
 import CantieriPage from "./pages/CantieriPage";
 import CantiereDetailPage from "./pages/CantiereDetailPage";
 import UsersPage from "./pages/UsersPage";
+import UserDetailPage from "./pages/UserDetailPage";
 import ProductsPage from "./pages/ProductsPage";
 import ReportPage from "./pages/ReportPage";
 import FeedbackPage from "./pages/FeedbackPage";
@@ -114,6 +115,12 @@ function AppRoutes() {
       <Route path="/users" element={
         <ProtectedRoute allowedRoles={['dirigente', 'supervisor']}>
           <UsersPage />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/users/:id" element={
+        <ProtectedRoute allowedRoles={['dirigente', 'supervisor', 'finanze']}>
+          <UserDetailPage />
         </ProtectedRoute>
       } />
       
