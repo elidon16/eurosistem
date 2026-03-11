@@ -50,6 +50,10 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 
 ## Changelog
 
+### v4.6 (Data: 2026-03-11)
+- **Verifica Google Maps API**: Confermato funzionamento chiave API su desktop e mobile
+- **Test Mobile Mappa GPS**: Nessun errore di caricamento dati rilevato
+
 ### v4.5 (Data: 2026-03-11)
 - **Feature: Integrazione Google Maps**:
   - Pagina "Mappa Presenze GPS" completamente riscritta con Google Maps
@@ -59,6 +63,8 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
   - Filtri per mostrare/nascondere Operai o Cantieri
   - Auto-zoom per includere tutti i marker
   - Aggiornamento automatico ogni 30 secondi
+  - Marker "La mia posizione" con pulsante centratura
+  - Selezione posizione GPS nel form nuovo cantiere
 - **Fix: Layout Mobile Fatture Acquisto**:
   - Ristrutturato layout articoli per essere responsive
   - Sezione destinazioni con flex wrap
