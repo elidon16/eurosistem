@@ -224,6 +224,18 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
   - ✅ Calcolo automatico TVSh vendite, TVSh credito, TVSh dovuta
   - ✅ Tabelle dettaglio fatture vendita e acquisto
   - ✅ Download Excel "Deklarata_TVSh" per dichiarazione fiscale
+
+- [x] **Feature: PWA & Notifiche Push** - COMPLETATO 2026-03-11
+  - ✅ Service Worker (sw.js) per offline mode e caching
+  - ✅ Manifest.json per installazione PWA
+  - ✅ Hook usePushNotifications per gestione permessi
+  - ✅ Pulsante "Abilita notifiche" nel header
+
+- [x] **Refactoring: Nuovi Router Modulari** - COMPLETATO 2026-03-11
+  - ✅ routers/fatture.py (6 routes)
+  - ✅ routers/fatture_acquisto.py (6 routes)
+  - ✅ routers/cassa.py (6 routes)
+  - Note: File creati, pronti per migrazione da server.py a main.py
 - [x] **Feature: Alert Intelligenti Automatici** - COMPLETATO 2026-03-11
   - ✅ Budget cantiere > 80% → Alert ALTA PRIORITÀ "Budget quasi esaurito"
   - ✅ Fattura non pagata > 30 giorni → Alert ALTA PRIORITÀ "Cliente in ritardo"
@@ -309,12 +321,11 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 
 ## Next Priority Tasks
 
-1. **P1 - Refactoring Backend (Continuazione)**
-   - Estrarre rotte Fatture Acquisto (~400 righe) in routers/fatture_acquisto.py
-   - Estrarre rotte Cassa (~300 righe) in routers/cassa.py
-   - Migrare supervisor da server.py a main.py con router modulari
-   - ✅ routers/fatture.py creato (8 routes)
+1. **P1 - Migrazione a main.py**
+   - Integrare tutti i router modulari in main.py
+   - Aggiornare supervisor per usare main.py invece di server.py
+   - Rimuovere rotte duplicate da server.py
 
-2. **P2 - App Mobile / PWA improvements**
-   - Ottimizzazione offline mode
-   - Push notifications per scadenze
+2. **P2 - Integrazione Google Calendar**
+   - Sincronizzazione scadenze fatture/rate con Google Calendar
+   - Eventi per check-in programmati

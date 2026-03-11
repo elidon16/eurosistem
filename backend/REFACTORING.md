@@ -72,8 +72,19 @@
 - [x] Fatture router: `routers/fatture.py` (8 routes) ✅ NEW
   - Created: Create, List, Get, Update, Delete, Status update
   - Note: File created but NOT yet integrated in server.py
-- [ ] Fatture Acquisto router: ~15 routes (pending)
-- [ ] Cassa router: ~10 routes (pending)
+- [x] Fatture Acquisto router: `routers/fatture_acquisto.py` (7 routes) ✅ NEW
+  - Created: CRUD, payment status
+  - Note: File created but NOT yet integrated in server.py
+- [x] Cassa router: `routers/cassa.py` (6 routes) ✅ NEW
+  - Created: Saldo, Movimenti CRUD, Report, Banche list
+  - Note: File created but NOT yet integrated in server.py
+
+### Phase 4: Migration to main.py (PENDING)
+To migrate from server.py to main.py with modular routers:
+1. Add all new routers to main.py
+2. Test that all routes work correctly
+3. Update supervisor to use main.py instead of server.py
+4. Remove duplicate routes from server.py
 - [ ] Cassa router: ~15 routes
 - [ ] Inventory router: ~20 routes
 - [ ] Chat router: ~10 routes

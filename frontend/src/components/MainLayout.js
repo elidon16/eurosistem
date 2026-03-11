@@ -3,6 +3,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
+import { NotificationButton } from '../hooks/usePushNotifications';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import EuroSistemLogo from './EuroSistemLogo';
@@ -130,6 +131,9 @@ const MainLayout = ({ children }) => {
         <div className="flex items-center gap-2">
           <EuroSistemLogo size="sm" showText={true} />
         </div>
+        
+        {/* Push notification toggle */}
+        <NotificationButton className="hidden sm:flex" />
         
         <NavLink to="/notifications" className="relative p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-sm">
           <Bell className="w-6 h-6" />
