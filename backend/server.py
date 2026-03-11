@@ -307,6 +307,8 @@ class CantiereCreate(BaseModel):
     estimated_end_date: Optional[str] = None
     budget: Optional[float] = None
     description: Optional[str] = None
+    latitude: Optional[float] = None  # GPS coordinates for check-in validation
+    longitude: Optional[float] = None
 
 class CantiereResponse(BaseModel):
     id: str
@@ -327,6 +329,8 @@ class CantiereResponse(BaseModel):
     preventivo_id: Optional[str] = None
     preventivo_number: Optional[str] = None
     preventivo_items: Optional[List[dict]] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
     status: str = "attivo"
     progress: int = 0
     created_at: str
@@ -396,6 +400,38 @@ class PresenzaResponse(BaseModel):
     confirmed_by: Optional[str] = None
     confirmed_by_name: Optional[str] = None
     confirmed_at: Optional[str] = None
+    created_at: str
+
+# ============ CHECK-IN GPS MODELS ============
+
+class CheckInCreate(BaseModel):
+    latitude: float
+    longitude: float
+    accuracy: Optional[float] = None  # Precisione GPS in metri
+    cantiere_id: Optional[str] = None  # Se non specificato, usa l'assegnazione del giorno
+
+class CheckInResponse(BaseModel):
+    id: str
+    user_id: str
+    user_name: Optional[str] = None
+    cantiere_id: str
+    cantiere_name: Optional[str] = None
+    cantiere_latitude: Optional[float] = None
+    cantiere_longitude: Optional[float] = None
+    date: str
+    check_in_time: str
+    check_in_latitude: float
+    check_in_longitude: float
+    check_in_accuracy: Optional[float] = None
+    check_out_time: Optional[str] = None
+    check_out_latitude: Optional[float] = None
+    check_out_longitude: Optional[float] = None
+    check_out_accuracy: Optional[float] = None
+    hours_worked: Optional[float] = None
+    distance_from_cantiere: Optional[float] = None  # Distanza in metri dal cantiere
+    is_valid_location: bool = True  # False se troppo lontano dal cantiere
+    warning_message: Optional[str] = None
+    status: str = "active"  # active, completed
     created_at: str
 
 class AssegnazioneCreate(BaseModel):
@@ -1553,6 +1589,286 @@ async def update_materiale_status(materiale_id: str, status: str, user: dict = D
         raise HTTPException(status_code=404, detail="Materiale non trovato")
     return {"message": "Stato aggiornato"}
 
+# ============ CHECK-IN GPS ============
+
+import math
+
+def calculate_distance(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Calculate distance between two GPS coordinates in meters using Haversine formula"""
+    R = 6371000  # Earth radius in meters
+    phi1 = math.radians(lat1)
+    phi2 = math.radians(lat2)
+    delta_phi = math.radians(lat2 - lat1)
+    delta_lambda = math.radians(lon2 - lon1)
+    
+    a = math.sin(delta_phi/2)**2 + math.cos(phi1) * math.cos(phi2) * math.sin(delta_lambda/2)**2
+    c = 2 * math.atan2(math.sqrt(a), math.sqrt(1-a))
+    
+    return R * c
+
+MAX_DISTANCE_METERS = 500  # Distanza massima accettabile dal cantiere (500m)
+
+@api_router.post("/check-in", response_model=CheckInResponse)
+async def create_check_in(data: CheckInCreate, user: dict = Depends(get_current_user)):
+    """Create a GPS check-in for the current user"""
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    now = datetime.now(timezone.utc)
+    
+    # Check if already checked in today
+    existing = await db.checkins.find_one({
+        "user_id": user["id"],
+        "date": today,
+        "status": "active"
+    }, {"_id": 0})
+    
+    if existing:
+        raise HTTPException(status_code=400, detail="Hai già effettuato il check-in oggi. Effettua prima il check-out.")
+    
+    # Get cantiere assignment for today
+    cantiere_id = data.cantiere_id
+    if not cantiere_id:
+        assignment = await db.assegnazioni.find_one({
+            "operaio_id": user["id"],
+            "date": today
+        }, {"_id": 0})
+        if assignment:
+            cantiere_id = assignment.get("cantiere_id")
+    
+    if not cantiere_id:
+        raise HTTPException(status_code=400, detail="Nessun cantiere assegnato per oggi. Contatta il supervisore.")
+    
+    # Get cantiere details
+    cantiere = await db.cantieri.find_one({"id": cantiere_id}, {"_id": 0})
+    if not cantiere:
+        raise HTTPException(status_code=404, detail="Cantiere non trovato")
+    
+    # Calculate distance from cantiere (if cantiere has coordinates)
+    distance = None
+    is_valid = True
+    warning = None
+    
+    cantiere_lat = cantiere.get("latitude")
+    cantiere_lon = cantiere.get("longitude")
+    
+    if cantiere_lat and cantiere_lon:
+        distance = calculate_distance(data.latitude, data.longitude, cantiere_lat, cantiere_lon)
+        if distance > MAX_DISTANCE_METERS:
+            is_valid = False
+            warning = f"Check-in effettuato a {int(distance)}m dal cantiere (max {MAX_DISTANCE_METERS}m)"
+    
+    checkin = {
+        "id": str(uuid.uuid4()),
+        "user_id": user["id"],
+        "user_name": user["full_name"],
+        "cantiere_id": cantiere_id,
+        "cantiere_name": cantiere["name"],
+        "cantiere_latitude": cantiere_lat,
+        "cantiere_longitude": cantiere_lon,
+        "date": today,
+        "check_in_time": now.isoformat(),
+        "check_in_latitude": data.latitude,
+        "check_in_longitude": data.longitude,
+        "check_in_accuracy": data.accuracy,
+        "check_out_time": None,
+        "check_out_latitude": None,
+        "check_out_longitude": None,
+        "check_out_accuracy": None,
+        "hours_worked": None,
+        "distance_from_cantiere": distance,
+        "is_valid_location": is_valid,
+        "warning_message": warning,
+        "status": "active",
+        "created_at": now.isoformat()
+    }
+    
+    await db.checkins.insert_one(checkin)
+    
+    # Create alert for invalid location
+    if not is_valid:
+        alert = {
+            "id": str(uuid.uuid4()),
+            "tipo": "checkin_lontano",
+            "titolo": f"Check-in anomalo: {user['full_name']}",
+            "messaggio": warning,
+            "riferimento_tipo": "checkin",
+            "riferimento_id": checkin["id"],
+            "priorita": "alta",
+            "letto": False,
+            "created_at": now.isoformat()
+        }
+        await db.alerts.insert_one(alert)
+    
+    checkin.pop("_id", None)
+    return CheckInResponse(**checkin)
+
+@api_router.post("/check-out")
+async def create_check_out(data: CheckInCreate, user: dict = Depends(get_current_user)):
+    """Create a GPS check-out for the current user"""
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    now = datetime.now(timezone.utc)
+    
+    # Find active check-in
+    checkin = await db.checkins.find_one({
+        "user_id": user["id"],
+        "date": today,
+        "status": "active"
+    }, {"_id": 0})
+    
+    if not checkin:
+        raise HTTPException(status_code=400, detail="Nessun check-in attivo trovato. Effettua prima il check-in.")
+    
+    # Calculate hours worked
+    check_in_time = datetime.fromisoformat(checkin["check_in_time"].replace("Z", "+00:00"))
+    hours_worked = (now - check_in_time).total_seconds() / 3600
+    
+    # Calculate distance from cantiere at checkout
+    distance = None
+    warning = checkin.get("warning_message")
+    is_valid = checkin.get("is_valid_location", True)
+    
+    if checkin.get("cantiere_latitude") and checkin.get("cantiere_longitude"):
+        distance = calculate_distance(data.latitude, data.longitude, checkin["cantiere_latitude"], checkin["cantiere_longitude"])
+        if distance > MAX_DISTANCE_METERS and is_valid:
+            is_valid = False
+            warning = f"Check-out effettuato a {int(distance)}m dal cantiere"
+    
+    # Update check-in record
+    update_data = {
+        "check_out_time": now.isoformat(),
+        "check_out_latitude": data.latitude,
+        "check_out_longitude": data.longitude,
+        "check_out_accuracy": data.accuracy,
+        "hours_worked": round(hours_worked, 2),
+        "status": "completed",
+        "is_valid_location": is_valid,
+        "warning_message": warning
+    }
+    
+    await db.checkins.update_one({"id": checkin["id"]}, {"$set": update_data})
+    
+    # Auto-create presenza record
+    presenza = {
+        "id": str(uuid.uuid4()),
+        "cantiere_id": checkin["cantiere_id"],
+        "cantiere_name": checkin["cantiere_name"],
+        "operaio_id": user["id"],
+        "operaio_name": user["full_name"],
+        "date": today,
+        "hours_worked": round(hours_worked, 2),
+        "notes": f"Check-in GPS: {checkin['check_in_time'][:16]} - {now.isoformat()[:16]}",
+        "confirmed": is_valid,  # Auto-confirm if valid location
+        "needs_confirmation": not is_valid,
+        "checkin_id": checkin["id"],
+        "created_at": now.isoformat()
+    }
+    
+    await db.presenze.insert_one(presenza)
+    
+    return {
+        "message": "Check-out completato",
+        "hours_worked": round(hours_worked, 2),
+        "presenza_id": presenza["id"],
+        "warning": warning
+    }
+
+@api_router.get("/check-in/status")
+async def get_checkin_status(user: dict = Depends(get_current_user)):
+    """Get current check-in status for the user"""
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    checkin = await db.checkins.find_one({
+        "user_id": user["id"],
+        "date": today
+    }, {"_id": 0})
+    
+    if not checkin:
+        # Get today's assignment
+        assignment = await db.assegnazioni.find_one({
+            "operaio_id": user["id"],
+            "date": today
+        }, {"_id": 0})
+        
+        cantiere = None
+        if assignment:
+            cantiere = await db.cantieri.find_one({"id": assignment["cantiere_id"]}, {"_id": 0, "name": 1, "address": 1, "latitude": 1, "longitude": 1})
+        
+        return {
+            "has_checkin": False,
+            "status": None,
+            "assignment": assignment,
+            "cantiere": cantiere
+        }
+    
+    # Calculate elapsed time if active
+    elapsed_hours = None
+    if checkin["status"] == "active":
+        check_in_time = datetime.fromisoformat(checkin["check_in_time"].replace("Z", "+00:00"))
+        elapsed_hours = (datetime.now(timezone.utc) - check_in_time).total_seconds() / 3600
+    
+    return {
+        "has_checkin": True,
+        "status": checkin["status"],
+        "checkin": checkin,
+        "elapsed_hours": round(elapsed_hours, 2) if elapsed_hours else None
+    }
+
+@api_router.get("/check-in/today")
+async def get_today_checkins(user: dict = Depends(require_role("dirigente", "supervisor"))):
+    """Get all check-ins for today (for map view)"""
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    checkins = await db.checkins.find({"date": today}, {"_id": 0}).to_list(500)
+    
+    # Group by status
+    result = {
+        "date": today,
+        "active": [],
+        "completed": [],
+        "warnings": []
+    }
+    
+    for c in checkins:
+        if c["status"] == "active":
+            result["active"].append(c)
+        else:
+            result["completed"].append(c)
+        
+        if not c.get("is_valid_location"):
+            result["warnings"].append(c)
+    
+    return result
+
+@api_router.get("/check-in/history")
+async def get_checkin_history(
+    user_id: Optional[str] = None,
+    cantiere_id: Optional[str] = None,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+    user: dict = Depends(get_current_user)
+):
+    """Get check-in history with filters"""
+    query = {}
+    
+    # Operai can only see their own history
+    if user["role"] == "operaio":
+        query["user_id"] = user["id"]
+    elif user_id:
+        query["user_id"] = user_id
+    
+    if cantiere_id:
+        query["cantiere_id"] = cantiere_id
+    
+    if date_from:
+        query["date"] = {"$gte": date_from}
+    if date_to:
+        if "date" in query:
+            query["date"]["$lte"] = date_to
+        else:
+            query["date"] = {"$lte": date_to}
+    
+    checkins = await db.checkins.find(query, {"_id": 0}).sort("date", -1).to_list(500)
+    return checkins
+
 # ============ PRESENZE ============
 
 @api_router.post("/presenze", response_model=PresenzaResponse)
@@ -1617,7 +1933,7 @@ async def create_assegnazione(data: AssegnazioneCreate, user: dict = Depends(req
         "id": str(uuid.uuid4()),
         "cantiere_id": data.cantiere_id,
         "cantiere_name": cantiere["name"],
-        "cantiere_address": cantiere["address"],
+        "cantiere_address": cantiere.get("address", ""),
         "operaio_id": data.operaio_id,
         "operaio_name": operaio["full_name"],
         "date": data.date,
@@ -1690,7 +2006,7 @@ async def update_assegnazione(assegnazione_id: str, data: AssegnazioneCreate, us
     update_data = {
         "cantiere_id": data.cantiere_id,
         "cantiere_name": cantiere["name"],
-        "cantiere_address": cantiere["address"],
+        "cantiere_address": cantiere.get("address", ""),
         "operaio_id": data.operaio_id,
         "operaio_name": operaio["full_name"],
         "date": data.date,

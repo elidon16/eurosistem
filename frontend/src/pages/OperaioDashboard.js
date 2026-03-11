@@ -15,6 +15,7 @@ import {
   Check, X, Send, Building2, AlertCircle
 } from 'lucide-react';
 import { toast } from 'sonner';
+import CheckInComponent from '../components/CheckInComponent';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -165,6 +166,15 @@ const OperaioDashboard = () => {
           </CardContent>
         </Card>
       )}
+
+      {/* GPS Check-In */}
+      <div className="mb-6">
+        <h2 className="font-barlow text-lg font-bold text-slate-800 dark:text-white uppercase tracking-tight mb-4 flex items-center gap-2">
+          <MapPin className="w-5 h-5 text-brand-blue" />
+          Check-In Cantiere
+        </h2>
+        <CheckInComponent user={user} />
+      </div>
 
       {/* Today's Assignment */}
       <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
