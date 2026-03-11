@@ -18,11 +18,12 @@ import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popove
 import { 
   Building2, ArrowLeft, MapPin, Users, Phone, Calendar as CalendarIcon,
   Euro, TrendingUp, Package, Clock, Plus, Camera, AlertTriangle,
-  Check, X, FileText, Upload, Trash2, Download, FolderOpen, Image, File, Receipt
+  Check, X, FileText, Upload, Trash2, Download, FolderOpen, Image, File, Receipt, Truck
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { it } from 'date-fns/locale';
+import DDASectionComponent from '../components/DDASectionComponent';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -1068,11 +1069,15 @@ const CantiereDetailPage = () => {
 
       {/* Tabs */}
       <Tabs defaultValue={isOperaio ? "presenze" : "avanzamenti"} className="w-full">
-        <TabsList className={`grid w-full ${isOperaio ? 'grid-cols-3' : 'grid-cols-5'}`}>
+        <TabsList className={`grid w-full ${isOperaio ? 'grid-cols-3' : 'grid-cols-6'}`}>
           {!isOperaio && (
             <>
               <TabsTrigger value="avanzamenti" className="font-barlow uppercase text-xs">{t('avanzamenti_tab')}</TabsTrigger>
               <TabsTrigger value="ricevuti" className="font-barlow uppercase text-xs">{t('received_materials') || 'Ricevuti'}</TabsTrigger>
+              <TabsTrigger value="dda" className="font-barlow uppercase text-xs">
+                <Truck className="w-3 h-3 mr-1" />
+                DDA
+              </TabsTrigger>
             </>
           )}
           <TabsTrigger value="presenze" className="font-barlow uppercase text-xs">{t('presenze_tab')}</TabsTrigger>
@@ -1243,6 +1248,16 @@ const CantiereDetailPage = () => {
               </Card>
             )}
           </div>
+        </TabsContent>
+        )}
+        
+        {/* Tab DDA (Diario Digitale Avanzato) - Non visibile per Operaio */}
+        {!isOperaio && (
+        <TabsContent value="dda" className="mt-4">
+          <DDASectionComponent 
+            cantiereId={id} 
+            canEdit={isDirigente || isSupervisor || isCapoCantiere}
+          />
         </TabsContent>
         )}
         
