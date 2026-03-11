@@ -4,6 +4,8 @@ from fastapi.responses import StreamingResponse, Response
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.cron import CronTrigger
 import os
 import io
 import logging
@@ -16,6 +18,7 @@ from datetime import datetime, timezone, timedelta
 import jwt
 import bcrypt
 import json
+import asyncio
 
 class ConnectionManager:
     def __init__(self):
@@ -66,6 +69,131 @@ JWT_EXPIRATION_HOURS = 24
 
 app = FastAPI(title="ElectroManager API")
 api_router = APIRouter(prefix="/api")
+
+# ============ SCHEDULER CONFIGURATION ============
+scheduler = AsyncIOScheduler()
+
+async def scheduled_daily_alerts():
+    """Scheduled task: Run daily alert checks at 09:00 and 14:00"""
+    logger.info("🔔 Running scheduled daily alert check...")
+    try:
+        # Run both standard and intelligent checks
+        standard_alerts = await check_anomalies()
+        intelligent_alerts = await check_intelligent_alerts()
+        all_alerts = standard_alerts + intelligent_alerts
+        
+        # Send notification to dirigenti
+        if all_alerts:
+            dirigenti = await db.users.find({"role": "dirigente"}, {"_id": 0}).to_list(10)
+            high_priority = [a for a in all_alerts if a.get("severity") in ["high", "critical"]]
+            
+            for d in dirigenti:
+                notification = {
+                    "id": str(uuid.uuid4()),
+                    "user_id": d["id"],
+                    "title": f"📊 Report Alert Automatico",
+                    "message": f"Generati {len(all_alerts)} alert ({len(high_priority)} urgenti). Controlla la sezione Alert.",
+                    "type": "scheduled_alert_report",
+                    "read": False,
+                    "created_at": datetime.now(timezone.utc).isoformat()
+                }
+                await db.notifiche.insert_one(notification)
+        
+        logger.info(f"✅ Scheduled alert check completed: {len(all_alerts)} alerts generated")
+    except Exception as e:
+        logger.error(f"❌ Scheduled alert check error: {e}")
+
+
+async def scheduled_monthly_report():
+    """Scheduled task: Generate monthly report on the 1st of each month at 08:00"""
+    logger.info("📊 Running scheduled monthly report generation...")
+    try:
+        now = datetime.now(timezone.utc)
+        
+        # Generate report for previous month
+        if now.month == 1:
+            report_month = 12
+            report_year = now.year - 1
+        else:
+            report_month = now.month - 1
+            report_year = now.year
+        
+        # Create fake user for internal call
+        fake_user = {"id": "system", "role": "dirigente"}
+        
+        # Get report with AI tips
+        try:
+            full_report = await get_monthly_report_with_ai(report_month, report_year, fake_user)
+        except Exception as e:
+            logger.error(f"AI report error: {e}")
+            full_report = await get_monthly_report(report_month, report_year, fake_user)
+            full_report["ai_tips"] = []
+        
+        # Store report
+        stored_report = {
+            "id": str(uuid.uuid4()),
+            "type": "monthly",
+            "month": report_month,
+            "year": report_year,
+            "data": full_report,
+            "created_at": now.isoformat()
+        }
+        await db.monthly_reports.insert_one(stored_report)
+        
+        # Notify dirigenti
+        dirigenti = await db.users.find({"role": "dirigente"}, {"_id": 0}).to_list(10)
+        month_names = ["", "Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno",
+                      "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"]
+        month_name = month_names[report_month]
+        
+        for d in dirigenti:
+            notification = {
+                "id": str(uuid.uuid4()),
+                "user_id": d["id"],
+                "title": f"📊 Report Mensile {month_name} {report_year}",
+                "message": f"Il report mensile è stato generato automaticamente. Ricavi: €{full_report['revenue']['current']:.0f}. Consulta la sezione Report.",
+                "type": "monthly_report",
+                "report_id": stored_report["id"],
+                "read": False,
+                "created_at": now.isoformat()
+            }
+            await db.notifiche.insert_one(notification)
+        
+        logger.info(f"✅ Monthly report generated: {month_name} {report_year}")
+    except Exception as e:
+        logger.error(f"❌ Scheduled monthly report error: {e}")
+
+
+@app.on_event("startup")
+async def start_scheduler():
+    """Start the background scheduler on app startup"""
+    logger.info("🚀 Starting scheduled tasks...")
+    
+    # Daily alerts: 09:00 and 14:00 (Albania timezone UTC+1)
+    scheduler.add_job(
+        scheduled_daily_alerts,
+        CronTrigger(hour=9, minute=0),
+        id="daily_alerts_morning",
+        replace_existing=True
+    )
+    scheduler.add_job(
+        scheduled_daily_alerts,
+        CronTrigger(hour=14, minute=0),
+        id="daily_alerts_afternoon",
+        replace_existing=True
+    )
+    
+    # Monthly report: 1st of each month at 08:00
+    scheduler.add_job(
+        scheduled_monthly_report,
+        CronTrigger(day=1, hour=8, minute=0),
+        id="monthly_report",
+        replace_existing=True
+    )
+    
+    scheduler.start()
+    logger.info("✅ Scheduler started with jobs: daily_alerts_morning, daily_alerts_afternoon, monthly_report")
+
 
 @api_router.websocket("/ws/{token}")
 async def websocket_endpoint(websocket: WebSocket, token: str):
@@ -4563,6 +4691,36 @@ async def cron_daily_alert_check():
     except Exception as e:
         logging.error(f"CRON daily alert check error: {str(e)}")
         return {"success": False, "error": str(e)}
+
+
+@api_router.get("/scheduler/status")
+async def get_scheduler_status(user: dict = Depends(require_role("dirigente", "supervisor"))):
+    """Get the status of scheduled jobs"""
+    jobs = []
+    for job in scheduler.get_jobs():
+        next_run = job.next_run_time.isoformat() if job.next_run_time else None
+        jobs.append({
+            "id": job.id,
+            "next_run": next_run,
+            "trigger": str(job.trigger)
+        })
+    return {
+        "scheduler_running": scheduler.running,
+        "jobs": jobs
+    }
+
+
+@api_router.post("/scheduler/run-now/{job_id}")
+async def run_scheduler_job_now(job_id: str, user: dict = Depends(require_role("dirigente", "supervisor"))):
+    """Manually trigger a scheduled job"""
+    if job_id == "daily_alerts":
+        await scheduled_daily_alerts()
+        return {"message": "Daily alerts check executed"}
+    elif job_id == "monthly_report":
+        await scheduled_monthly_report()
+        return {"message": "Monthly report generated"}
+    else:
+        raise HTTPException(status_code=404, detail="Job not found")
 
 
 # ============ SCHEDULED REPORTS ============
