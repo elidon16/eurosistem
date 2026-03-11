@@ -18,7 +18,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popove
 import { 
   Building2, ArrowLeft, MapPin, Users, Phone, Calendar as CalendarIcon,
   Euro, TrendingUp, Package, Clock, Plus, Camera, AlertTriangle,
-  Check, X, FileText, Upload, Trash2, Download, FolderOpen, Image, File, Receipt, Truck, FileSignature
+  Check, X, FileText, Upload, Trash2, Download, FolderOpen, Image, File, Receipt, Truck, FileSignature, Edit
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
@@ -48,6 +48,23 @@ const CantiereDetailPage = () => {
   const [showMaterialeDialog, setShowMaterialeDialog] = useState(false);
   const [showPresenzaDialog, setShowPresenzaDialog] = useState(false);
   const [showDocumentoDialog, setShowDocumentoDialog] = useState(false);
+  const [showEditCantiereDialog, setShowEditCantiereDialog] = useState(false);
+  
+  // Edit Cantiere form
+  const [editForm, setEditForm] = useState({
+    name: '',
+    address: '',
+    client_name: '',
+    client_phone: '',
+    capo_cantiere_id: '',
+    start_date: '',
+    estimated_end_date: '',
+    budget: '',
+    description: '',
+    status: ''
+  });
+  const [capiCantiere, setCapiCantiere] = useState([]);
+  const [savingCantiere, setSavingCantiere] = useState(false);
   
   // Avanzamento form
   const [avanzamentoDesc, setAvanzamentoDesc] = useState('');
@@ -151,6 +168,55 @@ const CantiereDetailPage = () => {
       }
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Open edit cantiere dialog
+  const openEditCantiereDialog = async () => {
+    // Load capi cantiere for dropdown
+    try {
+      const res = await axios.get(`${API}/users?role=capo_cantiere`);
+      setCapiCantiere(res.data || []);
+    } catch (e) {
+      console.log('Could not load capi cantiere');
+    }
+    
+    // Populate form with current values
+    setEditForm({
+      name: cantiere.name || '',
+      address: cantiere.address || '',
+      client_name: cantiere.client_name || '',
+      client_phone: cantiere.client_phone || '',
+      capo_cantiere_id: cantiere.capo_cantiere_id || '',
+      start_date: cantiere.start_date ? cantiere.start_date.split('T')[0] : '',
+      estimated_end_date: cantiere.estimated_end_date ? cantiere.estimated_end_date.split('T')[0] : '',
+      budget: cantiere.budget || '',
+      description: cantiere.description || '',
+      status: cantiere.status || 'attivo'
+    });
+    setShowEditCantiereDialog(true);
+  };
+
+  // Save cantiere changes
+  const saveCantiereChanges = async () => {
+    if (!editForm.name || !editForm.address || !editForm.client_name) {
+      toast.error('Compila i campi obbligatori');
+      return;
+    }
+    
+    setSavingCantiere(true);
+    try {
+      await axios.put(`${API}/cantieri/${id}`, {
+        ...editForm,
+        budget: editForm.budget ? parseFloat(editForm.budget) : null
+      });
+      toast.success('Cantiere aggiornato');
+      setShowEditCantiereDialog(false);
+      fetchData();
+    } catch (err) {
+      toast.error('Errore: ' + (err.response?.data?.detail || 'Salvataggio fallito'));
+    } finally {
+      setSavingCantiere(false);
     }
   };
 
@@ -565,16 +631,151 @@ const CantiereDetailPage = () => {
               </div>
             </div>
             
-            <div className="lg:w-64">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-sm text-slate-500 uppercase">{t('progress')}</span>
-                <span className="font-mono text-2xl font-bold text-brand-blue">{cantiere.progress}%</span>
+            <div className="flex flex-col items-end gap-4">
+              {/* Edit Button */}
+              {(isDirigente || isSupervisor) && (
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={openEditCantiereDialog}
+                  data-testid="edit-cantiere-btn"
+                >
+                  <Edit className="w-4 h-4 mr-2" />
+                  {t('edit') || 'Modifica'}
+                </Button>
+              )}
+              
+              <div className="lg:w-64">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-sm text-slate-500 uppercase">{t('progress')}</span>
+                  <span className="font-mono text-2xl font-bold text-brand-blue">{cantiere.progress}%</span>
+                </div>
+                <Progress value={cantiere.progress} className="h-3" />
               </div>
-              <Progress value={cantiere.progress} className="h-3" />
             </div>
           </div>
         </CardContent>
       </Card>
+
+      {/* Edit Cantiere Dialog */}
+      <Dialog open={showEditCantiereDialog} onOpenChange={setShowEditCantiereDialog}>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="font-barlow uppercase">Modifica Cantiere</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 pt-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <Label>Nome Cantiere *</Label>
+                <Input
+                  value={editForm.name}
+                  onChange={(e) => setEditForm({...editForm, name: e.target.value})}
+                  data-testid="edit-cantiere-name"
+                />
+              </div>
+              <div>
+                <Label>Stato</Label>
+                <Select value={editForm.status} onValueChange={(v) => setEditForm({...editForm, status: v})}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="attivo">Attivo</SelectItem>
+                    <SelectItem value="in_pausa">In Pausa</SelectItem>
+                    <SelectItem value="completato">Completato</SelectItem>
+                    <SelectItem value="chiuso">Chiuso</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            
+            <div>
+              <Label>Indirizzo *</Label>
+              <Input
+                value={editForm.address}
+                onChange={(e) => setEditForm({...editForm, address: e.target.value})}
+              />
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <Label>Nome Cliente *</Label>
+                <Input
+                  value={editForm.client_name}
+                  onChange={(e) => setEditForm({...editForm, client_name: e.target.value})}
+                />
+              </div>
+              <div>
+                <Label>Telefono Cliente</Label>
+                <Input
+                  value={editForm.client_phone}
+                  onChange={(e) => setEditForm({...editForm, client_phone: e.target.value})}
+                />
+              </div>
+            </div>
+            
+            <div>
+              <Label>Capo Cantiere</Label>
+              <Select value={editForm.capo_cantiere_id} onValueChange={(v) => setEditForm({...editForm, capo_cantiere_id: v})}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Seleziona..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {capiCantiere.map((u) => (
+                    <SelectItem key={u.id} value={u.id}>{u.full_name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <Label>Data Inizio</Label>
+                <Input
+                  type="date"
+                  value={editForm.start_date}
+                  onChange={(e) => setEditForm({...editForm, start_date: e.target.value})}
+                />
+              </div>
+              <div>
+                <Label>Data Fine Prevista</Label>
+                <Input
+                  type="date"
+                  value={editForm.estimated_end_date}
+                  onChange={(e) => setEditForm({...editForm, estimated_end_date: e.target.value})}
+                />
+              </div>
+            </div>
+            
+            <div>
+              <Label>Budget (€)</Label>
+              <Input
+                type="number"
+                value={editForm.budget}
+                onChange={(e) => setEditForm({...editForm, budget: e.target.value})}
+              />
+            </div>
+            
+            <div>
+              <Label>Descrizione</Label>
+              <Textarea
+                value={editForm.description}
+                onChange={(e) => setEditForm({...editForm, description: e.target.value})}
+                rows={3}
+              />
+            </div>
+            
+            <div className="flex justify-end gap-2 pt-4">
+              <Button variant="outline" onClick={() => setShowEditCantiereDialog(false)}>
+                Annulla
+              </Button>
+              <Button onClick={saveCantiereChanges} disabled={savingCantiere}>
+                {savingCantiere ? 'Salvataggio...' : 'Salva'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Preventivo Card */}
       {(isDirigente || isFinanze || isSupervisor) && (
@@ -1103,25 +1304,27 @@ const CantiereDetailPage = () => {
 
       {/* Tabs */}
       <Tabs defaultValue={isOperaio ? "presenze" : "avanzamenti"} className="w-full">
-        <TabsList className={`grid w-full ${isOperaio ? 'grid-cols-3' : 'grid-cols-7'}`}>
-          {!isOperaio && (
-            <>
-              <TabsTrigger value="avanzamenti" className="font-barlow uppercase text-xs">{t('avanzamenti_tab')}</TabsTrigger>
-              <TabsTrigger value="ricevuti" className="font-barlow uppercase text-xs">{t('received_materials') || 'Ricevuti'}</TabsTrigger>
-              <TabsTrigger value="varianti" className="font-barlow uppercase text-xs">
-                <FileSignature className="w-3 h-3 mr-1" />
-                Varianti
-              </TabsTrigger>
-              <TabsTrigger value="dda" className="font-barlow uppercase text-xs">
-                <Truck className="w-3 h-3 mr-1" />
-                DDA
-              </TabsTrigger>
-            </>
-          )}
-          <TabsTrigger value="presenze" className="font-barlow uppercase text-xs">{t('presenze_tab')}</TabsTrigger>
-          <TabsTrigger value="materiali" className="font-barlow uppercase text-xs">{t('missing_materials') || 'Mancanti'}</TabsTrigger>
-          <TabsTrigger value="documenti" className="font-barlow uppercase text-xs">{t('documents')}</TabsTrigger>
-        </TabsList>
+        <div className="overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0">
+          <TabsList className={`inline-flex w-max md:grid md:w-full ${isOperaio ? 'md:grid-cols-3' : 'md:grid-cols-7'} gap-1`}>
+            {!isOperaio && (
+              <>
+                <TabsTrigger value="avanzamenti" className="font-barlow uppercase text-xs whitespace-nowrap px-3">{t('avanzamenti_tab')}</TabsTrigger>
+                <TabsTrigger value="ricevuti" className="font-barlow uppercase text-xs whitespace-nowrap px-3">{t('received_materials') || 'Ricevuti'}</TabsTrigger>
+                <TabsTrigger value="varianti" className="font-barlow uppercase text-xs whitespace-nowrap px-3">
+                  <FileSignature className="w-3 h-3 mr-1" />
+                  Varianti
+                </TabsTrigger>
+                <TabsTrigger value="dda" className="font-barlow uppercase text-xs whitespace-nowrap px-3">
+                  <Truck className="w-3 h-3 mr-1" />
+                  DDA
+                </TabsTrigger>
+              </>
+            )}
+            <TabsTrigger value="presenze" className="font-barlow uppercase text-xs whitespace-nowrap px-3">{t('presenze_tab')}</TabsTrigger>
+            <TabsTrigger value="materiali" className="font-barlow uppercase text-xs whitespace-nowrap px-3">{t('missing_materials') || 'Mancanti'}</TabsTrigger>
+            <TabsTrigger value="documenti" className="font-barlow uppercase text-xs whitespace-nowrap px-3">{t('documents')}</TabsTrigger>
+          </TabsList>
+        </div>
         
         {/* Tab Avanzamenti - Non visibile per Operaio */}
         {!isOperaio && (

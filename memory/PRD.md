@@ -51,8 +51,10 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 ## Changelog
 
 ### v4.6 (Data: 2026-03-11)
-- **Verifica Google Maps API**: Confermato funzionamento chiave API su desktop e mobile
-- **Test Mobile Mappa GPS**: Nessun errore di caricamento dati rilevato
+- **Fix Tab Mobile Cantiere**: Tab ora scrollabili orizzontalmente, niente più testo sovrapposto
+- **Feature: Modifica Cantiere**: Aggiunto pulsante e dialog per modificare informazioni cantiere direttamente dalla pagina dettaglio
+- **Fix Backend ObjectId**: Corretto errore serializzazione nel report mensile
+- **Miglioramento Gestione Errori**: Messaggi specifici per 401/403, interceptor axios migliorato
 
 ### v4.5 (Data: 2026-03-11)
 - **Feature: Integrazione Google Maps**:
