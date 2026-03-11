@@ -12,13 +12,17 @@ To use the new modular structure:
 Migration Strategy:
 - Phase 1: Extract core utilities (database, security, config) ✓
 - Phase 2: Extract models to models/ ✓
-- Phase 3: Extract routers incrementally to routers/
-- Phase 4: Replace server.py with main.py
+- Phase 3: Extract routers incrementally to routers/ ✓
+- Phase 4: Replace server.py with main.py (IN PROGRESS)
 
-Current Status: Phase 3 (in progress)
-- auth.py router: ✓ Complete
-- hr.py router: ✓ Complete
-- Other routers: Pending migration
+Current Status: Phase 4 (in progress)
+Migrated routers:
+- auth.py: ✓ Complete (login, register, refresh, current user)
+- hr.py: ✓ Complete (documents, advances, bonuses, payslips)
+- cantieri.py: ✓ Complete (CRUD cantieri)
+- fatture.py: ✓ Complete (sales invoices)
+- fatture_acquisto.py: ✓ Complete (purchase invoices)
+- cassa.py: ✓ Complete (cash management)
 """
 
 from fastapi import FastAPI
@@ -36,18 +40,24 @@ from core.config import CORS_ORIGINS
 from routers.auth import router as auth_router
 from routers.hr import router as hr_router
 from routers.cantieri import router as cantieri_router
+from routers.fatture import router as fatture_router
+from routers.fatture_acquisto import router as fatture_acquisto_router
+from routers.cassa import router as cassa_router
 
 # Create FastAPI app
 app = FastAPI(
-    title="ElectroManager API (Modular)",
-    description="Sistema gestionale per impresa edile EURO SISTEM",
-    version="4.0.0"
+    title="EURO SISTEM API",
+    description="Sistema gestionale per impresa edile EURO SISTEM - Architettura Modulare",
+    version="4.1.0"
 )
 
-# Include modular routers
-app.include_router(auth_router)
-app.include_router(hr_router)
-app.include_router(cantieri_router)
+# Include modular routers with /api prefix
+app.include_router(auth_router, prefix="/api")
+app.include_router(hr_router, prefix="/api")
+app.include_router(cantieri_router, prefix="/api")
+app.include_router(fatture_router, prefix="/api")
+app.include_router(fatture_acquisto_router, prefix="/api")
+app.include_router(cassa_router, prefix="/api")
 
 # CORS middleware
 app.add_middleware(
@@ -73,7 +83,7 @@ async def shutdown():
 @app.get("/api/health")
 async def health_check():
     """Health check endpoint"""
-    return {"status": "healthy", "version": "4.0.0-modular"}
+    return {"status": "healthy", "version": "4.1.0-modular", "routers": 6}
 
 
 if __name__ == "__main__":
