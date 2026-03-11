@@ -9,7 +9,7 @@ import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
-import { Settings, Euro, Percent, Save, Globe, Building2, Mail, MapPin, RefreshCw } from 'lucide-react';
+import { Settings, Euro, Percent, Save, Globe, Building2, Mail, MapPin, RefreshCw, Calendar, Link2, Unlink, Loader2, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 import EuroSistemLogo from '../components/EuroSistemLogo';
 
@@ -37,9 +37,31 @@ const SettingsPage = () => {
   // Exchange rate
   const [exchangeRate, setExchangeRate] = useState(100);
   const [updatingRate, setUpdatingRate] = useState(false);
+  
+  // Google Calendar
+  const [calendarConnected, setCalendarConnected] = useState(false);
+  const [calendarEmail, setCalendarEmail] = useState('');
+  const [calendarLoading, setCalendarLoading] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [syncResult, setSyncResult] = useState(null);
 
   useEffect(() => {
     fetchConfig();
+    fetchCalendarStatus();
+    
+    // Listen for OAuth callback
+    const handleMessage = (event) => {
+      if (event.data?.type === 'GOOGLE_CALENDAR_CONNECTED') {
+        setCalendarConnected(true);
+        setCalendarEmail(event.data.email || '');
+        toast.success('Google Calendar connesso!');
+        fetchCalendarStatus();
+      } else if (event.data?.type === 'GOOGLE_CALENDAR_ERROR') {
+        toast.error('Errore connessione: ' + event.data.error);
+      }
+    };
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
   }, []);
 
   const fetchConfig = async () => {
@@ -62,6 +84,70 @@ const SettingsPage = () => {
       console.error('Error:', err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchCalendarStatus = async () => {
+    try {
+      const res = await axios.get(`${API}/oauth/calendar/status`);
+      setCalendarConnected(res.data.connected);
+      setCalendarEmail(res.data.google_email || '');
+    } catch (err) {
+      console.error('Calendar status error:', err);
+    }
+  };
+
+  const connectGoogleCalendar = async () => {
+    setCalendarLoading(true);
+    try {
+      const res = await axios.get(`${API}/oauth/calendar/login`);
+      // Open OAuth popup
+      const width = 600;
+      const height = 700;
+      const left = window.screenX + (window.outerWidth - width) / 2;
+      const top = window.screenY + (window.outerHeight - height) / 2;
+      window.open(
+        res.data.authorization_url,
+        'google-calendar-auth',
+        `width=${width},height=${height},left=${left},top=${top}`
+      );
+    } catch (err) {
+      toast.error('Errore avvio connessione Google');
+    } finally {
+      setCalendarLoading(false);
+    }
+  };
+
+  const disconnectGoogleCalendar = async () => {
+    setCalendarLoading(true);
+    try {
+      await axios.delete(`${API}/oauth/calendar/disconnect`);
+      setCalendarConnected(false);
+      setCalendarEmail('');
+      setSyncResult(null);
+      toast.success('Google Calendar disconnesso');
+    } catch (err) {
+      toast.error('Errore disconnessione');
+    } finally {
+      setCalendarLoading(false);
+    }
+  };
+
+  const syncScadenzeToCalendar = async () => {
+    setSyncing(true);
+    setSyncResult(null);
+    try {
+      const res = await axios.post(`${API}/calendar/sync-scadenze`);
+      setSyncResult(res.data);
+      if (res.data.synced_count > 0) {
+        toast.success(`${res.data.synced_count} scadenze sincronizzate!`);
+      } else {
+        toast.info('Nessuna nuova scadenza da sincronizzare');
+      }
+    } catch (err) {
+      toast.error('Errore sincronizzazione');
+    } finally {
+      setSyncing(false);
     }
   };
 
@@ -133,10 +219,11 @@ const SettingsPage = () => {
       </div>
 
       <Tabs defaultValue="company" className="w-full">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-5">
           <TabsTrigger value="company">{t('company') || 'Azienda'}</TabsTrigger>
           <TabsTrigger value="costs">{t('costs') || 'Costi'}</TabsTrigger>
           <TabsTrigger value="currency">{t('currency')}</TabsTrigger>
+          <TabsTrigger value="integrations">Integrazioni</TabsTrigger>
           <TabsTrigger value="language">{t('language') || 'Lingua'}</TabsTrigger>
         </TabsList>
 
@@ -403,6 +490,140 @@ const SettingsPage = () => {
               <div className="p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-sm">
                 <p className="text-sm text-blue-600 dark:text-blue-400">
                   Il tasso di cambio viene aggiornato automaticamente dall'API exchangerate-api.com
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Integrations - Google Calendar */}
+        <TabsContent value="integrations" className="mt-6">
+          <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+            <CardHeader>
+              <CardTitle className="font-barlow text-lg uppercase tracking-tight flex items-center gap-2">
+                <Calendar className="w-5 h-5 text-brand-orange" />
+                Google Calendar
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <p className="text-sm text-slate-600 dark:text-slate-400">
+                Sincronizza le scadenze di fatture, rate e documenti con il tuo Google Calendar per ricevere promemoria automatici.
+              </p>
+
+              {/* Connection Status */}
+              <div className={`p-4 rounded-sm border ${calendarConnected 
+                ? 'bg-emerald-50 dark:bg-emerald-900/20 border-emerald-200 dark:border-emerald-800' 
+                : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'}`}>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    {calendarConnected ? (
+                      <CheckCircle2 className="w-6 h-6 text-emerald-500" />
+                    ) : (
+                      <Calendar className="w-6 h-6 text-slate-400" />
+                    )}
+                    <div>
+                      <p className="font-semibold">
+                        {calendarConnected ? 'Connesso' : 'Non connesso'}
+                      </p>
+                      {calendarEmail && (
+                        <p className="text-sm text-slate-500">{calendarEmail}</p>
+                      )}
+                    </div>
+                  </div>
+                  
+                  {calendarConnected ? (
+                    <Button 
+                      variant="outline" 
+                      onClick={disconnectGoogleCalendar}
+                      disabled={calendarLoading}
+                      className="border-red-300 text-red-600 hover:bg-red-50"
+                      data-testid="disconnect-calendar-btn"
+                    >
+                      {calendarLoading ? (
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      ) : (
+                        <Unlink className="w-4 h-4 mr-2" />
+                      )}
+                      Disconnetti
+                    </Button>
+                  ) : (
+                    <Button 
+                      onClick={connectGoogleCalendar}
+                      disabled={calendarLoading}
+                      className="bg-brand-orange hover:bg-brand-orange/90"
+                      data-testid="connect-calendar-btn"
+                    >
+                      {calendarLoading ? (
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      ) : (
+                        <Link2 className="w-4 h-4 mr-2" />
+                      )}
+                      Connetti Google Calendar
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              {/* Sync Section - Only show if connected */}
+              {calendarConnected && (
+                <div className="space-y-4">
+                  <div className="border-t border-slate-200 dark:border-slate-700 pt-4">
+                    <h4 className="font-semibold mb-2">Sincronizza Scadenze</h4>
+                    <p className="text-sm text-slate-500 mb-4">
+                      Crea eventi nel tuo calendario per tutte le scadenze future: fatture da incassare, pagamenti fornitori, rate appartamenti e documenti in scadenza.
+                    </p>
+                    
+                    <Button 
+                      onClick={syncScadenzeToCalendar}
+                      disabled={syncing}
+                      className="bg-blue-600 hover:bg-blue-700"
+                      data-testid="sync-calendar-btn"
+                    >
+                      {syncing ? (
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      ) : (
+                        <RefreshCw className="w-4 h-4 mr-2" />
+                      )}
+                      {syncing ? 'Sincronizzazione...' : 'Sincronizza Ora'}
+                    </Button>
+                  </div>
+
+                  {/* Sync Results */}
+                  {syncResult && (
+                    <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-sm border border-slate-200 dark:border-slate-700">
+                      <h5 className="font-semibold text-sm mb-2">
+                        Risultato: {syncResult.synced_count} elementi sincronizzati
+                      </h5>
+                      {syncResult.synced?.length > 0 && (
+                        <ul className="text-sm text-slate-600 dark:text-slate-400 space-y-1">
+                          {syncResult.synced.slice(0, 10).map((item, idx) => (
+                            <li key={idx} className="flex items-center gap-2">
+                              <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                              {item.tipo === 'fattura' && `Fattura ${item.numero}`}
+                              {item.tipo === 'fattura_acquisto' && `Fatt. Acquisto ${item.numero}`}
+                              {item.tipo === 'rata' && `Rata ${item.numero} - ${item.proprieta}`}
+                              {item.tipo === 'documento' && `Doc: ${item.nome}`}
+                            </li>
+                          ))}
+                          {syncResult.synced.length > 10 && (
+                            <li className="text-slate-400">...e altri {syncResult.synced.length - 10}</li>
+                          )}
+                        </ul>
+                      )}
+                      {syncResult.errors?.length > 0 && (
+                        <p className="text-sm text-amber-600 mt-2">
+                          ⚠️ {syncResult.errors.length} errori durante la sincronizzazione
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Info Box */}
+              <div className="p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-sm">
+                <p className="text-sm text-blue-600 dark:text-blue-400">
+                  💡 Una volta sincronizzate, le scadenze appariranno come eventi nel tuo Google Calendar con promemoria automatici.
                 </p>
               </div>
             </CardContent>

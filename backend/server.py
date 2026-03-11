@@ -10422,6 +10422,448 @@ async def check_scadenze_documenti(user: dict = Depends(require_role("dirigente"
     
     return {"alerts_created": len(created_alerts)}
 
+# ============ GOOGLE CALENDAR INTEGRATION ============
+from google.oauth2.credentials import Credentials
+from google_auth_oauthlib.flow import Flow
+from googleapiclient.discovery import build
+from google.auth.transport.requests import Request as GoogleRequest
+import requests as http_requests
+
+GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID')
+GOOGLE_CLIENT_SECRET = os.environ.get('GOOGLE_CLIENT_SECRET')
+GOOGLE_REDIRECT_URI = os.environ.get('APP_URL', 'http://localhost:8001') + '/api/oauth/calendar/callback'
+GOOGLE_SCOPES = ['https://www.googleapis.com/auth/calendar']
+
+@api_router.get("/oauth/calendar/login")
+async def google_calendar_login(user: dict = Depends(get_current_user)):
+    """Start Google Calendar OAuth flow"""
+    if not GOOGLE_CLIENT_ID or not GOOGLE_CLIENT_SECRET:
+        raise HTTPException(status_code=500, detail="Google Calendar non configurato")
+    
+    flow = Flow.from_client_config(
+        {
+            "web": {
+                "client_id": GOOGLE_CLIENT_ID,
+                "client_secret": GOOGLE_CLIENT_SECRET,
+                "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+                "token_uri": "https://oauth2.googleapis.com/token"
+            }
+        },
+        scopes=GOOGLE_SCOPES,
+        redirect_uri=GOOGLE_REDIRECT_URI
+    )
+    
+    authorization_url, state = flow.authorization_url(
+        access_type='offline',
+        prompt='consent',
+        state=user["id"]  # Pass user ID in state
+    )
+    
+    return {"authorization_url": authorization_url}
+
+@api_router.get("/oauth/calendar/callback")
+async def google_calendar_callback(code: str, state: str = None):
+    """Handle Google Calendar OAuth callback"""
+    try:
+        # Exchange code for tokens
+        token_resp = http_requests.post('https://oauth2.googleapis.com/token', data={
+            'code': code,
+            'client_id': GOOGLE_CLIENT_ID,
+            'client_secret': GOOGLE_CLIENT_SECRET,
+            'redirect_uri': GOOGLE_REDIRECT_URI,
+            'grant_type': 'authorization_code'
+        }).json()
+        
+        if 'error' in token_resp:
+            logger.error(f"Google OAuth error: {token_resp}")
+            raise HTTPException(status_code=400, detail=token_resp.get('error_description', 'OAuth failed'))
+        
+        # Get user email from Google
+        user_info = http_requests.get(
+            'https://www.googleapis.com/oauth2/v2/userinfo',
+            headers={'Authorization': f'Bearer {token_resp["access_token"]}'}
+        ).json()
+        
+        # Save tokens to user document using state (user_id)
+        user_id = state
+        if user_id:
+            await db.users.update_one(
+                {"id": user_id},
+                {"$set": {
+                    "google_calendar_tokens": {
+                        "access_token": token_resp.get("access_token"),
+                        "refresh_token": token_resp.get("refresh_token"),
+                        "token_uri": "https://oauth2.googleapis.com/token",
+                        "expiry": datetime.now(timezone.utc).isoformat(),
+                        "google_email": user_info.get("email")
+                    }
+                }}
+            )
+        
+        # Redirect to frontend with success
+        frontend_url = os.environ.get('APP_URL', 'http://localhost:3000')
+        return Response(
+            content=f'''
+            <html>
+            <head><title>Connessione completata</title></head>
+            <body>
+                <script>
+                    window.opener && window.opener.postMessage({{ type: 'GOOGLE_CALENDAR_CONNECTED', email: '{user_info.get("email", "")}' }}, '*');
+                    window.close();
+                </script>
+                <p>Connessione a Google Calendar completata! Puoi chiudere questa finestra.</p>
+            </body>
+            </html>
+            ''',
+            media_type="text/html"
+        )
+    except Exception as e:
+        logger.error(f"Google Calendar callback error: {e}")
+        return Response(
+            content=f'''
+            <html>
+            <head><title>Errore</title></head>
+            <body>
+                <script>
+                    window.opener && window.opener.postMessage({{ type: 'GOOGLE_CALENDAR_ERROR', error: '{str(e)}' }}, '*');
+                    window.close();
+                </script>
+                <p>Errore durante la connessione. Riprova.</p>
+            </body>
+            </html>
+            ''',
+            media_type="text/html"
+        )
+
+@api_router.get("/oauth/calendar/status")
+async def google_calendar_status(user: dict = Depends(get_current_user)):
+    """Check if user has connected Google Calendar"""
+    user_doc = await db.users.find_one({"id": user["id"]}, {"_id": 0, "google_calendar_tokens": 1})
+    
+    if user_doc and user_doc.get("google_calendar_tokens"):
+        tokens = user_doc["google_calendar_tokens"]
+        return {
+            "connected": True,
+            "google_email": tokens.get("google_email")
+        }
+    return {"connected": False}
+
+@api_router.delete("/oauth/calendar/disconnect")
+async def google_calendar_disconnect(user: dict = Depends(get_current_user)):
+    """Disconnect Google Calendar"""
+    await db.users.update_one(
+        {"id": user["id"]},
+        {"$unset": {"google_calendar_tokens": ""}}
+    )
+    return {"success": True, "message": "Google Calendar disconnesso"}
+
+async def get_google_calendar_service(user_id: str):
+    """Get authenticated Google Calendar service for a user"""
+    user_doc = await db.users.find_one({"id": user_id}, {"_id": 0, "google_calendar_tokens": 1})
+    
+    if not user_doc or not user_doc.get("google_calendar_tokens"):
+        return None
+    
+    tokens = user_doc["google_calendar_tokens"]
+    
+    creds = Credentials(
+        token=tokens.get("access_token"),
+        refresh_token=tokens.get("refresh_token"),
+        token_uri="https://oauth2.googleapis.com/token",
+        client_id=GOOGLE_CLIENT_ID,
+        client_secret=GOOGLE_CLIENT_SECRET
+    )
+    
+    # Refresh if expired
+    if creds.expired and creds.refresh_token:
+        try:
+            creds.refresh(GoogleRequest())
+            await db.users.update_one(
+                {"id": user_id},
+                {"$set": {"google_calendar_tokens.access_token": creds.token}}
+            )
+        except Exception as e:
+            logger.error(f"Failed to refresh Google token: {e}")
+            return None
+    
+    return build('calendar', 'v3', credentials=creds)
+
+@api_router.get("/calendar/events")
+async def get_calendar_events(user: dict = Depends(get_current_user)):
+    """Get upcoming calendar events"""
+    service = await get_google_calendar_service(user["id"])
+    if not service:
+        raise HTTPException(status_code=400, detail="Google Calendar non connesso")
+    
+    try:
+        now = datetime.now(timezone.utc).isoformat()
+        events_result = service.events().list(
+            calendarId='primary',
+            timeMin=now,
+            maxResults=50,
+            singleEvents=True,
+            orderBy='startTime'
+        ).execute()
+        
+        return {"events": events_result.get('items', [])}
+    except Exception as e:
+        logger.error(f"Failed to get calendar events: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+class CalendarEventCreate(BaseModel):
+    titolo: str
+    descrizione: Optional[str] = None
+    data_inizio: str  # ISO format date or datetime
+    data_fine: Optional[str] = None
+    tutto_il_giorno: bool = False
+    riferimento_tipo: Optional[str] = None  # "fattura", "rata", "documento"
+    riferimento_id: Optional[str] = None
+
+@api_router.post("/calendar/events")
+async def create_calendar_event(data: CalendarEventCreate, user: dict = Depends(get_current_user)):
+    """Create a calendar event"""
+    service = await get_google_calendar_service(user["id"])
+    if not service:
+        raise HTTPException(status_code=400, detail="Google Calendar non connesso")
+    
+    try:
+        event_body = {
+            'summary': data.titolo,
+            'description': data.descrizione or ''
+        }
+        
+        if data.tutto_il_giorno:
+            event_body['start'] = {'date': data.data_inizio[:10]}
+            event_body['end'] = {'date': (data.data_fine or data.data_inizio)[:10]}
+        else:
+            event_body['start'] = {'dateTime': data.data_inizio, 'timeZone': 'Europe/Rome'}
+            event_body['end'] = {'dateTime': data.data_fine or data.data_inizio, 'timeZone': 'Europe/Rome'}
+        
+        # Add reference as extended property
+        if data.riferimento_tipo and data.riferimento_id:
+            event_body['extendedProperties'] = {
+                'private': {
+                    'eurosistem_tipo': data.riferimento_tipo,
+                    'eurosistem_id': data.riferimento_id
+                }
+            }
+        
+        event = service.events().insert(calendarId='primary', body=event_body).execute()
+        
+        # Save event ID to database for future reference
+        if data.riferimento_tipo and data.riferimento_id:
+            await db.calendar_events.insert_one({
+                "id": str(uuid.uuid4()),
+                "google_event_id": event.get('id'),
+                "user_id": user["id"],
+                "riferimento_tipo": data.riferimento_tipo,
+                "riferimento_id": data.riferimento_id,
+                "created_at": datetime.now(timezone.utc).isoformat()
+            })
+        
+        return {"success": True, "event_id": event.get('id'), "event_link": event.get('htmlLink')}
+    except Exception as e:
+        logger.error(f"Failed to create calendar event: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.delete("/calendar/events/{event_id}")
+async def delete_calendar_event(event_id: str, user: dict = Depends(get_current_user)):
+    """Delete a calendar event"""
+    service = await get_google_calendar_service(user["id"])
+    if not service:
+        raise HTTPException(status_code=400, detail="Google Calendar non connesso")
+    
+    try:
+        service.events().delete(calendarId='primary', eventId=event_id).execute()
+        
+        # Remove from our database too
+        await db.calendar_events.delete_one({"google_event_id": event_id, "user_id": user["id"]})
+        
+        return {"success": True}
+    except Exception as e:
+        logger.error(f"Failed to delete calendar event: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/calendar/sync-scadenze")
+async def sync_scadenze_to_calendar(user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Sync all upcoming deadlines to Google Calendar"""
+    service = await get_google_calendar_service(user["id"])
+    if not service:
+        raise HTTPException(status_code=400, detail="Google Calendar non connesso")
+    
+    synced = []
+    errors = []
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    # 1. Sync unpaid invoices due dates
+    fatture = await db.fatture.find({
+        "status": {"$in": ["emessa", "inviata"]},
+        "scadenza_pagamento": {"$gte": today}
+    }, {"_id": 0}).to_list(100)
+    
+    for f in fatture:
+        # Check if already synced
+        existing = await db.calendar_events.find_one({
+            "riferimento_tipo": "fattura",
+            "riferimento_id": f["id"],
+            "user_id": user["id"]
+        }, {"_id": 0})
+        
+        if not existing:
+            try:
+                event_body = {
+                    'summary': f'📄 Scadenza Fattura {f.get("numero", "N/A")}',
+                    'description': f'Cliente: {f.get("cliente_nome", "N/A")}\nImporto: €{f.get("totale", 0):.2f}',
+                    'start': {'date': f["scadenza_pagamento"]},
+                    'end': {'date': f["scadenza_pagamento"]},
+                    'extendedProperties': {
+                        'private': {'eurosistem_tipo': 'fattura', 'eurosistem_id': f["id"]}
+                    }
+                }
+                event = service.events().insert(calendarId='primary', body=event_body).execute()
+                
+                await db.calendar_events.insert_one({
+                    "id": str(uuid.uuid4()),
+                    "google_event_id": event.get('id'),
+                    "user_id": user["id"],
+                    "riferimento_tipo": "fattura",
+                    "riferimento_id": f["id"],
+                    "created_at": datetime.now(timezone.utc).isoformat()
+                })
+                synced.append({"tipo": "fattura", "numero": f.get("numero")})
+            except Exception as e:
+                errors.append({"tipo": "fattura", "numero": f.get("numero"), "error": str(e)})
+    
+    # 2. Sync unpaid purchase invoices
+    fatture_acq = await db.fatture_acquisto.find({
+        "status": {"$in": ["da_pagare", "parzialmente_pagata"]},
+        "scadenza_pagamento": {"$gte": today}
+    }, {"_id": 0}).to_list(100)
+    
+    for fa in fatture_acq:
+        existing = await db.calendar_events.find_one({
+            "riferimento_tipo": "fattura_acquisto",
+            "riferimento_id": fa["id"],
+            "user_id": user["id"]
+        }, {"_id": 0})
+        
+        if not existing:
+            try:
+                fornitore = await db.fornitori.find_one({"id": fa.get("fornitore_id")}, {"_id": 0, "name": 1})
+                fornitore_nome = fornitore["name"] if fornitore else "N/A"
+                
+                event_body = {
+                    'summary': f'💳 Pagamento Fornitore: {fornitore_nome}',
+                    'description': f'Fattura: {fa.get("numero_fattura", "N/A")}\nImporto: €{fa.get("importo_totale", 0):.2f}',
+                    'start': {'date': fa["scadenza_pagamento"]},
+                    'end': {'date': fa["scadenza_pagamento"]},
+                    'extendedProperties': {
+                        'private': {'eurosistem_tipo': 'fattura_acquisto', 'eurosistem_id': fa["id"]}
+                    }
+                }
+                event = service.events().insert(calendarId='primary', body=event_body).execute()
+                
+                await db.calendar_events.insert_one({
+                    "id": str(uuid.uuid4()),
+                    "google_event_id": event.get('id'),
+                    "user_id": user["id"],
+                    "riferimento_tipo": "fattura_acquisto",
+                    "riferimento_id": fa["id"],
+                    "created_at": datetime.now(timezone.utc).isoformat()
+                })
+                synced.append({"tipo": "fattura_acquisto", "numero": fa.get("numero_fattura")})
+            except Exception as e:
+                errors.append({"tipo": "fattura_acquisto", "numero": fa.get("numero_fattura"), "error": str(e)})
+    
+    # 3. Sync unpaid installments (rate)
+    permute = await db.permute.find({
+        "piano_rate": {"$exists": True, "$ne": []}
+    }, {"_id": 0}).to_list(100)
+    
+    for p in permute:
+        for prop in p.get("proprieta", []):
+            if prop.get("piano_rate"):
+                for rata in prop["piano_rate"]:
+                    if not rata.get("pagata") and rata.get("scadenza", "") >= today:
+                        rata_id = f"{p['id']}_{prop['id']}_{rata['numero_rata']}"
+                        existing = await db.calendar_events.find_one({
+                            "riferimento_tipo": "rata",
+                            "riferimento_id": rata_id,
+                            "user_id": user["id"]
+                        }, {"_id": 0})
+                        
+                        if not existing:
+                            try:
+                                event_body = {
+                                    'summary': f'🏠 Rata {rata["numero_rata"]} - {prop.get("nome", "Proprietà")}',
+                                    'description': f'Importo: €{rata.get("importo", 0):.2f}\nAcquirente: {prop.get("venduto_a", "N/A")}',
+                                    'start': {'date': rata["scadenza"]},
+                                    'end': {'date': rata["scadenza"]},
+                                    'extendedProperties': {
+                                        'private': {'eurosistem_tipo': 'rata', 'eurosistem_id': rata_id}
+                                    }
+                                }
+                                event = service.events().insert(calendarId='primary', body=event_body).execute()
+                                
+                                await db.calendar_events.insert_one({
+                                    "id": str(uuid.uuid4()),
+                                    "google_event_id": event.get('id'),
+                                    "user_id": user["id"],
+                                    "riferimento_tipo": "rata",
+                                    "riferimento_id": rata_id,
+                                    "created_at": datetime.now(timezone.utc).isoformat()
+                                })
+                                synced.append({"tipo": "rata", "numero": rata["numero_rata"], "proprieta": prop.get("nome")})
+                            except Exception as e:
+                                errors.append({"tipo": "rata", "numero": rata["numero_rata"], "error": str(e)})
+    
+    # 4. Sync expiring documents
+    docs = await db.documenti_dipendente.find({
+        "data_scadenza": {"$gte": today}
+    }, {"_id": 0}).to_list(100)
+    
+    for doc in docs:
+        existing = await db.calendar_events.find_one({
+            "riferimento_tipo": "documento",
+            "riferimento_id": doc["id"],
+            "user_id": user["id"]
+        }, {"_id": 0})
+        
+        if not existing:
+            try:
+                user_doc = await db.users.find_one({"id": doc["user_id"]}, {"_id": 0, "full_name": 1})
+                user_name = user_doc["full_name"] if user_doc else "Dipendente"
+                
+                event_body = {
+                    'summary': f'📋 Scadenza: {doc.get("nome_documento", "Documento")} - {user_name}',
+                    'description': f'Tipo: {doc.get("categoria", "N/A")}\nDipendente: {user_name}',
+                    'start': {'date': doc["data_scadenza"]},
+                    'end': {'date': doc["data_scadenza"]},
+                    'extendedProperties': {
+                        'private': {'eurosistem_tipo': 'documento', 'eurosistem_id': doc["id"]}
+                    }
+                }
+                event = service.events().insert(calendarId='primary', body=event_body).execute()
+                
+                await db.calendar_events.insert_one({
+                    "id": str(uuid.uuid4()),
+                    "google_event_id": event.get('id'),
+                    "user_id": user["id"],
+                    "riferimento_tipo": "documento",
+                    "riferimento_id": doc["id"],
+                    "created_at": datetime.now(timezone.utc).isoformat()
+                })
+                synced.append({"tipo": "documento", "nome": doc.get("nome_documento")})
+            except Exception as e:
+                errors.append({"tipo": "documento", "nome": doc.get("nome_documento"), "error": str(e)})
+    
+    return {
+        "success": True,
+        "synced_count": len(synced),
+        "synced": synced,
+        "errors": errors
+    }
+
 # ============ MAIN ============
 
 app.include_router(api_router)

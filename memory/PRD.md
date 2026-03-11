@@ -50,6 +50,19 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 
 ## Changelog
 
+### v4.2 (Data: 2026-03-11)
+- **Feature: Integrazione Google Calendar**:
+  - OAuth 2.0 flow completo per connessione account Google
+  - Sincronizzazione automatica scadenze:
+    - Fatture da incassare (scadenza pagamento)
+    - Fatture acquisto da pagare
+    - Rate appartamenti non pagate
+    - Documenti dipendenti in scadenza
+  - UI in Impostazioni → tab "Integrazioni"
+  - Pulsante connessione/disconnessione
+  - Sincronizzazione manuale con risultati dettagliati
+  - Eventi creati come "tutto il giorno" con promemoria automatici
+
 ### v4.1 (Data: 2026-03-11)
 - **Feature: Modulo Varianti di Cantiere (Lavori Extra)**:
   - CRUD completo per varianti con stati (Bozza, In Attesa, Approvata, Rifiutata, Eseguita)
@@ -293,10 +306,11 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 
 ### P3 - Future
 - [ ] App mobile nativa
-- [ ] Integrazione Google Calendar
+- [x] Integrazione Google Calendar - COMPLETATO 2026-03-11
 - [x] GPS tracking operai - COMPLETATO (Check-in GPS)
 - [x] Firma digitale documenti - COMPLETATO (Firma varianti)
 - [ ] Integrazione WhatsApp Business
+- [ ] Notifiche Push PWA (infrastruttura pronta)
 
 ---
 
@@ -321,11 +335,14 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 
 ## Next Priority Tasks
 
-1. **P1 - Migrazione a main.py**
-   - Integrare tutti i router modulari in main.py
-   - Aggiornare supervisor per usare main.py invece di server.py
-   - Rimuovere rotte duplicate da server.py
+1. **P1 - Notifiche Push PWA**
+   - Attivare logica backend per inviare notifiche push
+   - Infrastruttura Service Worker già pronta
+   - Notifiche per rate in scadenza, documenti, fatture
 
-2. **P2 - Integrazione Google Calendar**
-   - Sincronizzazione scadenze fatture/rate con Google Calendar
-   - Eventi per check-in programmati
+2. **P2 - Migrazione a main.py** (bloccato da config supervisor READONLY)
+   - Router modulari già creati
+   - Supervisor usa ancora server.py
+
+3. **P2 - Parsing OCR Fatture Albanesi**
+   - Estrazione automatica dati da PDF fatture fornitori
