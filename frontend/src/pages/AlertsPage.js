@@ -6,7 +6,8 @@ import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { 
   AlertTriangle, AlertCircle, CheckCircle, RefreshCw,
-  Building2, Package, TrendingUp, Euro
+  Building2, Package, TrendingUp, Euro, Users, Wallet,
+  FileText, Warehouse, Clock
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -62,6 +63,10 @@ const AlertsPage = () => {
       case 'missing_progress': return <TrendingUp className="w-5 h-5" />;
       case 'urgent_material_pending': return <Package className="w-5 h-5" />;
       case 'over_budget': return <Euro className="w-5 h-5" />;
+      case 'budget_warning_80': return <Wallet className="w-5 h-5" />;
+      case 'payment_overdue': return <FileText className="w-5 h-5" />;
+      case 'stock_low': return <Warehouse className="w-5 h-5" />;
+      case 'worker_absent': return <Users className="w-5 h-5" />;
       default: return <AlertCircle className="w-5 h-5" />;
     }
   };

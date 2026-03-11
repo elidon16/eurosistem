@@ -619,11 +619,16 @@ class ChatMessageResponse(BaseModel):
 class AlertResponse(BaseModel):
     id: str
     type: str
-    severity: str
+    severity: str  # 'low', 'warning', 'high', 'critical'
     title: str
     message: str
     cantiere_id: Optional[str] = None
     cantiere_name: Optional[str] = None
+    fattura_id: Optional[str] = None
+    user_id: Optional[str] = None
+    user_name: Optional[str] = None
+    magazzino_id: Optional[str] = None
+    magazzino_name: Optional[str] = None
     resolved: bool = False
     created_at: str
 
@@ -4173,6 +4178,7 @@ async def check_anomalies():
             
             if not existing:
                 await db.alerts.insert_one(alert)
+                alert.pop("_id", None)
                 alerts.append(alert)
     
     # Check urgent materials pending for more than 2 days
@@ -4205,6 +4211,7 @@ async def check_anomalies():
         
         if not existing:
             await db.alerts.insert_one(alert)
+            alert.pop("_id", None)
             alerts.append(alert)
     
     # Check cantieri over budget
@@ -4232,9 +4239,178 @@ async def check_anomalies():
                 
                 if not existing:
                     await db.alerts.insert_one(alert)
+                    alert.pop("_id", None)
                     alerts.append(alert)
     
     return alerts
+
+
+async def check_intelligent_alerts():
+    """
+    Controlli intelligenti automatici per alert critici:
+    1. Budget cantiere > 80% → Alta Priorità
+    2. Fattura non pagata dopo 30 giorni → Alta Priorità
+    3. Stock sotto quantità minima → Avviso
+    4. Operaio assegnato senza check-in entro 1h → Avviso
+    """
+    alerts = []
+    now = datetime.now(timezone.utc)
+    today = now.strftime("%Y-%m-%d")
+    
+    # ========== 1. BUDGET CANTIERE > 80% ==========
+    cantieri = await db.cantieri.find({"status": "attivo"}, {"_id": 0}).to_list(1000)
+    for c in cantieri:
+        budget = c.get("budget")
+        if not budget or budget <= 0:
+            continue
+            
+        # Calculate total spent
+        try:
+            report = await get_cantiere_report_internal(c["id"], None)
+            total_spent = report.get("total_cost", 0)
+            percentage = (total_spent / budget) * 100
+            
+            if percentage >= 80 and percentage < 100:
+                # Check if alert already exists
+                existing = await db.alerts.find_one({
+                    "cantiere_id": c["id"],
+                    "type": "budget_warning_80",
+                    "resolved": False
+                })
+                
+                if not existing:
+                    alert = {
+                        "id": str(uuid.uuid4()),
+                        "type": "budget_warning_80",
+                        "severity": "high",
+                        "title": "Budget quasi esaurito",
+                        "message": f"Il cantiere '{c['name']}' ha utilizzato il {percentage:.0f}% del budget (€{total_spent:.2f} / €{budget:.2f})",
+                        "cantiere_id": c["id"],
+                        "cantiere_name": c["name"],
+                        "resolved": False,
+                        "created_at": now.isoformat()
+                    }
+                    await db.alerts.insert_one(alert)
+                    # Remove _id added by MongoDB before returning
+                    alert.pop("_id", None)
+                    alerts.append(alert)
+        except Exception as e:
+            print(f"Error checking budget for {c['name']}: {e}")
+    
+    # ========== 2. FATTURA NON PAGATA > 30 GIORNI ==========
+    thirty_days_ago = (now - timedelta(days=30)).isoformat()
+    
+    # Check fatture vendita (to clients)
+    fatture_scadute = await db.fatture.find({
+        "status": {"$nin": ["paid", "pagata"]},
+        "created_at": {"$lt": thirty_days_ago}
+    }, {"_id": 0}).to_list(1000)
+    
+    for f in fatture_scadute:
+        existing = await db.alerts.find_one({
+            "fattura_id": f["id"],
+            "type": "payment_overdue",
+            "resolved": False
+        })
+        
+        if not existing:
+            days_overdue = (now - datetime.fromisoformat(f["created_at"].replace('Z', '+00:00'))).days
+            alert = {
+                "id": str(uuid.uuid4()),
+                "type": "payment_overdue",
+                "severity": "high",
+                "title": "Cliente in ritardo pagamento",
+                "message": f"Fattura {f['number']} per {f['client_name']} - €{f['total']:.2f} in attesa da {days_overdue} giorni",
+                "cantiere_id": f.get("cantiere_id"),
+                "cantiere_name": f.get("cantiere_name"),
+                "fattura_id": f["id"],
+                "resolved": False,
+                "created_at": now.isoformat()
+            }
+            await db.alerts.insert_one(alert)
+            alert.pop("_id", None)
+            alerts.append(alert)
+    
+    # ========== 3. STOCK SOTTO MINIMO ==========
+    # Min quantity default = 5 units (can be customized per product later)
+    MIN_STOCK_QUANTITY = 5
+    
+    magazzini = await db.magazzini.find({}, {"_id": 0}).to_list(100)
+    for m in magazzini:
+        stock_items = await db.stock.find({
+            "magazzino_id": m["id"],
+            "quantity": {"$lt": MIN_STOCK_QUANTITY}
+        }, {"_id": 0}).to_list(1000)
+        
+        for item in stock_items:
+            existing = await db.alerts.find_one({
+                "magazzino_id": m["id"],
+                "type": "stock_low",
+                "message": {"$regex": item["description"][:30]},
+                "resolved": False
+            })
+            
+            if not existing:
+                alert = {
+                    "id": str(uuid.uuid4()),
+                    "type": "stock_low",
+                    "severity": "warning",
+                    "title": "Stock in esaurimento",
+                    "message": f"'{item['description']}' nel magazzino '{m['name']}' ha solo {item['quantity']} {item.get('unit', 'pz')} (minimo: {MIN_STOCK_QUANTITY})",
+                    "magazzino_id": m["id"],
+                    "magazzino_name": m["name"],
+                    "resolved": False,
+                    "created_at": now.isoformat()
+                }
+                await db.alerts.insert_one(alert)
+                alert.pop("_id", None)
+                alerts.append(alert)
+    
+    # ========== 4. OPERAIO ASSENTE (NO CHECK-IN ENTRO 1H) ==========
+    # Check only if it's during work hours (8:00 - 18:00)
+    current_hour = now.hour
+    if 9 <= current_hour <= 18:  # Start checking from 9:00 (1h after typical 8:00 start)
+        # Get today's assignments
+        assegnazioni_oggi = await db.assegnazioni.find({
+            "date": today
+        }, {"_id": 0}).to_list(1000)
+        
+        for a in assegnazioni_oggi:
+            # Check if this operaio has checked in today
+            checkin = await db.check_ins.find_one({
+                "user_id": a["user_id"],
+                "date": today
+            })
+            
+            if not checkin:
+                # No check-in found - create alert
+                existing = await db.alerts.find_one({
+                    "user_id": a["user_id"],
+                    "type": "worker_absent",
+                    "created_at": {"$regex": f"^{today}"},
+                    "resolved": False
+                })
+                
+                if not existing:
+                    alert = {
+                        "id": str(uuid.uuid4()),
+                        "type": "worker_absent",
+                        "severity": "warning",
+                        "title": "Operaio assente",
+                        "message": f"{a.get('user_name', 'Operaio')} assegnato a '{a.get('cantiere_name', 'cantiere')}' non ha ancora effettuato il check-in",
+                        "cantiere_id": a.get("cantiere_id"),
+                        "cantiere_name": a.get("cantiere_name"),
+                        "user_id": a["user_id"],
+                        "user_name": a.get("user_name"),
+                        "resolved": False,
+                        "created_at": now.isoformat()
+                    }
+                    await db.alerts.insert_one(alert)
+                    alert.pop("_id", None)
+                    alerts.append(alert)
+    
+    return alerts
+
 
 async def get_cantiere_report_internal(cantiere_id: str, month: Optional[str]):
     """Internal function for report without auth check"""
@@ -4284,13 +4460,110 @@ async def resolve_alert(alert_id: str, user: dict = Depends(require_role("dirige
 
 @api_router.post("/alerts/check")
 async def run_anomaly_check(background_tasks: BackgroundTasks, user: dict = Depends(require_role("dirigente", "supervisor"))):
-    """Manually trigger anomaly check"""
+    """Manually trigger anomaly check including intelligent alerts"""
     try:
-        alerts = await check_anomalies()
-        return {"message": f"Controllo completato. {len(alerts)} nuovi alert generati", "alerts": alerts}
+        # Run both standard and intelligent checks
+        standard_alerts = await check_anomalies()
+        intelligent_alerts = await check_intelligent_alerts()
+        all_alerts = standard_alerts + intelligent_alerts
+        return {
+            "message": f"Controllo completato. {len(all_alerts)} nuovi alert generati",
+            "alerts": all_alerts,
+            "breakdown": {
+                "standard": len(standard_alerts),
+                "intelligent": len(intelligent_alerts)
+            }
+        }
     except Exception as e:
         logging.error(f"Error in anomaly check: {str(e)}")
         return {"message": "Controllo completato con errori", "alerts": [], "error": str(e)}
+
+
+@api_router.post("/alerts/check-intelligent")
+async def run_intelligent_alerts_check(user: dict = Depends(require_role("dirigente", "supervisor"))):
+    """
+    Run intelligent alert checks only.
+    This endpoint is designed for cron job scheduling.
+    
+    Checks:
+    1. Budget > 80% → Alta Priorità "Budget quasi esaurito"
+    2. Fattura non pagata > 30 giorni → Alta Priorità "Cliente in ritardo"
+    3. Stock sotto minimo (5 unità) → Avviso "Stock in esaurimento"
+    4. Operaio assegnato senza check-in → Avviso "Operaio assente"
+    """
+    try:
+        alerts = await check_intelligent_alerts()
+        
+        # Create notification for dirigente if there are high priority alerts
+        high_priority = [a for a in alerts if a.get("severity") in ["high", "critical"]]
+        if high_priority:
+            # Find dirigente users
+            dirigenti = await db.users.find({"role": "dirigente"}, {"_id": 0}).to_list(10)
+            for d in dirigenti:
+                notification = {
+                    "id": str(uuid.uuid4()),
+                    "user_id": d["id"],
+                    "title": f"⚠️ {len(high_priority)} Alert Urgenti",
+                    "message": f"Ci sono {len(high_priority)} alert ad alta priorità che richiedono attenzione",
+                    "type": "alert_summary",
+                    "read": False,
+                    "created_at": datetime.now(timezone.utc).isoformat()
+                }
+                await db.notifiche.insert_one(notification)
+        
+        return {
+            "message": f"Controllo intelligente completato. {len(alerts)} nuovi alert.",
+            "total_alerts": len(alerts),
+            "high_priority": len(high_priority),
+            "alerts": alerts
+        }
+    except Exception as e:
+        logging.error(f"Error in intelligent alerts check: {str(e)}")
+        return {"message": "Errore durante il controllo", "error": str(e)}
+
+
+@api_router.post("/cron/daily-alert-check")
+async def cron_daily_alert_check():
+    """
+    CRON endpoint for daily automatic alert checks.
+    Should be called by external scheduler (no auth required for internal use).
+    
+    Recommended schedule: Every day at 09:00 and 14:00
+    """
+    try:
+        # Run all checks
+        standard_alerts = await check_anomalies()
+        intelligent_alerts = await check_intelligent_alerts()
+        all_alerts = standard_alerts + intelligent_alerts
+        
+        # Send notification to all dirigenti about new alerts
+        if all_alerts:
+            dirigenti = await db.users.find({"role": "dirigente"}, {"_id": 0}).to_list(10)
+            high_priority = [a for a in all_alerts if a.get("severity") in ["high", "critical"]]
+            
+            for d in dirigenti:
+                notification = {
+                    "id": str(uuid.uuid4()),
+                    "user_id": d["id"],
+                    "title": f"📊 Report Alert Giornaliero",
+                    "message": f"Generati {len(all_alerts)} alert ({len(high_priority)} urgenti). Controlla la sezione Alert.",
+                    "type": "daily_alert_report",
+                    "read": False,
+                    "created_at": datetime.now(timezone.utc).isoformat()
+                }
+                await db.notifiche.insert_one(notification)
+        
+        return {
+            "success": True,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "total_alerts": len(all_alerts),
+            "standard": len(standard_alerts),
+            "intelligent": len(intelligent_alerts)
+        }
+    except Exception as e:
+        logging.error(f"CRON daily alert check error: {str(e)}")
+        return {"success": False, "error": str(e)}
+
 
 # ============ SCHEDULED REPORTS ============
 
