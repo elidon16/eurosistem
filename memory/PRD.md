@@ -193,6 +193,15 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
   - ✅ Card completezza con percentuale e conteggio (validi/mancanti/scaduti)
   - ✅ Badge "Mancante" e "Scaduto" per documenti non conformi
   - ✅ Testing agent: 100% pass rate
+
+- [x] **Feature: Vendita Appartamenti con Rate** - COMPLETATO 2026-03-11
+  - ✅ Dialog vendita completo: nome acquirente, prezzo, valuta, acconto, piano rate con date
+  - ✅ Acconto registrato automaticamente in cassa al momento della vendita
+  - ✅ Pulsante "Segna Pagata" per ogni rata con registrazione automatica in cassa
+  - ✅ Vista riepilogativa: totale incassato, da incassare, lista rate con stati
+  - ✅ Scadenzario tab "Permute" con badge colorati (Da Pagare/In Scadenza/In Ritardo)
+  - ✅ Alert automatico per rate scadute (integrato nel cron job)
+  - ✅ Testing agent: 100% pass rate (8/8 backend + UI)
 - [x] **Feature: Alert Intelligenti Automatici** - COMPLETATO 2026-03-11
   - ✅ Budget cantiere > 80% → Alert ALTA PRIORITÀ "Budget quasi esaurito"
   - ✅ Fattura non pagata > 30 giorni → Alert ALTA PRIORITÀ "Cliente in ritardo"
