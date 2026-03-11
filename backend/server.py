@@ -834,8 +834,9 @@ class FatturaAcquistoLineItem(BaseModel):
     quantity: float
     unit_price: float
     unit: str = "pz"
-    destination_type: str = "cantiere"  # "cantiere" o "magazzino"
-    destination_id: str  # ID del cantiere o magazzino
+    destination_type: Optional[str] = "cantiere"  # "cantiere" o "magazzino"
+    destination_id: Optional[str] = None  # ID del cantiere o magazzino
+    destinations: Optional[List[dict]] = None  # Alternative: array of destinations
 
 class FatturaAcquistoCreate(BaseModel):
     fornitore_id: str
