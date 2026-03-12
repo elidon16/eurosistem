@@ -52,7 +52,7 @@ const AIAssistantPage = () => {
         // Add welcome message
         setMessages([{
           role: 'assistant',
-          content: `Ciao ${user?.full_name || user?.username}! 👋\n\nSono l'assistente IA di EURO SISTEM. Posso aiutarti con:\n\n• 📊 **Analisi finanziaria** - margini, costi, previsioni\n• 🏗️ **Gestione cantieri** - stato avanzamento, problemi\n• 📦 **Fornitori** - confronto prezzi, suggerimenti\n• 💡 **Consigli** - ottimizzazioni e miglioramenti\n\nCosa posso fare per te oggi?`,
+          content: `Përshëndetje ${user?.full_name || user?.username}! 👋\n\nJam asistenti IA i EURO SISTEM. Mund t'ju ndihmoj me:\n\n• 📊 **Analiza financiare** - marzhe, kosto, parashikime\n• 🏗️ **Menaxhimi i kantiereve** - gjendja e progresit, problemet\n• 📦 **Furnitorët** - krahasimi i çmimeve, sugjerime\n• 💡 **Këshilla** - optimizime dhe përmirësime\n\nÇfarë mund të bëj për ju sot?`,
           timestamp: new Date().toISOString()
         }]);
       }
@@ -130,10 +130,10 @@ const AIAssistantPage = () => {
   };
 
   const quickActions = [
-    { label: "📊 Analisi finanziaria", prompt: "Fammi un'analisi finanziaria completa dell'azienda" },
-    { label: "🏗️ Stato cantieri", prompt: "Qual è lo stato attuale dei cantieri? Ci sono ritardi?" },
-    { label: "💰 Margini e profitti", prompt: "Come sono i margini? Dove possiamo migliorare?" },
-    { label: "📦 Analisi fornitori", prompt: "Quali fornitori convengono di più? Ci sono alternative?" },
+    { label: "📊 Analiza financiare", prompt: "Bëj një analizë financiare të plotë të kompanisë" },
+    { label: "🏗️ Gjendja e kantiereve", prompt: "Cila është gjendja aktuale e kantiereve? Ka vonesa?" },
+    { label: "💰 Marzhet dhe fitimet", prompt: "Si janë marzhet? Ku mund të përmirësohemi?" },
+    { label: "📦 Analiza e furnitorëve", prompt: "Analizo furnitorët tanë. Ka çmime më të mira?" },
   ];
 
   return (

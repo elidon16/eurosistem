@@ -303,7 +303,7 @@ const SettingsPage = () => {
         <h1 className="font-barlow text-2xl font-bold text-slate-800 dark:text-white uppercase tracking-tight">
           {t('settings')}
         </h1>
-        <p className="font-manrope text-slate-500">Configurazione applicazione</p>
+        <p className="font-manrope text-slate-500">Konfigurimi i aplikacionit</p>
       </div>
 
       <Tabs defaultValue="appearance" className="w-full">
@@ -1034,7 +1034,7 @@ const SettingsPage = () => {
         <CardHeader>
           <CardTitle className="font-barlow text-lg uppercase tracking-tight flex items-center gap-2">
             <Settings className="w-5 h-5 text-slate-500" />
-            Informazioni App
+            Informacione të Aplikacionit
           </CardTitle>
         </CardHeader>
         <CardContent>

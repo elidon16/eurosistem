@@ -70,7 +70,7 @@ const ProductsPage = () => {
       setFormData({...formData, category: categoryName});
       setNewCategoryName('');
       setShowNewCategoryDialog(false);
-      toast.success('Categoria aggiunta');
+      toast.success('Kategoria u shtua');
     } catch (err) {
       // If backend doesn't support it, just add locally
       if (!categories.includes(categoryName)) {
@@ -79,7 +79,7 @@ const ProductsPage = () => {
       setFormData({...formData, category: categoryName});
       setNewCategoryName('');
       setShowNewCategoryDialog(false);
-      toast.success('Categoria aggiunta');
+      toast.success('Kategoria u shtua');
     }
   };
 
@@ -147,14 +147,14 @@ const ProductsPage = () => {
           <h1 className="font-barlow text-2xl font-bold text-slate-800 dark:text-white uppercase tracking-tight">
             {t('products')}
           </h1>
-          <p className="font-manrope text-slate-500">{products.length} prodotti nel catalogo</p>
+          <p className="font-manrope text-slate-500">{products.length} produkte në katalog</p>
         </div>
         
         <Dialog open={showNewDialog} onOpenChange={setShowNewDialog}>
           <DialogTrigger asChild>
             <Button className="bg-brand-blue hover:bg-brand-blue/90 font-barlow uppercase tracking-wide" data-testid="new-product-btn">
               <Plus className="w-4 h-4 mr-2" />
-              Nuovo Prodotto
+              Produkt i Ri
             </Button>
           </DialogTrigger>
           <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
@@ -163,7 +163,7 @@ const ProductsPage = () => {
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4 pt-4">
               <div>
-                <Label>Nome Prodotto *</Label>
+                <Label>Emri i Produktit *</Label>
                 <Input
                   value={formData.name}
                   onChange={(e) => setFormData({...formData, name: e.target.value})}
@@ -174,7 +174,7 @@ const ProductsPage = () => {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label>Codice</Label>
+                  <Label>Kodi</Label>
                   <Input
                     value={formData.code}
                     onChange={(e) => setFormData({...formData, code: e.target.value})}
@@ -222,7 +222,7 @@ const ProductsPage = () => {
                 </div>
               </div>
               <div>
-                <Label>Categoria</Label>
+                <Label>Kategoria</Label>
                 <div className="flex gap-2">
                   <Select value={formData.category} onValueChange={(v) => setFormData({...formData, category: v})}>
                     <SelectTrigger className="flex-1">
@@ -247,22 +247,22 @@ const ProductsPage = () => {
                 </div>
               </div>
 
-              {/* Dialog Nuova Categoria */}
+              {/* Dialog Kategori e Re */}
               <Dialog open={showNewCategoryDialog} onOpenChange={setShowNewCategoryDialog}>
                 <DialogContent className="sm:max-w-sm">
                   <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
                       <FolderPlus className="w-5 h-5 text-brand-orange" />
-                      Nuova Categoria
+                      Kategori e Re
                     </DialogTitle>
                   </DialogHeader>
                   <div className="space-y-4 pt-2">
                     <div>
-                      <Label>Nome Categoria</Label>
+                      <Label>Emri i Kategorisë</Label>
                       <Input
                         value={newCategoryName}
                         onChange={(e) => setNewCategoryName(e.target.value)}
-                        placeholder="es. Cavi, Interruttori..."
+                        placeholder="p.sh. Kabllo, Çelësa..."
                         onKeyDown={(e) => e.key === 'Enter' && handleAddCategory()}
                         data-testid="new-category-input"
                       />
@@ -307,7 +307,7 @@ const ProductsPage = () => {
         </div>
         <Select value={categoryFilter} onValueChange={setCategoryFilter}>
           <SelectTrigger className="w-full md:w-48">
-            <SelectValue placeholder="Categoria" />
+            <SelectValue placeholder="Kategoria" />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tutte le categorie</SelectItem>
@@ -325,9 +325,9 @@ const ProductsPage = () => {
             <table className="w-full">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
-                  <th className="text-left py-3 px-4 font-barlow uppercase text-xs text-slate-500">Prodotto</th>
-                  <th className="text-left py-3 px-4 font-barlow uppercase text-xs text-slate-500">Codice</th>
-                  <th className="text-left py-3 px-4 font-barlow uppercase text-xs text-slate-500">Categoria</th>
+                  <th className="text-left py-3 px-4 font-barlow uppercase text-xs text-slate-500">Produkti</th>
+                  <th className="text-left py-3 px-4 font-barlow uppercase text-xs text-slate-500">Kodi</th>
+                  <th className="text-left py-3 px-4 font-barlow uppercase text-xs text-slate-500">Kategoria</th>
                   <th className="text-left py-3 px-4 font-barlow uppercase text-xs text-slate-500">Unità</th>
                   <th className="text-right py-3 px-4 font-barlow uppercase text-xs text-slate-500">Costo</th>
                   <th className="text-right py-3 px-4 font-barlow uppercase text-xs text-slate-500">Vendita</th>

@@ -64,7 +64,7 @@ const FeedbackPage = () => {
         <h1 className="font-barlow text-2xl font-bold text-slate-800 dark:text-white uppercase tracking-tight">
           {t('feedback')}
         </h1>
-        <p className="font-manrope text-slate-500">{feedbacks.length} feedback anonimi ricevuti</p>
+        <p className="font-manrope text-slate-500">{feedbacks.length} përshtypje anonime të marra</p>
       </div>
 
       {/* Info Card */}
@@ -73,7 +73,7 @@ const FeedbackPage = () => {
           <div className="flex items-center gap-3">
             <User className="w-5 h-5 text-purple-500" />
             <p className="font-manrope text-purple-600 dark:text-purple-400">
-              Tutti i feedback sono anonimi. Non è possibile identificare chi li ha inviati.
+              Të gjitha përshtypjet janë anonime. Nuk është e mundur të identifikohet kush i ka dërguar.
             </p>
           </div>
         </CardContent>
@@ -121,7 +121,7 @@ const FeedbackPage = () => {
             <CardContent className="p-12 text-center">
               <MessageSquare className="w-16 h-16 mx-auto text-slate-300 dark:text-slate-600 mb-4" />
               <p className="text-slate-500">Asnjë përshtypje e marrë</p>
-              <p className="text-sm text-slate-400 mt-2">I feedback anonimi degli operai appariranno qui</p>
+              <p className="text-sm text-slate-400 mt-2">Përshtypjet anonime të punëtorëve do të shfaqen këtu</p>
             </CardContent>
           </Card>
         )}

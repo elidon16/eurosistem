@@ -371,26 +371,25 @@ const PreventiviPage = () => {
   return (
     <div className="space-y-6" data-testid="preventivi-page">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-manrope font-bold text-slate-900 dark:text-white">
+          <h1 className="text-2xl sm:text-3xl font-manrope font-bold text-slate-900 dark:text-white">
             {t('preventivi')}
           </h1>
           <p className="text-slate-500">{preventivi.length} {t('total')}</p>
         </div>
         {canEditFinances && (
-          <div className="flex gap-2">
+          <div className="flex gap-2 w-full sm:w-auto">
             <Button 
               onClick={() => { resetAIDialog(); setShowAIDialog(true); }} 
-              className="bg-gradient-to-r from-purple-500 to-blue-600 hover:from-purple-600 hover:to-blue-700"
+              className="bg-gradient-to-r from-purple-500 to-blue-600 hover:from-purple-600 hover:to-blue-700 flex-1 sm:flex-none"
               data-testid="ai-generate-btn"
             >
               <Sparkles className="w-4 h-4 mr-2" />
               {t('generate_with_ai')}
             </Button>
-            <Button onClick={() => setShowNewDialog(true)} className="bg-brand-orange hover:bg-brand-orange/90" data-testid="new-preventivo-btn">
+            <Button onClick={() => setShowNewDialog(true)} className="bg-brand-orange hover:bg-brand-orange/90 flex-1 sm:flex-none" data-testid="new-preventivo-btn">
               <Plus className="w-4 h-4 mr-2" />
-              {t('new_preventivo')}
             </Button>
           </div>
         )}

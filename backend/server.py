@@ -2161,8 +2161,8 @@ async def create_materiale_request(data: MaterialeRequest, user: dict = Depends(
     # Create notification for supervisors and dirigenti
     await create_notification_for_roles(
         ["dirigente", "supervisor", "finanze"],
-        "Richiesta Materiale",
-        f"Nuovo materiale richiesto per {cantiere['name']}: {data.product_name} (da {user['full_name']})",
+        "Kërkesë Materiali",
+        f"Material i ri i kërkuar për {cantiere['name']}: {data.product_name} (nga {user['full_name']})",
         "materiale",
         cantiere_id=data.cantiere_id,
         cantiere_name=cantiere['name']
@@ -5614,8 +5614,8 @@ async def run_intelligent_alerts_check(user: dict = Depends(require_role("dirige
                 notification = {
                     "id": str(uuid.uuid4()),
                     "user_id": d["id"],
-                    "title": f"⚠️ {len(high_priority)} Alert Urgenti",
-                    "message": f"Ci sono {len(high_priority)} alert ad alta priorità che richiedono attenzione",
+                    "title": f"⚠️ {len(high_priority)} Alerte Urgjente",
+                    "message": f"Ka {len(high_priority)} alerte me prioritet të lartë që kërkojnë vëmendje",
                     "type": "alert_summary",
                     "read": False,
                     "created_at": datetime.now(timezone.utc).isoformat()

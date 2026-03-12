@@ -52,7 +52,7 @@ const ScadenzarioPage = () => {
         <h1 className="font-barlow text-2xl font-bold text-slate-800 dark:text-white uppercase tracking-tight">
           {t('scadenzario')}
         </h1>
-        <p className="font-manrope text-slate-500">Crediti, Debiti e Scadenze</p>
+        <p className="font-manrope text-slate-500">Kreditë, Debitorët dhe Afatet</p>
       </div>
 
       {/* Summary Cards */}
@@ -61,11 +61,11 @@ const ScadenzarioPage = () => {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs text-slate-500 uppercase">Da Incassare</p>
+                <p className="text-xs text-slate-500 uppercase">Për t'u Arkëtuar</p>
                 <p className="font-barlow text-2xl font-bold text-green-600">
                   €{summary.totale_crediti.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                 </p>
-                <p className="text-xs text-slate-500">{summary.num_crediti} fatture</p>
+                <p className="text-xs text-slate-500">{summary.num_crediti} fatura</p>
               </div>
               <TrendingUp className="w-8 h-8 text-green-500" />
             </div>
@@ -82,11 +82,11 @@ const ScadenzarioPage = () => {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs text-slate-500 uppercase">Da Pagare</p>
+                <p className="text-xs text-slate-500 uppercase">Për t'u Paguar</p>
                 <p className="font-barlow text-2xl font-bold text-red-600">
                   €{summary.totale_debiti.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                 </p>
-                <p className="text-xs text-slate-500">{summary.num_debiti} fatture</p>
+                <p className="text-xs text-slate-500">{summary.num_debiti} fatura</p>
               </div>
               <TrendingDown className="w-8 h-8 text-red-500" />
             </div>
@@ -103,11 +103,11 @@ const ScadenzarioPage = () => {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs text-slate-500 uppercase">Stipendi</p>
+                <p className="text-xs text-slate-500 uppercase">Pagat</p>
                 <p className="font-barlow text-2xl font-bold text-amber-600">
                   €{summary.totale_stipendi.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                 </p>
-                <p className="text-xs text-slate-500">{summary.num_stipendi} buste paga</p>
+                <p className="text-xs text-slate-500">{summary.num_stipendi} fletëpaga</p>
               </div>
               <Users className="w-8 h-8 text-amber-500" />
             </div>
@@ -118,11 +118,11 @@ const ScadenzarioPage = () => {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs text-slate-500 uppercase">Saldo Previsionale</p>
+                <p className="text-xs text-slate-500 uppercase">Bilanci Parashikues</p>
                 <p className={`font-barlow text-2xl font-bold ${summary.saldo_previsionale >= 0 ? 'text-blue-600' : 'text-red-600'}`}>
                   €{summary.saldo_previsionale.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                 </p>
-                <p className="text-xs text-slate-500">Crediti - Debiti - Stipendi</p>
+                <p className="text-xs text-slate-500">Kreditë - Debitorë - Pagat</p>
               </div>
               <Euro className="w-8 h-8 text-blue-500" />
             </div>
@@ -135,15 +135,15 @@ const ScadenzarioPage = () => {
         <TabsList className="grid w-full grid-cols-4 mb-4">
           <TabsTrigger value="crediti" className="font-barlow uppercase">
             <TrendingUp className="w-4 h-4 mr-2" />
-            Crediti ({crediti.length})
+            Kreditë ({crediti.length})
           </TabsTrigger>
           <TabsTrigger value="debiti" className="font-barlow uppercase">
             <TrendingDown className="w-4 h-4 mr-2" />
-            Debiti ({debiti.length})
+            Debitorë ({debiti.length})
           </TabsTrigger>
           <TabsTrigger value="stipendi" className="font-barlow uppercase">
             <Users className="w-4 h-4 mr-2" />
-            Stipendi ({stipendi.length})
+            Pagat ({stipendi.length})
           </TabsTrigger>
           <TabsTrigger value="permute" className="font-barlow uppercase">
             <Home className="w-4 h-4 mr-2" />
@@ -156,7 +156,7 @@ const ScadenzarioPage = () => {
           <Card className="bg-white dark:bg-slate-900">
             <CardHeader>
               <CardTitle className="font-barlow uppercase text-green-600">
-                Fatture da Incassare
+                Faturat për t'u Arkëtuar
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -213,7 +213,7 @@ const ScadenzarioPage = () => {
           <Card className="bg-white dark:bg-slate-900">
             <CardHeader>
               <CardTitle className="font-barlow uppercase text-red-600">
-                Fatture da Pagare
+                Faturat për t'u Paguar
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -267,7 +267,7 @@ const ScadenzarioPage = () => {
           <Card className="bg-white dark:bg-slate-900">
             <CardHeader>
               <CardTitle className="font-barlow uppercase text-amber-600">
-                Stipendi da Pagare
+                Pagat për t'u Paguar
               </CardTitle>
             </CardHeader>
             <CardContent>
