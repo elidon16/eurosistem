@@ -22,7 +22,7 @@ import InvoicesPage from "./pages/InvoicesPage";
 import ChatPage from "./pages/ChatPage";
 import AlertsPage from "./pages/AlertsPage";
 import AssignmentsPage from "./pages/AssignmentsPage";
-import ShpenzimeAdministrativePage from "./pages/ShpenzimeAdministrativePage";
+import SpeseAmministrativePage from "./pages/SpeseAmministrativePage";
 import CostReportPage from "./pages/CostReportPage";
 import NotificationsPage from "./pages/NotificationsPage";
 import PayrollPage from "./pages/PayrollPage";
@@ -160,7 +160,7 @@ function AppRoutes() {
       
       <Route path="/fixed-costs" element={
         <ProtectedRoute allowedRoles={['dirigente', 'finanze']}>
-          <ShpenzimeAdministrativePage />
+          <SpeseAmministrativePage />
         </ProtectedRoute>
       } />
       

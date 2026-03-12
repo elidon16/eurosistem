@@ -4520,6 +4520,31 @@ class FixedCostResponse(BaseModel):
     notes: Optional[str] = None
     created_at: str
 
+# ============ NEW: SPESE AMMINISTRATIVE (Variable Monthly Expenses) ============
+
+class SpesaAmministrativaCreate(BaseModel):
+    data: str  # Data esatta della spesa (YYYY-MM-DD)
+    categoria: str  # Qira, Sigurime, Tatime, Tjera
+    descrizione: str
+    importo: float
+    valuta: str = "EUR"  # EUR o ALL (LEK)
+    mese: int  # 1-12
+    anno: int  # es. 2026
+    note: Optional[str] = None
+
+class SpesaAmministrativaResponse(BaseModel):
+    id: str
+    data: str
+    categoria: str
+    descrizione: str
+    importo: float
+    valuta: str
+    mese: int
+    anno: int
+    note: Optional[str] = None
+    created_at: str
+    created_by: Optional[str] = None
+
 # ============ COST CATEGORIES ============
 
 @api_router.get("/cost-categories")
@@ -4608,6 +4633,254 @@ async def delete_fixed_cost(cost_id: str, user: dict = Depends(require_role("dir
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Costo non trovato")
     return {"message": "Eliminato"}
+
+# ============ SPESE AMMINISTRATIVE (Variable Monthly Expenses) ============
+
+@api_router.get("/spese-amministrative")
+async def get_spese_amministrative(
+    mese: Optional[int] = None,
+    anno: Optional[int] = None,
+    categoria: Optional[str] = None,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Get administrative expenses with optional filters"""
+    query = {}
+    if mese:
+        query["mese"] = mese
+    if anno:
+        query["anno"] = anno
+    if categoria:
+        query["categoria"] = categoria
+    
+    spese = await db.spese_amministrative.find(query, {"_id": 0}).sort([("anno", -1), ("mese", -1), ("data", -1)]).to_list(1000)
+    return spese
+
+@api_router.post("/spese-amministrative")
+async def create_spesa_amministrativa(data: SpesaAmministrativaCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Create a new administrative expense"""
+    new_spesa = {
+        "id": str(uuid.uuid4()),
+        "data": data.data,
+        "categoria": data.categoria,
+        "descrizione": data.descrizione,
+        "importo": data.importo,
+        "valuta": data.valuta,
+        "mese": data.mese,
+        "anno": data.anno,
+        "note": data.note,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_by": user["id"]
+    }
+    await db.spese_amministrative.insert_one(new_spesa)
+    return SpesaAmministrativaResponse(**new_spesa)
+
+@api_router.put("/spese-amministrative/{spesa_id}")
+async def update_spesa_amministrativa(spesa_id: str, data: SpesaAmministrativaCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Update an administrative expense"""
+    update_data = {
+        "data": data.data,
+        "categoria": data.categoria,
+        "descrizione": data.descrizione,
+        "importo": data.importo,
+        "valuta": data.valuta,
+        "mese": data.mese,
+        "anno": data.anno,
+        "note": data.note
+    }
+    result = await db.spese_amministrative.update_one({"id": spesa_id}, {"$set": update_data})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Spesa non trovata")
+    updated = await db.spese_amministrative.find_one({"id": spesa_id}, {"_id": 0})
+    return SpesaAmministrativaResponse(**updated)
+
+@api_router.delete("/spese-amministrative/{spesa_id}")
+async def delete_spesa_amministrativa(spesa_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Delete an administrative expense"""
+    result = await db.spese_amministrative.delete_one({"id": spesa_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Spesa non trovata")
+    return {"message": "Spesa eliminata"}
+
+@api_router.get("/spese-amministrative/report/mensile")
+async def get_report_mensile_spese(mese: int, anno: int, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Get monthly report of administrative expenses grouped by category"""
+    LEK_TO_EUR = 100
+    
+    spese = await db.spese_amministrative.find({"mese": mese, "anno": anno}, {"_id": 0}).to_list(1000)
+    
+    # Group by category and convert to EUR
+    categorie = {}
+    totale_eur = 0
+    
+    for s in spese:
+        cat = s["categoria"]
+        importo = s["importo"]
+        valuta = s["valuta"]
+        
+        # Convert to EUR if needed
+        importo_eur = importo / LEK_TO_EUR if valuta in ["ALL", "LEK"] else importo
+        
+        if cat not in categorie:
+            categorie[cat] = {"spese": [], "totale_eur": 0}
+        
+        categorie[cat]["spese"].append({**s, "importo_eur": importo_eur})
+        categorie[cat]["totale_eur"] += importo_eur
+        totale_eur += importo_eur
+    
+    return {
+        "mese": mese,
+        "anno": anno,
+        "categorie": categorie,
+        "totale_mese_eur": totale_eur,
+        "num_spese": len(spese)
+    }
+
+@api_router.get("/spese-amministrative/report/annuale")
+async def get_report_annuale_spese(anno: int, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Get annual report with month-by-month comparison"""
+    LEK_TO_EUR = 100
+    
+    spese = await db.spese_amministrative.find({"anno": anno}, {"_id": 0}).to_list(5000)
+    
+    # Initialize all months and categories
+    categorie_list = ["Qira", "Sigurime", "Tatime", "Tjera"]
+    mesi = {i: {cat: 0 for cat in categorie_list} for i in range(1, 13)}
+    totali_mese = {i: 0 for i in range(1, 13)}
+    totali_categoria = {cat: 0 for cat in categorie_list}
+    
+    for s in spese:
+        mese = s["mese"]
+        cat = s["categoria"]
+        importo = s["importo"]
+        valuta = s["valuta"]
+        
+        # Convert to EUR if needed
+        importo_eur = importo / LEK_TO_EUR if valuta in ["ALL", "LEK"] else importo
+        
+        if cat in mesi[mese]:
+            mesi[mese][cat] += importo_eur
+            totali_mese[mese] += importo_eur
+            totali_categoria[cat] += importo_eur
+    
+    return {
+        "anno": anno,
+        "mesi": mesi,
+        "totali_mese": totali_mese,
+        "totali_categoria": totali_categoria,
+        "totale_anno": sum(totali_mese.values()),
+        "categorie": categorie_list
+    }
+
+@api_router.get("/spese-amministrative/report/categoria")
+async def get_report_categoria_spese(categoria: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Get historical report for a specific category"""
+    LEK_TO_EUR = 100
+    
+    spese = await db.spese_amministrative.find({"categoria": categoria}, {"_id": 0}).sort([("anno", -1), ("mese", -1)]).to_list(2000)
+    
+    # Group by year-month
+    per_periodo = {}
+    for s in spese:
+        key = f"{s['anno']}-{str(s['mese']).zfill(2)}"
+        importo = s["importo"]
+        valuta = s["valuta"]
+        importo_eur = importo / LEK_TO_EUR if valuta in ["ALL", "LEK"] else importo
+        
+        if key not in per_periodo:
+            per_periodo[key] = {"spese": [], "totale_eur": 0}
+        
+        per_periodo[key]["spese"].append({**s, "importo_eur": importo_eur})
+        per_periodo[key]["totale_eur"] += importo_eur
+    
+    return {
+        "categoria": categoria,
+        "periodi": per_periodo,
+        "totale_storico": sum(p["totale_eur"] for p in per_periodo.values())
+    }
+
+@api_router.get("/spese-amministrative/dashboard")
+async def get_dashboard_spese(user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Get dashboard data: current month, previous month comparison, last 6 months by category"""
+    LEK_TO_EUR = 100
+    now = datetime.now(timezone.utc)
+    current_month = now.month
+    current_year = now.year
+    
+    # Previous month
+    if current_month == 1:
+        prev_month = 12
+        prev_year = current_year - 1
+    else:
+        prev_month = current_month - 1
+        prev_year = current_year
+    
+    # Get current month expenses
+    spese_current = await db.spese_amministrative.find({"mese": current_month, "anno": current_year}, {"_id": 0}).to_list(500)
+    totale_current = sum(
+        s["importo"] / LEK_TO_EUR if s["valuta"] in ["ALL", "LEK"] else s["importo"]
+        for s in spese_current
+    )
+    
+    # Get previous month expenses
+    spese_prev = await db.spese_amministrative.find({"mese": prev_month, "anno": prev_year}, {"_id": 0}).to_list(500)
+    totale_prev = sum(
+        s["importo"] / LEK_TO_EUR if s["valuta"] in ["ALL", "LEK"] else s["importo"]
+        for s in spese_prev
+    )
+    
+    # Calculate variation
+    if totale_prev > 0:
+        variazione_percent = ((totale_current - totale_prev) / totale_prev) * 100
+    else:
+        variazione_percent = 100 if totale_current > 0 else 0
+    
+    # Last 6 months by category
+    categorie_list = ["Qira", "Sigurime", "Tatime", "Tjera"]
+    ultimi_6_mesi = []
+    
+    for i in range(6):
+        m = current_month - i
+        y = current_year
+        if m <= 0:
+            m += 12
+            y -= 1
+        
+        spese_mese = await db.spese_amministrative.find({"mese": m, "anno": y}, {"_id": 0}).to_list(500)
+        
+        per_categoria = {cat: 0 for cat in categorie_list}
+        for s in spese_mese:
+            cat = s["categoria"]
+            importo = s["importo"]
+            valuta = s["valuta"]
+            importo_eur = importo / LEK_TO_EUR if valuta in ["ALL", "LEK"] else importo
+            if cat in per_categoria:
+                per_categoria[cat] += importo_eur
+        
+        ultimi_6_mesi.append({
+            "mese": m,
+            "anno": y,
+            "label": f"{m}/{y}",
+            "per_categoria": per_categoria,
+            "totale": sum(per_categoria.values())
+        })
+    
+    return {
+        "mese_corrente": {
+            "mese": current_month,
+            "anno": current_year,
+            "totale_eur": totale_current,
+            "num_spese": len(spese_current)
+        },
+        "mese_precedente": {
+            "mese": prev_month,
+            "anno": prev_year,
+            "totale_eur": totale_prev,
+            "num_spese": len(spese_prev)
+        },
+        "variazione_percent": variazione_percent,
+        "ultimi_6_mesi": list(reversed(ultimi_6_mesi)),
+        "categorie": categorie_list
+    }
 
 # ============ COST REPORTS ============
 
