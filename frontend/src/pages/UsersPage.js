@@ -232,6 +232,12 @@ const UsersPage = () => {
                           (statusFilter === 'active' && u.active !== false) ||
                           (statusFilter === 'inactive' && u.active === false);
     return matchesSearch && matchesRole && matchesStatus;
+  }).sort((a, b) => {
+    // Utenti inattivi in fondo alla lista
+    if (a.active === false && b.active !== false) return 1;
+    if (a.active !== false && b.active === false) return -1;
+    // Poi ordina alfabeticamente per nome
+    return a.full_name.localeCompare(b.full_name);
   });
 
   if (loading) {
