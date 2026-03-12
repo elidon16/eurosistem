@@ -18,11 +18,11 @@ import { toast } from 'sonner';
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const STATI_VARIANTE = [
-  { value: 'bozza', label: 'Bozza', color: 'bg-slate-500/10 text-slate-500' },
-  { value: 'in_attesa', label: 'In Attesa Firma', color: 'bg-amber-500/10 text-amber-600' },
-  { value: 'approvata', label: 'Approvata', color: 'bg-emerald-500/10 text-emerald-500' },
-  { value: 'rifiutata', label: 'Rifiutata', color: 'bg-red-500/10 text-red-500' },
-  { value: 'eseguita', label: 'Eseguita/Fatturata', color: 'bg-brand-blue/10 text-brand-blue' },
+  { value: 'bozza', label: 'Bozë', color: 'bg-slate-500/10 text-slate-500' },
+  { value: 'in_attesa', label: 'Në Pritje Firme', color: 'bg-amber-500/10 text-amber-600' },
+  { value: 'approvata', label: 'E Miratuar', color: 'bg-emerald-500/10 text-emerald-500' },
+  { value: 'rifiutata', label: 'E Refuzuar', color: 'bg-red-500/10 text-red-500' },
+  { value: 'eseguita', label: 'E Ekzekutuar/Faturuar', color: 'bg-brand-blue/10 text-brand-blue' },
 ];
 
 const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) => {
@@ -309,7 +309,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
             <CardContent className="p-4">
-              <p className="text-xs text-slate-500 uppercase">Budget Contratto</p>
+              <p className="text-xs text-slate-500 uppercase">Buxheti i Kontratës</p>
               <p className="text-xl font-bold text-slate-800 dark:text-white">
                 €{summary.budget_contratto?.toLocaleString('sq-AL', { minimumFractionDigits: 2 }) || '0.00'}
               </p>
@@ -317,25 +317,25 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
           </Card>
           <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
             <CardContent className="p-4">
-              <p className="text-xs text-slate-500 uppercase">Varianti Approvate</p>
+              <p className="text-xs text-slate-500 uppercase">Variante të Miratuara</p>
               <p className="text-xl font-bold text-emerald-500">
                 +€{summary.totale_varianti_approvate?.toLocaleString('sq-AL', { minimumFractionDigits: 2 }) || '0.00'}
               </p>
-              <p className="text-xs text-slate-400">{summary.num_approvate || 0} varianti</p>
+              <p className="text-xs text-slate-400">{summary.num_approvate || 0} variante</p>
             </CardContent>
           </Card>
           <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
             <CardContent className="p-4">
-              <p className="text-xs text-slate-500 uppercase">In Attesa Firma</p>
+              <p className="text-xs text-slate-500 uppercase">Në Pritje të Firmës</p>
               <p className="text-xl font-bold text-amber-500">
                 €{summary.totale_varianti_in_attesa?.toLocaleString('sq-AL', { minimumFractionDigits: 2 }) || '0.00'}
               </p>
-              <p className="text-xs text-slate-400">{summary.num_in_attesa || 0} varianti</p>
+              <p className="text-xs text-slate-400">{summary.num_in_attesa || 0} variante</p>
             </CardContent>
           </Card>
           <Card className="bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 rounded-sm">
             <CardContent className="p-4">
-              <p className="text-xs text-emerald-600 uppercase font-bold">Totale Complessivo</p>
+              <p className="text-xs text-emerald-600 uppercase font-bold">Totali i Përgjithshëm</p>
               <p className="text-xl font-bold text-emerald-600">
                 €{summary.totale_complessivo?.toLocaleString('sq-AL', { minimumFractionDigits: 2 }) || '0.00'}
               </p>
@@ -347,12 +347,12 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
       {/* Header with Add button */}
       <div className="flex items-center justify-between">
         <h3 className="font-barlow text-lg font-bold uppercase text-slate-800 dark:text-white">
-          Varianti / Lavori Extra
+          Variante / Punë Shtesë
         </h3>
         {canEdit && (
           <Button onClick={() => setShowDialog(true)} className="bg-brand-blue hover:bg-brand-blue/90" data-testid="add-variante-btn">
             <Plus className="w-4 h-4 mr-2" />
-            Nuova Variante
+            Variant i Ri
           </Button>
         )}
       </div>
@@ -366,7 +366,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
             {canEdit && (
               <Button onClick={() => setShowDialog(true)} variant="outline" className="mt-4">
                 <Plus className="w-4 h-4 mr-2" />
-                Crea prima variante
+                Krijo variantin e parë
               </Button>
             )}
           </CardContent>
@@ -384,7 +384,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
                     {v.firma_cliente_base64 && (
                       <Badge className="bg-brand-blue/10 text-brand-blue border-brand-blue/30">
                         <FileSignature className="w-3 h-3 mr-1" />
-                        Firmata
+                        E Firmosur
                       </Badge>
                     )}
                   </div>
@@ -409,7 +409,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
                       <div>
                         <h5 className="text-sm font-medium mb-2 flex items-center gap-2">
                           <Package className="w-4 h-4 text-brand-blue" />
-                          Materiali (costo + {v.markup_percentuale}% ricarico)
+                          Materialet (kosto + {v.markup_percentuale}% shtesë)
                         </h5>
                         <div className="bg-slate-50 dark:bg-slate-800 rounded p-2 text-sm">
                           {v.materiali.map((m, idx) => (
@@ -430,7 +430,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
                       <div>
                         <h5 className="text-sm font-medium mb-2 flex items-center gap-2">
                           <Clock className="w-4 h-4 text-amber-500" />
-                          Manodopera
+                          Puna Dorë
                         </h5>
                         <div className="bg-slate-50 dark:bg-slate-800 rounded p-2 text-sm">
                           {v.ore_lavoro.map((o, idx) => (
@@ -446,20 +446,20 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
                     {/* Totals */}
                     <div className="bg-emerald-50 dark:bg-emerald-900/20 rounded p-3">
                       <div className="grid grid-cols-2 gap-2 text-sm">
-                        <span>Subtotale:</span>
+                        <span>Nëntotali:</span>
                         <span className="text-right font-mono">€{v.subtotale?.toFixed(2)}</span>
                         
                         {v.ritenuta_garanzia > 0 && (
                           <>
-                            <span className="text-amber-600">Ritenuta garanzia ({v.ritenuta_garanzia_percentuale}%):</span>
+                            <span className="text-amber-600">Mbajtje garancie ({v.ritenuta_garanzia_percentuale}%):</span>
                             <span className="text-right font-mono text-amber-600">-€{v.ritenuta_garanzia?.toFixed(2)}</span>
                           </>
                         )}
                         
-                        <span className="font-bold text-emerald-600">TOTALE CLIENTE:</span>
+                        <span className="font-bold text-emerald-600">TOTALI KLIENTIT:</span>
                         <span className="text-right font-mono font-bold text-emerald-600">€{v.totale_cliente?.toFixed(2)}</span>
                         
-                        <span className="text-slate-500">Margine:</span>
+                        <span className="text-slate-500">Marzhi:</span>
                         <span className="text-right font-mono text-slate-500">€{v.margine?.toFixed(2)}</span>
                       </div>
                     </div>
@@ -467,8 +467,8 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
                     {/* Signature preview */}
                     {v.firma_cliente_base64 && (
                       <div className="border border-brand-blue/30 rounded p-3">
-                        <p className="text-xs text-brand-blue mb-2">Firmato da: {v.firma_cliente_nome}</p>
-                        <img src={v.firma_cliente_base64} alt="Firma cliente" className="max-h-20" />
+                        <p className="text-xs text-brand-blue mb-2">Firmosur nga: {v.firma_cliente_nome}</p>
+                        <img src={v.firma_cliente_base64} alt="Firma e klientit" className="max-h-20" />
                         <p className="text-xs text-slate-400 mt-1">
                           Data: {new Date(v.firma_cliente_data).toLocaleString('sq-AL')}
                         </p>
@@ -480,18 +480,18 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
                       {v.stato === 'in_attesa' && !v.firma_cliente_base64 && (
                         <Button size="sm" onClick={() => openFirmaDialog(v)} className="bg-brand-blue hover:bg-brand-blue/90">
                           <PenTool className="w-4 h-4 mr-2" />
-                          Firma Cliente
+                          Firma e Klientit
                         </Button>
                       )}
                       {(v.stato === 'approvata' || v.firma_cliente_base64) && v.stato !== 'eseguita' && (
                         <Button size="sm" onClick={() => generaFattura(v.id)} className="bg-emerald-500 hover:bg-emerald-600">
                           <Receipt className="w-4 h-4 mr-2" />
-                          Genera Fattura
+                          Gjenero Faturë
                         </Button>
                       )}
                       {v.stato === 'bozza' && (
                         <Button size="sm" variant="outline" onClick={() => handleUpdateStato(v.id, 'in_attesa')}>
-                          Invia per Firma
+                          Dërgo për Firmë
                         </Button>
                       )}
                       {canEdit && v.stato !== 'eseguita' && (
@@ -514,7 +514,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <FileText className="w-5 h-5 text-brand-blue" />
-              Nuova Variante - Lavoro Extra
+              Variant i Ri - Punë Shtesë
             </DialogTitle>
           </DialogHeader>
           
@@ -522,7 +522,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
             {/* Basic info */}
             <div className="grid grid-cols-2 gap-4">
               <div className="col-span-2">
-                <Label>Titolo *</Label>
+                <Label>Titulli *</Label>
                 <Input 
                   value={formData.titolo}
                   onChange={(e) => setFormData({...formData, titolo: e.target.value})}
@@ -531,7 +531,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
                 />
               </div>
               <div className="col-span-2">
-                <Label>Descrizione</Label>
+                <Label>Përshkrimi</Label>
                 <Textarea 
                   value={formData.descrizione}
                   onChange={(e) => setFormData({...formData, descrizione: e.target.value})}
@@ -540,7 +540,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
                 />
               </div>
               <div>
-                <Label>Ricarico Materiali (%)</Label>
+                <Label>Shtesë Materiale (%)</Label>
                 <Input 
                   type="number"
                   value={formData.markup_percentuale}
@@ -548,7 +548,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
                 />
               </div>
               <div>
-                <Label>Ritenuta Garanzia (%)</Label>
+                <Label>Mbajtje Garancie (%)</Label>
                 <Input 
                   type="number"
                   value={formData.ritenuta_garanzia_percentuale}
@@ -561,7 +561,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
             <div className="space-y-3">
               <Label className="flex items-center gap-2">
                 <Package className="w-4 h-4 text-brand-blue" />
-                Materiali
+                Materialet
               </Label>
               
               {formData.materiali.length > 0 && (
@@ -590,14 +590,14 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
                   />
                   <Input 
                     type="number"
-                    placeholder="Qtà"
+                    placeholder="Sasi"
                     value={newMateriale.quantita}
                     onChange={(e) => setNewMateriale({...newMateriale, quantita: e.target.value})}
                   />
                   <Input 
                     type="number"
                     step="0.01"
-                    placeholder="€ Costo"
+                    placeholder="€ Kosto"
                     value={newMateriale.costo_unitario}
                     onChange={(e) => setNewMateriale({...newMateriale, costo_unitario: e.target.value})}
                   />
@@ -613,7 +613,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
             <div className="space-y-3">
               <Label className="flex items-center gap-2">
                 <Clock className="w-4 h-4 text-amber-500" />
-                Manodopera
+                Puna Dorë
               </Label>
               
               {formData.ore_lavoro.length > 0 && (
@@ -635,20 +635,20 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
               <div className="p-3 bg-amber-50 dark:bg-amber-900/20 rounded space-y-2">
                 <div className="grid grid-cols-3 gap-2">
                   <Input 
-                    placeholder="Descrizione lavoro"
+                    placeholder="Përshkrimi i punës"
                     value={newOre.descrizione}
                     onChange={(e) => setNewOre({...newOre, descrizione: e.target.value})}
                   />
                   <Input 
                     type="number"
                     step="0.5"
-                    placeholder="Ore"
+                    placeholder="Orë"
                     value={newOre.ore}
                     onChange={(e) => setNewOre({...newOre, ore: e.target.value})}
                   />
                   <Input 
                     type="number"
-                    placeholder="€/ora"
+                    placeholder="€/orë"
                     value={newOre.tariffa_oraria}
                     onChange={(e) => setNewOre({...newOre, tariffa_oraria: e.target.value})}
                   />
@@ -663,23 +663,23 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
             {/* Preview totals */}
             {(formData.materiali.length > 0 || formData.ore_lavoro.length > 0) && (
               <div className="bg-emerald-50 dark:bg-emerald-900/20 rounded p-4">
-                <h4 className="font-medium text-emerald-700 mb-2">Anteprima Totali</h4>
+                <h4 className="font-medium text-emerald-700 mb-2">Parashikim i Totaleve</h4>
                 <div className="grid grid-cols-2 gap-2 text-sm">
-                  <span>Costo materiali:</span>
+                  <span>Kosto materiale:</span>
                   <span className="text-right font-mono">€{preview.costoMat.toFixed(2)}</span>
-                  <span>Prezzo materiali (+{formData.markup_percentuale}%):</span>
+                  <span>Çmim materiale (+{formData.markup_percentuale}%):</span>
                   <span className="text-right font-mono">€{preview.prezzoMatCliente.toFixed(2)}</span>
-                  <span>Manodopera:</span>
+                  <span>Puna dorë:</span>
                   <span className="text-right font-mono">€{preview.costoMano.toFixed(2)}</span>
-                  <span>Subtotale:</span>
+                  <span>Nëntotali:</span>
                   <span className="text-right font-mono">€{preview.subtotale.toFixed(2)}</span>
                   {formData.ritenuta_garanzia_percentuale > 0 && (
                     <>
-                      <span className="text-amber-600">Ritenuta ({formData.ritenuta_garanzia_percentuale}%):</span>
+                      <span className="text-amber-600">Mbajtje ({formData.ritenuta_garanzia_percentuale}%):</span>
                       <span className="text-right font-mono text-amber-600">-€{preview.ritGaranzia.toFixed(2)}</span>
                     </>
                   )}
-                  <span className="font-bold text-emerald-700">TOTALE CLIENTE:</span>
+                  <span className="font-bold text-emerald-700">TOTALI KLIENTIT:</span>
                   <span className="text-right font-mono font-bold text-emerald-700">€{preview.totaleCliente.toFixed(2)}</span>
                 </div>
               </div>
@@ -689,7 +689,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
             <div className="flex justify-end gap-3 pt-4 border-t">
               <Button variant="outline" onClick={() => setShowDialog(false)}>Anulo</Button>
               <Button onClick={handleCreateVariante} className="bg-brand-blue hover:bg-brand-blue/90" data-testid="save-variante-btn">
-                Crea Variante
+                Krijo Variant
               </Button>
             </div>
           </div>
@@ -702,7 +702,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <PenTool className="w-5 h-5 text-brand-blue" />
-              Firma Cliente
+              Firma e Klientit
             </DialogTitle>
           </DialogHeader>
           
@@ -717,17 +717,17 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
             )}
             
             <div>
-              <Label>Nome Firmatario *</Label>
+              <Label>Emri i Firmuesit *</Label>
               <Input 
                 value={firmaCliente}
                 onChange={(e) => setFirmaCliente(e.target.value)}
-                placeholder="Nome e Cognome del cliente"
+                placeholder="Emri dhe Mbiemri i klientit"
                 data-testid="firma-nome-input"
               />
             </div>
             
             <div>
-              <Label>Firma (disegna con il dito o mouse)</Label>
+              <Label>Firma (vizato me gisht ose mouse)</Label>
               <div className="border-2 border-dashed border-brand-blue/50 rounded-lg overflow-hidden">
                 <canvas
                   ref={canvasRef}
@@ -745,14 +745,14 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
               </div>
               <Button type="button" variant="ghost" size="sm" onClick={clearCanvas} className="mt-2">
                 <X className="w-4 h-4 mr-2" />
-                Cancella firma
+                Fshi firmën
               </Button>
             </div>
             
             <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded p-3">
               <p className="text-sm text-amber-700 dark:text-amber-400">
                 <AlertTriangle className="w-4 h-4 inline mr-1" />
-                Con la firma, il cliente accetta il preventivo per i lavori extra indicati.
+                Me firmën, klienti pranon preventivin për punët shtesë të treguara.
               </p>
             </div>
             
