@@ -62,8 +62,10 @@ const UsersPage = () => {
     phone: '',
     tipo_dipendente: '',
     tariffa_oraria: '',
+    tariffa_valuta: 'EUR',
     specializzazione: '',
     stipendio_mensile: '',
+    stipendio_valuta: 'EUR',
     ruolo_admin: ''
   });
 
@@ -171,7 +173,9 @@ const UsersPage = () => {
       const payload = {
         ...formData,
         tariffa_oraria: formData.tariffa_oraria ? parseFloat(formData.tariffa_oraria) : null,
-        stipendio_mensile: formData.stipendio_mensile ? parseFloat(formData.stipendio_mensile) : null
+        tariffa_valuta: formData.tariffa_valuta || 'EUR',
+        stipendio_mensile: formData.stipendio_mensile ? parseFloat(formData.stipendio_mensile) : null,
+        stipendio_valuta: formData.stipendio_valuta || 'EUR'
       };
       await axios.post(`${API}/users`, payload);
       toast.success('Përdoruesi u krijua');
@@ -179,8 +183,9 @@ const UsersPage = () => {
       setFormData({
         username: '', password: '', full_name: '',
         role: 'operaio', email: '', phone: '',
-        tipo_dipendente: '', tariffa_oraria: '', specializzazione: '',
-        stipendio_mensile: '', ruolo_admin: ''
+        tipo_dipendente: '', tariffa_oraria: '', tariffa_valuta: 'EUR',
+        specializzazione: '', stipendio_mensile: '', stipendio_valuta: 'EUR',
+        ruolo_admin: ''
       });
       fetchUsers();
     } catch (err) {
@@ -388,14 +393,26 @@ const UsersPage = () => {
               {formData.tipo_dipendente === 'teknik' && (
                 <div className="space-y-4">
                   <div>
-                    <Label>Tarifa për Orë (€/orë)</Label>
-                    <Input
-                      type="number"
-                      step="0.01"
-                      value={formData.tariffa_oraria}
-                      onChange={(e) => setFormData({...formData, tariffa_oraria: e.target.value})}
-                      placeholder="15.00"
-                    />
+                    <Label>Tarifa për Orë</Label>
+                    <div className="flex gap-2">
+                      <Input
+                        type="number"
+                        step="0.01"
+                        value={formData.tariffa_oraria}
+                        onChange={(e) => setFormData({...formData, tariffa_oraria: e.target.value})}
+                        placeholder="15.00"
+                        className="flex-1"
+                      />
+                      <Select value={formData.tariffa_valuta} onValueChange={(v) => setFormData({...formData, tariffa_valuta: v})}>
+                        <SelectTrigger className="w-24">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="EUR">EUR</SelectItem>
+                          <SelectItem value="LEK">LEK</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
                   <div>
                     <Label>Specializimi</Label>
@@ -418,14 +435,26 @@ const UsersPage = () => {
               {formData.tipo_dipendente === 'administrativ' && (
                 <div className="space-y-4">
                   <div>
-                    <Label>Paga Mujore (€/muaj)</Label>
-                    <Input
-                      type="number"
-                      step="0.01"
-                      value={formData.stipendio_mensile}
-                      onChange={(e) => setFormData({...formData, stipendio_mensile: e.target.value})}
-                      placeholder="1500.00"
-                    />
+                    <Label>Paga Mujore</Label>
+                    <div className="flex gap-2">
+                      <Input
+                        type="number"
+                        step="0.01"
+                        value={formData.stipendio_mensile}
+                        onChange={(e) => setFormData({...formData, stipendio_mensile: e.target.value})}
+                        placeholder="1500.00"
+                        className="flex-1"
+                      />
+                      <Select value={formData.stipendio_valuta} onValueChange={(v) => setFormData({...formData, stipendio_valuta: v})}>
+                        <SelectTrigger className="w-24">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="EUR">EUR</SelectItem>
+                          <SelectItem value="LEK">LEK</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
                   <div>
                     <Label>Roli Administrativ</Label>
