@@ -369,7 +369,7 @@ const PreventiviPage = () => {
   }
 
   return (
-    <div className="space-y-6" data-testid="preventivi-page">
+    <div className="space-y-6 overflow-x-hidden" data-testid="preventivi-page">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -471,31 +471,31 @@ const PreventiviPage = () => {
               }}
             >
               <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 bg-brand-orange/10 rounded-lg flex items-center justify-center">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="flex items-center gap-4 min-w-0 flex-1">
+                    <div className="w-12 h-12 bg-brand-orange/10 rounded-lg flex items-center justify-center flex-shrink-0">
                       <FileText className="w-6 h-6 text-brand-orange" />
                     </div>
-                    <div>
-                      <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <h3 className="font-manrope font-bold text-slate-800 dark:text-white">
                           {preventivo.number}
                         </h3>
                         {getStatusBadge(preventivo.status)}
                       </div>
-                      <p className="text-sm text-slate-500">{preventivo.title}</p>
-                      <p className="text-sm text-slate-400 flex items-center gap-2">
-                        <User className="w-3 h-3" />
-                        {preventivo.client_name}
+                      <p className="text-sm text-slate-500 truncate">{preventivo.title}</p>
+                      <p className="text-sm text-slate-400 flex items-center gap-2 flex-wrap">
+                        <User className="w-3 h-3 flex-shrink-0" />
+                        <span className="truncate">{preventivo.client_name}</span>
                         <span className="mx-1">•</span>
-                        <Calendar className="w-3 h-3" />
+                        <Calendar className="w-3 h-3 flex-shrink-0" />
                         {new Date(preventivo.created_at).toLocaleDateString()}
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-4">
-                    <div className="text-right">
-                      <p className="text-2xl font-bold text-brand-orange">
+                  <div className="flex items-center justify-between md:justify-end gap-4">
+                    <div className="text-left md:text-right">
+                      <p className="text-xl md:text-2xl font-bold text-brand-orange">
                         €{preventivo.total?.toFixed(2)}
                       </p>
                       <p className="text-xs text-slate-400">
