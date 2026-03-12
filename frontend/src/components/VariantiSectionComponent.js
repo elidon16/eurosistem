@@ -96,6 +96,24 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
       return;
     }
     
+    // Check if user has unsaved material/labor data
+    if (newMateriale.descrizione || newMateriale.quantita || newMateriale.costo_unitario) {
+      toast.error('Ke material të pa-shtuar! Kliko "Shto Material" para se të ruash.');
+      return;
+    }
+    
+    if (newOre.descrizione || newOre.ore) {
+      toast.error('Ke orë pune të pa-shtuara! Kliko "Shto Punë" para se të ruash.');
+      return;
+    }
+    
+    // Warn if no materials or labor added
+    if (formData.materiali.length === 0 && formData.ore_lavoro.length === 0) {
+      if (!window.confirm('Nuk ke shtuar asnjë material ose orë pune. Dëshiron të vazhdosh?')) {
+        return;
+      }
+    }
+    
     try {
       await axios.post(`${API}/varianti`, {
         cantiere_id: cantiereId,
