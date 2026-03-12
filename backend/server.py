@@ -4634,7 +4634,17 @@ async def get_cost_report(
     fixed_costs_list = await db.fixed_costs.find({}, {"_id": 0}).to_list(500)
     fixed_costs = sum(c.get("monthly_amount", 0) for c in fixed_costs_list)
     
-    total_costs = material_costs + employee_costs + fixed_costs
+    # Get operative expenses (paghe admin, etc.)
+    operative_query = {
+        "data": {
+            "$gte": start_date.strftime("%Y-%m-%d"),
+            "$lt": end_date.strftime("%Y-%m-%d")
+        }
+    }
+    operative_expenses = await db.shpenzime_operative.find(operative_query, {"_id": 0}).to_list(1000)
+    operative_costs = sum(e.get("importo", 0) for e in operative_expenses)
+    
+    total_costs = material_costs + employee_costs + fixed_costs + operative_costs
     
     # Get cantieri performance (actual vs estimated)
     cantieri_performance = []
@@ -4683,6 +4693,7 @@ async def get_cost_report(
         "material_costs": material_costs,
         "employee_costs": employee_costs,
         "fixed_costs": fixed_costs,
+        "operative_costs": operative_costs,
         "invoices_count": invoices_count,
         "cantieri_performance": cantieri_performance
     }

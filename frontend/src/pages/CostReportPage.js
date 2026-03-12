@@ -244,6 +244,17 @@ const CostReportPage = () => {
               </div>
               <Progress value={(reportData?.fixed_costs / (reportData?.total_costs || 1)) * 100} className="h-2" />
             </div>
+
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <FileText className="w-5 h-5 text-amber-500" />
+                  <span>Pagat Administrative</span>
+                </div>
+                <span className="font-mono font-bold">{formatCurrency(reportData?.operative_costs)}</span>
+              </div>
+              <Progress value={(reportData?.operative_costs / (reportData?.total_costs || 1)) * 100} className="h-2" />
+            </div>
           </CardContent>
         </Card>
 
