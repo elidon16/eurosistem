@@ -67,7 +67,7 @@ const translations = {
   chat: "Bisedë",
   alerts: "Alerte",
   scadenzario: "Kalendari i Afateve",
-  fixed_costs: "Kostot Fikse",
+  fixed_costs: "Shpenzimet Administrative",
   payroll: "Pagat",
   attendance_report: "Raporti i Prezencave",
   cost_report: "Raporti i Kostove",
@@ -296,7 +296,7 @@ const translations = {
   no_warehouses: "Nuk ka magazina",
   
   // Fixed Costs
-  fixed_costs: "Kostot Fikse",
+  fixed_costs: "Shpenzimet Administrative",
   new_fixed_cost: "Kosto Fikse e Re",
   cost_type: "Lloji i Kostos",
   amount: "Shuma",
@@ -304,7 +304,7 @@ const translations = {
   monthly: "Mujore",
   yearly: "Vjetore",
   cost_created: "Kostoja u krijua",
-  no_fixed_costs: "Nuk ka kosto fikse",
+  no_fixed_costs: "Nuk ka shpenzime administrative",
   
   // Payroll
   payroll: "Pagat",

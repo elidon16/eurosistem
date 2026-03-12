@@ -121,7 +121,7 @@ const MainLayout = ({ children }) => {
           { to: '/invoices', icon: Euro, label: 'Faturat' },
           { to: '/purchase-invoices', icon: ShoppingCart, label: 'Faturat e Blerjes' },
           { to: '/cassa', icon: Banknote, label: 'Arka' },
-          { to: '/fixed-costs', icon: DollarSign, label: 'Kostot Fikse' },
+          { to: '/fixed-costs', icon: DollarSign, label: 'Shpenzimet Administrative' },
           { to: '/payroll', icon: Wallet, label: 'Pagat' },
           { to: '/cost-report', icon: TrendingUp, label: 'Raporti i Kostove' },
         ]

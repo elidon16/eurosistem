@@ -771,11 +771,12 @@ class AlertResponse(BaseModel):
 # ============ VEHICLE (AUTOMJETET) MODELS ============
 
 class VehicleTagliandoData(BaseModel):
-    ultima_data: Optional[str] = None  # Data ultimo tagliando
+    ultima_data: Optional[str] = None
     km_attuali: Optional[int] = None
-    ogni_km: int = 10000  # Ogni quanti Km fare tagliando
-    prossimo_km: Optional[int] = None  # Calcolato automaticamente
+    ogni_km: int = 10000
+    prossimo_km: Optional[int] = None
     costo: Optional[float] = None
+    fornitore_id: Optional[str] = None
     note: Optional[str] = None
 
 class VehicleSigurimData(BaseModel):
@@ -784,6 +785,7 @@ class VehicleSigurimData(BaseModel):
     costo: Optional[float] = None
     compagnia: Optional[str] = None
     numero_polizza: Optional[str] = None
+    fornitore_id: Optional[str] = None
     note: Optional[str] = None
 
 class VehicleKolaudimData(BaseModel):
@@ -791,6 +793,7 @@ class VehicleKolaudimData(BaseModel):
     data_scadenza: Optional[str] = None
     costo: Optional[float] = None
     centro_kolaudimi: Optional[str] = None
+    fornitore_id: Optional[str] = None
     note: Optional[str] = None
 
 class VehicleGjobaCreate(BaseModel):
@@ -798,6 +801,7 @@ class VehicleGjobaCreate(BaseModel):
     importo: float
     conducente_id: Optional[str] = None
     descrizione: Optional[str] = None
+    ente_emittente: Optional[str] = None  # Ente che ha emesso la multa
     pagato: bool = False
     data_pagamento: Optional[str] = None
 
@@ -808,25 +812,31 @@ class VehicleGjobaResponse(BaseModel):
     conducente_id: Optional[str] = None
     conducente_name: Optional[str] = None
     descrizione: Optional[str] = None
+    ente_emittente: Optional[str] = None
     pagato: bool = False
     data_pagamento: Optional[str] = None
     created_at: str
 
 class VehicleRiparazioneCreate(BaseModel):
-    data: str
     descrizione: str
+    data_entrata: str
+    data_uscita: Optional[str] = None
     costo: float
-    officina: Optional[str] = None
+    fornitore_id: Optional[str] = None
     km_al_momento: Optional[int] = None
+    status: str = "in_riparazione"  # in_riparazione, completata
     note: Optional[str] = None
 
 class VehicleRiparazioneResponse(BaseModel):
     id: str
-    data: str
     descrizione: str
+    data_entrata: str
+    data_uscita: Optional[str] = None
     costo: float
-    officina: Optional[str] = None
+    fornitore_id: Optional[str] = None
+    fornitore_name: Optional[str] = None
     km_al_momento: Optional[int] = None
+    status: str
     note: Optional[str] = None
     created_at: str
 
@@ -835,8 +845,9 @@ class VehicleRifornimentoCreate(BaseModel):
     litri: float
     costo: float
     km_al_momento: int
-    tipo_carburante: str = "Nafta"  # Nafta, Benzina, GPL
-    stazione: Optional[str] = None
+    tipo_carburante: str = "Nafta"
+    fornitore_id: Optional[str] = None
+    cantiere_id: Optional[str] = None  # Cantiere a cui imputare il costo
     note: Optional[str] = None
 
 class VehicleRifornimentoResponse(BaseModel):
@@ -846,7 +857,11 @@ class VehicleRifornimentoResponse(BaseModel):
     costo: float
     km_al_momento: int
     tipo_carburante: str
-    stazione: Optional[str] = None
+    fornitore_id: Optional[str] = None
+    fornitore_name: Optional[str] = None
+    cantiere_id: Optional[str] = None
+    cantiere_name: Optional[str] = None
+    fattura_id: Optional[str] = None  # ID della fattura acquisto creata
     note: Optional[str] = None
     created_at: str
 
@@ -856,12 +871,98 @@ class VehicleCreate(BaseModel):
     targa: str
     anno: Optional[int] = None
     colore: Optional[str] = None
-    conducente_id: Optional[str] = None  # User ID del conducente assegnato
+    conducente_id: Optional[str] = None
     attivo: bool = True
     tagliando: Optional[VehicleTagliandoData] = None
     sigurim: Optional[VehicleSigurimData] = None
     kolaudim: Optional[VehicleKolaudimData] = None
     note: Optional[str] = None
+
+# ============ EQUIPMENT (ATTREZZATURE/PAJISJET) MODELS ============
+
+class EquipmentMaintenanceData(BaseModel):
+    enabled: bool = False
+    ogni_giorni: Optional[int] = None  # Ogni quanti giorni
+    ultima_data: Optional[str] = None
+    prossima_data: Optional[str] = None  # Calcolata automaticamente
+    costo: Optional[float] = None
+    fornitore_id: Optional[str] = None
+    note: Optional[str] = None
+
+class EquipmentAssignmentCreate(BaseModel):
+    tipo: str = "magazzino"  # magazzino, cantiere
+    cantiere_id: Optional[str] = None
+    operatore_id: Optional[str] = None
+    data_assegnazione: str
+    note: Optional[str] = None
+
+class EquipmentAssignmentResponse(BaseModel):
+    id: str
+    tipo: str
+    cantiere_id: Optional[str] = None
+    cantiere_name: Optional[str] = None
+    operatore_id: Optional[str] = None
+    operatore_name: Optional[str] = None
+    data_assegnazione: str
+    data_restituzione: Optional[str] = None
+    note: Optional[str] = None
+    created_at: str
+
+class EquipmentRiparazioneCreate(BaseModel):
+    descrizione: str
+    data_entrata: str
+    data_uscita: Optional[str] = None
+    costo: float
+    fornitore_id: Optional[str] = None
+    status: str = "in_riparazione"  # in_riparazione, completata
+    note: Optional[str] = None
+
+class EquipmentRiparazioneResponse(BaseModel):
+    id: str
+    descrizione: str
+    data_entrata: str
+    data_uscita: Optional[str] = None
+    costo: float
+    fornitore_id: Optional[str] = None
+    fornitore_name: Optional[str] = None
+    status: str
+    note: Optional[str] = None
+    created_at: str
+
+class EquipmentCreate(BaseModel):
+    nome: str
+    tipo: str  # utensile_elettrico, strumento_misura, scala_ponteggio, generatore, utensile_manuale, altro
+    marca: Optional[str] = None
+    modello: Optional[str] = None
+    numero_seriale: Optional[str] = None
+    anno_acquisto: Optional[int] = None
+    valore_acquisto: Optional[float] = None
+    fornitore_acquisto_id: Optional[str] = None
+    status: str = "disponibile"  # disponibile, in_cantiere, in_riparazione, fuori_servizio
+    manutenzione: Optional[EquipmentMaintenanceData] = None
+    note: Optional[str] = None
+
+class EquipmentResponse(BaseModel):
+    id: str
+    nome: str
+    tipo: str
+    tipo_label: Optional[str] = None
+    marca: Optional[str] = None
+    modello: Optional[str] = None
+    numero_seriale: Optional[str] = None
+    anno_acquisto: Optional[int] = None
+    valore_acquisto: Optional[float] = None
+    fornitore_acquisto_id: Optional[str] = None
+    fornitore_acquisto_name: Optional[str] = None
+    status: str
+    status_label: Optional[str] = None
+    manutenzione: Optional[dict] = None
+    assegnazione_corrente: Optional[dict] = None
+    storico_assegnazioni: Optional[List[dict]] = []
+    riparazioni: Optional[List[dict]] = []
+    totale_costi: Optional[float] = None
+    note: Optional[str] = None
+    created_at: str
 
 class VehicleResponse(BaseModel):
     id: str
@@ -11484,21 +11585,58 @@ async def delete_vehicle_riparazione(vehicle_id: str, riparazione_id: str, user:
 # Vehicle Rifornimenti (Carburante)
 @api_router.post("/vehicles/{vehicle_id}/rifornimenti")
 async def add_vehicle_rifornimento(vehicle_id: str, data: VehicleRifornimentoCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
-    """Add a fuel refill to a vehicle"""
+    """Add a fuel refill to a vehicle and create purchase invoice"""
     vehicle = await db.vehicles.find_one({"id": vehicle_id}, {"_id": 0})
     if not vehicle:
         raise HTTPException(status_code=404, detail="Automjet nuk u gjet")
     
+    rifornimento_id = str(uuid.uuid4())
+    
+    # Get fornitore and cantiere names
+    fornitore_name = None
+    cantiere_name = None
+    if data.fornitore_id:
+        fornitore = await db.suppliers.find_one({"id": data.fornitore_id}, {"_id": 0, "name": 1})
+        fornitore_name = fornitore["name"] if fornitore else None
+    if data.cantiere_id:
+        cantiere = await db.cantieri.find_one({"id": data.cantiere_id}, {"_id": 0, "name": 1})
+        cantiere_name = cantiere["name"] if cantiere else None
+    
+    # Create purchase invoice for fuel
+    fattura_id = str(uuid.uuid4())
+    fattura = {
+        "id": fattura_id,
+        "nr_fattura": f"KARB-{vehicle['targa']}-{data.data.replace('-', '')}",
+        "fornitore_id": data.fornitore_id,
+        "fornitore": fornitore_name or "Karburanti",
+        "data_fattura": data.data,
+        "data_scadenza": data.data,
+        "importo_totale": data.costo,
+        "importo_pagato": data.costo,
+        "stato": "pagata",
+        "categoria": "karburante",
+        "vehicle_id": vehicle_id,
+        "vehicle_targa": vehicle["targa"],
+        "cantiere_id": data.cantiere_id,
+        "cantiere_name": cantiere_name,
+        "descrizione": f"Karburanti {vehicle['marka']} {vehicle['modello']} ({vehicle['targa']}) - {data.litri}L {data.tipo_carburante}",
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.fatture_acquisto.insert_one(fattura)
+    
     rifornimento = {
-        "id": str(uuid.uuid4()),
+        "id": rifornimento_id,
         "vehicle_id": vehicle_id,
         **data.model_dump(),
+        "fornitore_name": fornitore_name,
+        "cantiere_name": cantiere_name,
+        "fattura_id": fattura_id,
         "created_at": datetime.now(timezone.utc).isoformat()
     }
     await db.vehicle_rifornimenti.insert_one(rifornimento)
     
     # Update km_attuali in vehicle tagliando if higher
-    current_km = vehicle.get("tagliando", {}).get("km_attuali", 0)
+    current_km = (vehicle.get("tagliando") or {}).get("km_attuali", 0) or 0
     if data.km_al_momento > current_km:
         await db.vehicles.update_one(
             {"id": vehicle_id},
@@ -11510,9 +11648,79 @@ async def add_vehicle_rifornimento(vehicle_id: str, data: VehicleRifornimentoCre
 
 @api_router.delete("/vehicles/{vehicle_id}/rifornimenti/{rifornimento_id}")
 async def delete_vehicle_rifornimento(vehicle_id: str, rifornimento_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
-    """Delete a fuel refill"""
+    """Delete a fuel refill and associated invoice"""
+    rifornimento = await db.vehicle_rifornimenti.find_one({"id": rifornimento_id, "vehicle_id": vehicle_id}, {"_id": 0})
+    if rifornimento and rifornimento.get("fattura_id"):
+        await db.fatture_acquisto.delete_one({"id": rifornimento["fattura_id"]})
     await db.vehicle_rifornimenti.delete_one({"id": rifornimento_id, "vehicle_id": vehicle_id})
     return {"message": "Rifornimenti u fshi"}
+
+# Fuel Reports
+@api_router.get("/vehicles/report/fuel")
+async def get_fuel_report(
+    data_inizio: Optional[str] = None,
+    data_fine: Optional[str] = None,
+    cantiere_id: Optional[str] = None,
+    vehicle_id: Optional[str] = None,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Get fuel consumption report by cantiere, vehicle, or total"""
+    query = {}
+    if data_inizio:
+        query["data"] = {"$gte": data_inizio}
+    if data_fine:
+        if "data" in query:
+            query["data"]["$lte"] = data_fine
+        else:
+            query["data"] = {"$lte": data_fine}
+    if cantiere_id:
+        query["cantiere_id"] = cantiere_id
+    if vehicle_id:
+        query["vehicle_id"] = vehicle_id
+    
+    rifornimenti = await db.vehicle_rifornimenti.find(query, {"_id": 0}).sort("data", -1).to_list(10000)
+    
+    # Group by month for totals
+    monthly_totals = {}
+    cantiere_totals = {}
+    vehicle_totals = {}
+    
+    for r in rifornimenti:
+        month = r["data"][:7]  # YYYY-MM
+        if month not in monthly_totals:
+            monthly_totals[month] = {"litri": 0, "costo": 0, "count": 0}
+        monthly_totals[month]["litri"] += r["litri"]
+        monthly_totals[month]["costo"] += r["costo"]
+        monthly_totals[month]["count"] += 1
+        
+        # By cantiere
+        c_id = r.get("cantiere_id") or "no_cantiere"
+        if c_id not in cantiere_totals:
+            cantiere_totals[c_id] = {"cantiere_name": r.get("cantiere_name") or "Pa Kantier", "litri": 0, "costo": 0}
+        cantiere_totals[c_id]["litri"] += r["litri"]
+        cantiere_totals[c_id]["costo"] += r["costo"]
+        
+        # By vehicle
+        v_id = r.get("vehicle_id")
+        if v_id:
+            if v_id not in vehicle_totals:
+                vehicle = await db.vehicles.find_one({"id": v_id}, {"_id": 0, "marka": 1, "modello": 1, "targa": 1})
+                vehicle_totals[v_id] = {
+                    "vehicle_name": f"{vehicle['marka']} {vehicle['modello']} ({vehicle['targa']})" if vehicle else v_id,
+                    "litri": 0, "costo": 0
+                }
+            vehicle_totals[v_id]["litri"] += r["litri"]
+            vehicle_totals[v_id]["costo"] += r["costo"]
+    
+    return {
+        "totale_litri": sum(r["litri"] for r in rifornimenti),
+        "totale_costo": sum(r["costo"] for r in rifornimenti),
+        "totale_rifornimenti": len(rifornimenti),
+        "per_mese": [{"mese": k, **v} for k, v in sorted(monthly_totals.items(), reverse=True)],
+        "per_cantiere": [{"cantiere_id": k, **v} for k, v in cantiere_totals.items()],
+        "per_veicolo": [{"vehicle_id": k, **v} for k, v in vehicle_totals.items()],
+        "dettaglio": rifornimenti[:100]  # Ultimi 100
+    }
 
 # Vehicle Reports
 @api_router.get("/vehicles/report/fleet")
@@ -11775,6 +11983,402 @@ async def check_vehicle_expiries(user: dict = Depends(require_role("dirigente"))
                     created_alerts.append(alert["id"])
     
     return {"alerts_created": len(created_alerts), "alert_ids": created_alerts}
+
+# ============ EQUIPMENT (PAJISJET/ATTREZZATURE) API ============
+
+EQUIPMENT_TYPES = {
+    "utensile_elettrico": "Vegël Elektrike",
+    "strumento_misura": "Instrument Matës",
+    "scala_ponteggio": "Shkallë/Skele",
+    "generatore": "Gjenerator",
+    "utensile_manuale": "Vegël Manuale",
+    "altro": "Tjetër"
+}
+
+EQUIPMENT_STATUS = {
+    "disponibile": "Disponueshëm",
+    "in_cantiere": "Në Kantier",
+    "in_riparazione": "Në Riparim",
+    "fuori_servizio": "Jashtë Shërbimit"
+}
+
+@api_router.get("/equipment")
+async def get_equipment_list(user: dict = Depends(require_role("dirigente", "finanze", "supervisor"))):
+    """Get all equipment with summary data"""
+    equipment_list = await db.equipment.find({}, {"_id": 0}).sort("nome", 1).to_list(500)
+    
+    for eq in equipment_list:
+        eq["tipo_label"] = EQUIPMENT_TYPES.get(eq.get("tipo"), eq.get("tipo"))
+        eq["status_label"] = EQUIPMENT_STATUS.get(eq.get("status"), eq.get("status"))
+        
+        # Get fornitore name
+        if eq.get("fornitore_acquisto_id"):
+            fornitore = await db.suppliers.find_one({"id": eq["fornitore_acquisto_id"]}, {"_id": 0, "name": 1})
+            eq["fornitore_acquisto_name"] = fornitore["name"] if fornitore else None
+        
+        # Get current assignment
+        assignment = await db.equipment_assignments.find_one(
+            {"equipment_id": eq["id"], "data_restituzione": None},
+            {"_id": 0}
+        )
+        if assignment:
+            if assignment.get("cantiere_id"):
+                cantiere = await db.cantieri.find_one({"id": assignment["cantiere_id"]}, {"_id": 0, "name": 1})
+                assignment["cantiere_name"] = cantiere["name"] if cantiere else None
+            if assignment.get("operatore_id"):
+                operatore = await db.users.find_one({"id": assignment["operatore_id"]}, {"_id": 0, "full_name": 1})
+                assignment["operatore_name"] = operatore["full_name"] if operatore else None
+            eq["assegnazione_corrente"] = assignment
+        
+        # Calculate total costs
+        riparazioni = await db.equipment_riparazioni.find({"equipment_id": eq["id"]}, {"_id": 0, "costo": 1}).to_list(100)
+        manutenzione_costo = (eq.get("manutenzione") or {}).get("costo", 0) or 0
+        eq["totale_costi"] = sum(r.get("costo", 0) for r in riparazioni) + manutenzione_costo
+    
+    return equipment_list
+
+@api_router.get("/equipment/{equipment_id}")
+async def get_equipment(equipment_id: str, user: dict = Depends(require_role("dirigente", "finanze", "supervisor"))):
+    """Get single equipment with all details"""
+    eq = await db.equipment.find_one({"id": equipment_id}, {"_id": 0})
+    if not eq:
+        raise HTTPException(status_code=404, detail="Pajisja nuk u gjet")
+    
+    eq["tipo_label"] = EQUIPMENT_TYPES.get(eq.get("tipo"), eq.get("tipo"))
+    eq["status_label"] = EQUIPMENT_STATUS.get(eq.get("status"), eq.get("status"))
+    
+    # Get fornitore name
+    if eq.get("fornitore_acquisto_id"):
+        fornitore = await db.suppliers.find_one({"id": eq["fornitore_acquisto_id"]}, {"_id": 0, "name": 1})
+        eq["fornitore_acquisto_name"] = fornitore["name"] if fornitore else None
+    
+    # Get assignments history
+    assignments = await db.equipment_assignments.find({"equipment_id": equipment_id}, {"_id": 0}).sort("data_assegnazione", -1).to_list(100)
+    for a in assignments:
+        if a.get("cantiere_id"):
+            cantiere = await db.cantieri.find_one({"id": a["cantiere_id"]}, {"_id": 0, "name": 1})
+            a["cantiere_name"] = cantiere["name"] if cantiere else None
+        if a.get("operatore_id"):
+            operatore = await db.users.find_one({"id": a["operatore_id"]}, {"_id": 0, "full_name": 1})
+            a["operatore_name"] = operatore["full_name"] if operatore else None
+    
+    eq["storico_assegnazioni"] = assignments
+    eq["assegnazione_corrente"] = next((a for a in assignments if not a.get("data_restituzione")), None)
+    
+    # Get riparazioni
+    riparazioni = await db.equipment_riparazioni.find({"equipment_id": equipment_id}, {"_id": 0}).sort("data_entrata", -1).to_list(100)
+    for r in riparazioni:
+        if r.get("fornitore_id"):
+            fornitore = await db.suppliers.find_one({"id": r["fornitore_id"]}, {"_id": 0, "name": 1})
+            r["fornitore_name"] = fornitore["name"] if fornitore else None
+    eq["riparazioni"] = riparazioni
+    
+    # Calculate total costs
+    manutenzione_costo = (eq.get("manutenzione") or {}).get("costo", 0) or 0
+    eq["totale_costi"] = sum(r.get("costo", 0) for r in riparazioni) + manutenzione_costo
+    
+    return eq
+
+@api_router.post("/equipment")
+async def create_equipment(data: EquipmentCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Create new equipment"""
+    eq = {
+        "id": str(uuid.uuid4()),
+        **data.model_dump(),
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    # Calculate next maintenance date if enabled
+    if eq.get("manutenzione") and eq["manutenzione"].get("enabled") and eq["manutenzione"].get("ultima_data") and eq["manutenzione"].get("ogni_giorni"):
+        ultima = datetime.strptime(eq["manutenzione"]["ultima_data"], "%Y-%m-%d")
+        prossima = ultima + timedelta(days=eq["manutenzione"]["ogni_giorni"])
+        eq["manutenzione"]["prossima_data"] = prossima.strftime("%Y-%m-%d")
+    
+    await db.equipment.insert_one(eq)
+    if "_id" in eq: del eq["_id"]
+    return eq
+
+@api_router.put("/equipment/{equipment_id}")
+async def update_equipment(equipment_id: str, data: EquipmentCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Update equipment"""
+    existing = await db.equipment.find_one({"id": equipment_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Pajisja nuk u gjet")
+    
+    update_data = data.model_dump(exclude_unset=True)
+    
+    # Calculate next maintenance date if enabled
+    if update_data.get("manutenzione") and update_data["manutenzione"].get("enabled"):
+        m = update_data["manutenzione"]
+        if m.get("ultima_data") and m.get("ogni_giorni"):
+            ultima = datetime.strptime(m["ultima_data"], "%Y-%m-%d")
+            prossima = ultima + timedelta(days=m["ogni_giorni"])
+            update_data["manutenzione"]["prossima_data"] = prossima.strftime("%Y-%m-%d")
+    
+    # Auto-resolve maintenance alerts if date updated
+    old_maint_date = (existing.get("manutenzione") or {}).get("ultima_data")
+    new_maint_date = (update_data.get("manutenzione") or {}).get("ultima_data")
+    if new_maint_date and new_maint_date != old_maint_date:
+        await db.alerts.update_many(
+            {"riferimento_id": equipment_id, "tipo": {"$regex": "equipment_manutenzione"}},
+            {"$set": {"resolved": True}}
+        )
+    
+    await db.equipment.update_one({"id": equipment_id}, {"$set": update_data})
+    return await db.equipment.find_one({"id": equipment_id}, {"_id": 0})
+
+@api_router.delete("/equipment/{equipment_id}")
+async def delete_equipment(equipment_id: str, user: dict = Depends(require_role("dirigente"))):
+    """Delete equipment and related data"""
+    await db.equipment.delete_one({"id": equipment_id})
+    await db.equipment_assignments.delete_many({"equipment_id": equipment_id})
+    await db.equipment_riparazioni.delete_many({"equipment_id": equipment_id})
+    await db.alerts.delete_many({"riferimento_id": equipment_id, "tipo": {"$regex": "equipment_"}})
+    return {"message": "Pajisja u fshi"}
+
+# Equipment Assignments
+@api_router.post("/equipment/{equipment_id}/assignments")
+async def create_equipment_assignment(equipment_id: str, data: EquipmentAssignmentCreate, user: dict = Depends(require_role("dirigente", "finanze", "supervisor"))):
+    """Assign equipment to cantiere or return to magazzino"""
+    eq = await db.equipment.find_one({"id": equipment_id}, {"_id": 0})
+    if not eq:
+        raise HTTPException(status_code=404, detail="Pajisja nuk u gjet")
+    
+    # Close current assignment if exists
+    await db.equipment_assignments.update_many(
+        {"equipment_id": equipment_id, "data_restituzione": None},
+        {"$set": {"data_restituzione": data.data_assegnazione}}
+    )
+    
+    # Create new assignment
+    assignment = {
+        "id": str(uuid.uuid4()),
+        "equipment_id": equipment_id,
+        **data.model_dump(),
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.equipment_assignments.insert_one(assignment)
+    
+    # Update equipment status
+    new_status = "in_cantiere" if data.tipo == "cantiere" else "disponibile"
+    await db.equipment.update_one({"id": equipment_id}, {"$set": {"status": new_status}})
+    
+    if "_id" in assignment: del assignment["_id"]
+    return assignment
+
+# Equipment Riparazioni
+@api_router.post("/equipment/{equipment_id}/riparazioni")
+async def create_equipment_riparazione(equipment_id: str, data: EquipmentRiparazioneCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Add repair to equipment and create fixed cost entry"""
+    eq = await db.equipment.find_one({"id": equipment_id}, {"_id": 0})
+    if not eq:
+        raise HTTPException(status_code=404, detail="Pajisja nuk u gjet")
+    
+    riparazione = {
+        "id": str(uuid.uuid4()),
+        "equipment_id": equipment_id,
+        **data.model_dump(),
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.equipment_riparazioni.insert_one(riparazione)
+    
+    # Update equipment status
+    if data.status == "in_riparazione":
+        await db.equipment.update_one({"id": equipment_id}, {"$set": {"status": "in_riparazione"}})
+    elif data.status == "completata" and data.data_uscita:
+        await db.equipment.update_one({"id": equipment_id}, {"$set": {"status": "disponibile"}})
+    
+    # Create fixed cost entry for repair
+    if data.costo > 0:
+        fixed_cost = {
+            "id": str(uuid.uuid4()),
+            "category": "attrezzature",
+            "subcategory": "riparazione",
+            "description": f"Riparim: {eq['nome']} ({eq.get('numero_seriale', '')}) - {data.descrizione}",
+            "amount": data.costo,
+            "frequency": "una_tantum",
+            "equipment_id": equipment_id,
+            "equipment_name": eq["nome"],
+            "fornitore_id": data.fornitore_id,
+            "date": data.data_entrata,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.fixed_costs.insert_one(fixed_cost)
+    
+    if "_id" in riparazione: del riparazione["_id"]
+    return riparazione
+
+@api_router.put("/equipment/{equipment_id}/riparazioni/{riparazione_id}")
+async def update_equipment_riparazione(equipment_id: str, riparazione_id: str, data: EquipmentRiparazioneCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Update equipment repair"""
+    await db.equipment_riparazioni.update_one(
+        {"id": riparazione_id, "equipment_id": equipment_id},
+        {"$set": data.model_dump()}
+    )
+    
+    # Update equipment status based on repair status
+    if data.status == "completata" and data.data_uscita:
+        await db.equipment.update_one({"id": equipment_id}, {"$set": {"status": "disponibile"}})
+    
+    return await db.equipment_riparazioni.find_one({"id": riparazione_id}, {"_id": 0})
+
+@api_router.delete("/equipment/{equipment_id}/riparazioni/{riparazione_id}")
+async def delete_equipment_riparazione(equipment_id: str, riparazione_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Delete equipment repair"""
+    await db.equipment_riparazioni.delete_one({"id": riparazione_id, "equipment_id": equipment_id})
+    return {"message": "Riparimi u fshi"}
+
+# Equipment Reports
+@api_router.get("/equipment/report/summary")
+async def get_equipment_report(
+    cantiere_id: Optional[str] = None,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Get equipment summary report"""
+    equipment_list = await db.equipment.find({}, {"_id": 0}).to_list(500)
+    
+    report = {
+        "totale_attrezzature": len(equipment_list),
+        "per_status": {},
+        "per_tipo": {},
+        "per_cantiere": {},
+        "in_riparazione": [],
+        "totale_valore": 0,
+        "totale_costi_riparazioni": 0
+    }
+    
+    for eq in equipment_list:
+        # By status
+        status = eq.get("status", "disponibile")
+        if status not in report["per_status"]:
+            report["per_status"][status] = {"count": 0, "label": EQUIPMENT_STATUS.get(status, status)}
+        report["per_status"][status]["count"] += 1
+        
+        # By tipo
+        tipo = eq.get("tipo", "altro")
+        if tipo not in report["per_tipo"]:
+            report["per_tipo"][tipo] = {"count": 0, "label": EQUIPMENT_TYPES.get(tipo, tipo)}
+        report["per_tipo"][tipo]["count"] += 1
+        
+        # Total value
+        report["totale_valore"] += eq.get("valore_acquisto", 0) or 0
+        
+        # Get repairs cost
+        riparazioni = await db.equipment_riparazioni.find({"equipment_id": eq["id"]}, {"_id": 0, "costo": 1}).to_list(100)
+        eq_repair_cost = sum(r.get("costo", 0) for r in riparazioni)
+        report["totale_costi_riparazioni"] += eq_repair_cost
+        
+        # In riparazione list
+        if status == "in_riparazione":
+            report["in_riparazione"].append({
+                "id": eq["id"],
+                "nome": eq["nome"],
+                "tipo": EQUIPMENT_TYPES.get(eq.get("tipo"), eq.get("tipo")),
+                "numero_seriale": eq.get("numero_seriale")
+            })
+    
+    # Get equipment per cantiere
+    assignments = await db.equipment_assignments.find({"data_restituzione": None}, {"_id": 0}).to_list(500)
+    for a in assignments:
+        c_id = a.get("cantiere_id")
+        if c_id:
+            if c_id not in report["per_cantiere"]:
+                cantiere = await db.cantieri.find_one({"id": c_id}, {"_id": 0, "name": 1})
+                report["per_cantiere"][c_id] = {"cantiere_name": cantiere["name"] if cantiere else c_id, "count": 0}
+            report["per_cantiere"][c_id]["count"] += 1
+    
+    return report
+
+# Equipment maintenance alerts check
+@api_router.post("/cron/check-equipment-maintenance")
+async def check_equipment_maintenance(user: dict = Depends(require_role("dirigente"))):
+    """Check equipment maintenance schedules and create alerts"""
+    today = datetime.now(timezone.utc).date()
+    equipment_list = await db.equipment.find({"manutenzione.enabled": True}, {"_id": 0}).to_list(500)
+    created_alerts = []
+    
+    for eq in equipment_list:
+        maint = eq.get("manutenzione", {})
+        if not maint.get("prossima_data"):
+            continue
+        
+        try:
+            prossima = datetime.strptime(maint["prossima_data"], "%Y-%m-%d").date()
+        except:
+            continue
+        
+        days_until = (prossima - today).days
+        
+        # Same logic as vehicle alerts
+        should_alert = False
+        severity = "low"
+        alert_type_suffix = ""
+        
+        if days_until > 30:
+            continue
+        elif days_until == 30:
+            should_alert = True
+            severity = "low"
+            alert_type_suffix = "30d"
+        elif days_until > 3 and days_until <= 30:
+            should_alert = (30 - days_until) % 7 == 0
+            severity = "warning" if days_until <= 14 else "low"
+            alert_type_suffix = f"{days_until}d"
+        elif days_until in [3, 2, 1]:
+            should_alert = True
+            severity = "high"
+            alert_type_suffix = f"{days_until}d"
+        elif days_until == 0:
+            should_alert = True
+            severity = "critical"
+            alert_type_suffix = "today"
+        elif days_until < 0:
+            should_alert = abs(days_until) % 7 == 0 or days_until == -1
+            severity = "critical"
+            alert_type_suffix = f"overdue_{abs(days_until)}d"
+        
+        if not should_alert:
+            continue
+        
+        # Check if alert exists
+        existing = await db.alerts.find_one({
+            "riferimento_id": eq["id"],
+            "tipo": f"equipment_manutenzione_{alert_type_suffix}",
+            "resolved": False
+        }, {"_id": 0})
+        
+        if existing:
+            continue
+        
+        # Create alert
+        if days_until > 0:
+            message = f"Mirëmbajtja për {eq['nome']} ({eq.get('numero_seriale', '')}) skadon për {days_until} ditë ({maint['prossima_data']})"
+            title = f"⚠️ Mirëmbajtja e nevojshme së shpejti"
+        elif days_until == 0:
+            message = f"Mirëmbajtja për {eq['nome']} ({eq.get('numero_seriale', '')}) skadon SOT!"
+            title = f"🚨 URGJENT: Mirëmbajtja skadon sot!"
+        else:
+            message = f"Mirëmbajtja për {eq['nome']} ({eq.get('numero_seriale', '')}) ka skaduar {abs(days_until)} ditë më parë!"
+            title = f"🚨 I SKADUAR: Mirëmbajtja"
+        
+        alert = {
+            "id": str(uuid.uuid4()),
+            "type": "equipment_manutenzione",
+            "severity": severity,
+            "title": title,
+            "message": message,
+            "equipment_id": eq["id"],
+            "equipment_name": eq["nome"],
+            "tipo": f"equipment_manutenzione_{alert_type_suffix}",
+            "riferimento_tipo": "equipment",
+            "riferimento_id": eq["id"],
+            "resolved": False,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.alerts.insert_one(alert)
+        created_alerts.append(alert["id"])
+    
+    return {"alerts_created": len(created_alerts)}
 
 # ============ GOOGLE CALENDAR INTEGRATION ============
 from google.oauth2.credentials import Credentials
