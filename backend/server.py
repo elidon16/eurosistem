@@ -416,8 +416,10 @@ class UserCreate(BaseModel):
     # New fields for employee type
     tipo_dipendente: Optional[str] = None  # 'teknik' or 'administrativ'
     tariffa_oraria: Optional[float] = None  # For teknik
+    tariffa_valuta: Optional[str] = "EUR"  # Currency for hourly rate
     specializzazione: Optional[str] = None  # For teknik: Elektricist, Instalues, Teknik i Lartë, Altro
     stipendio_mensile: Optional[float] = None  # For administrativ
+    stipendio_valuta: Optional[str] = "EUR"  # Currency for salary
     ruolo_admin: Optional[str] = None  # For administrativ: Kontabilist, Sekretar, Manager, Altro
 
 class UserResponse(BaseModel):
@@ -428,6 +430,13 @@ class UserResponse(BaseModel):
     email: Optional[str] = None
     phone: Optional[str] = None
     active: bool = True
+    tipo_dipendente: Optional[str] = None
+    tariffa_oraria: Optional[float] = None
+    tariffa_valuta: Optional[str] = None
+    specializzazione: Optional[str] = None
+    stipendio_mensile: Optional[float] = None
+    stipendio_valuta: Optional[str] = None
+    ruolo_admin: Optional[str] = None
     created_at: str
     tipo_dipendente: Optional[str] = None
     tariffa_oraria: Optional[float] = None
@@ -1565,6 +1574,13 @@ async def create_user(data: UserCreate, user: dict = Depends(get_current_user)):
         "role": data.role,
         "email": data.email,
         "phone": data.phone,
+        "tipo_dipendente": data.tipo_dipendente,
+        "tariffa_oraria": data.tariffa_oraria,
+        "tariffa_valuta": data.tariffa_valuta,
+        "specializzazione": data.specializzazione,
+        "stipendio_mensile": data.stipendio_mensile,
+        "stipendio_valuta": data.stipendio_valuta,
+        "ruolo_admin": data.ruolo_admin,
         "active": True,
         "created_at": datetime.now(timezone.utc).isoformat()
     }
@@ -1644,6 +1660,136 @@ async def update_user_credentials(user_id: str, data: UpdateCredentials, user: d
         raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
     
     return {"message": "Kredencialet u përditësuan"}
+
+# ============ PAGAT ADMINISTRATIVE ============
+
+class PagaCreate(BaseModel):
+    dipendente_id: str
+    mese: str  # Format: "2026-03"
+    importo: float
+    valuta: str = "EUR"
+
+class PagaResponse(BaseModel):
+    id: str
+    dipendente_id: str
+    dipendente_name: str
+    mese: str
+    importo: float
+    valuta: str
+    stato: str  # "pa_paguar" | "paguar"
+    data_pagamento: Optional[str] = None
+    metodo_pagamento: Optional[str] = None
+    bank_id: Optional[str] = None
+    created_at: str
+
+@api_router.get("/pagat")
+async def get_pagat(mese: str = None, user: dict = Depends(get_current_user)):
+    """Get paghe for a specific month (format: YYYY-MM)"""
+    query = {}
+    if mese:
+        query["mese"] = mese
+    
+    pagat = await db.pagat.find(query, {"_id": 0}).to_list(1000)
+    return pagat
+
+@api_router.get("/pagat/dipendenti-administrativ")
+async def get_dipendenti_administrativ(user: dict = Depends(get_current_user)):
+    """Get all employees with tipo_dipendente = administrativ"""
+    dipendenti = await db.users.find(
+        {"tipo_dipendente": "administrativ", "active": True},
+        {"_id": 0, "id": 1, "full_name": 1, "stipendio_mensile": 1, "stipendio_valuta": 1, "ruolo_admin": 1}
+    ).to_list(1000)
+    return dipendenti
+
+@api_router.post("/pagat/genera-mese")
+async def genera_pagat_mese(mese: str, user: dict = Depends(get_current_user)):
+    """Generate monthly payroll for all administrativ employees"""
+    if not can_manage_users(user["role"]):
+        raise HTTPException(status_code=403, detail="Non autorizzato")
+    
+    # Get all administrativ employees
+    dipendenti = await db.users.find(
+        {"tipo_dipendente": "administrativ", "active": True},
+        {"_id": 0}
+    ).to_list(1000)
+    
+    created_count = 0
+    for dip in dipendenti:
+        # Check if paga already exists for this employee and month
+        existing = await db.pagat.find_one({
+            "dipendente_id": dip["id"],
+            "mese": mese
+        })
+        
+        if not existing and dip.get("stipendio_mensile"):
+            paga = {
+                "id": str(uuid.uuid4()),
+                "dipendente_id": dip["id"],
+                "dipendente_name": dip["full_name"],
+                "mese": mese,
+                "importo": dip["stipendio_mensile"],
+                "valuta": dip.get("stipendio_valuta", "EUR"),
+                "stato": "pa_paguar",
+                "data_pagamento": None,
+                "metodo_pagamento": None,
+                "bank_id": None,
+                "created_at": datetime.now(timezone.utc).isoformat()
+            }
+            await db.pagat.insert_one(paga)
+            created_count += 1
+    
+    return {"created": created_count, "message": f"U gjeneruan {created_count} paga të reja"}
+
+@api_router.put("/pagat/{paga_id}/paguaj")
+async def paguaj_paga(paga_id: str, data_pagamento: str, metodo_pagamento: str, bank_id: str = None, user: dict = Depends(get_current_user)):
+    """Mark a paga as paid"""
+    if not can_manage_users(user["role"]):
+        raise HTTPException(status_code=403, detail="Non autorizzato")
+    
+    paga = await db.pagat.find_one({"id": paga_id}, {"_id": 0})
+    if not paga:
+        raise HTTPException(status_code=404, detail="Paga non trovata")
+    
+    update_data = {
+        "stato": "paguar",
+        "data_pagamento": data_pagamento,
+        "metodo_pagamento": metodo_pagamento,
+        "bank_id": bank_id
+    }
+    
+    await db.pagat.update_one({"id": paga_id}, {"$set": update_data})
+    
+    # Create expense entry in shpenzime_operative
+    expense = {
+        "id": str(uuid.uuid4()),
+        "data": data_pagamento,
+        "tipo": "paga_administrativa",
+        "descrizione": f"Paga {paga['mese']} - {paga['dipendente_name']}",
+        "importo": paga["importo"],
+        "valuta": paga.get("valuta", "EUR"),
+        "categoria": "paghe",
+        "dipendente_id": paga["dipendente_id"],
+        "dipendente_name": paga["dipendente_name"],
+        "paga_id": paga_id,
+        "metodo_pagamento": metodo_pagamento,
+        "bank_id": bank_id,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.shpenzime_operative.insert_one(expense)
+    
+    return {"message": "Paga u pagua me sukses"}
+
+@api_router.delete("/pagat/{paga_id}")
+async def delete_paga(paga_id: str, user: dict = Depends(get_current_user)):
+    """Delete a paga entry"""
+    if not can_manage_users(user["role"]):
+        raise HTTPException(status_code=403, detail="Non autorizzato")
+    
+    result = await db.pagat.delete_one({"id": paga_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Paga non trovata")
+    
+    return {"message": "Paga u fshi"}
 
 # ============ CANTIERI ============
 
