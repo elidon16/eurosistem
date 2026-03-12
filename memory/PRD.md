@@ -50,6 +50,19 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 
 ## Changelog
 
+### v5.1 (Data: 2026-03-12)
+- **Redesign Completo UI in stile Apple iOS**:
+  - Login page ridisegnata: card centrata, sfondo con overlay, logo ⚡ EUROSISTEM prominente
+  - Sistema Light/Dark mode con toggle persistente
+  - Colori iOS: Light (#F2F2F7 bg, #FFFFFF cards) / Dark (#000000 bg, #1C1C1E cards)
+  - Brand color #FF6B00 (arancione Eurosistem) uniforme in entrambi i modi
+  - Tipografia SF Pro (system fonts)
+  - Bordi arrotondati iOS (12px cards, 20px modals)
+  - Sidebar ridisegnata con accordion groups
+  - Toggle tema in header e nella pagina Cilësimet
+  - Transizioni animate 0.3s
+  - Tutti i testi in albanese (rimosso italiano/inglese residuo)
+
 ### v5.0 (Data: 2026-03-12)
 - **Nuovo Modulo: PAJISJET (Attrezzature)**:
   - Pagina lista attrezzature con card informative e badge di stato

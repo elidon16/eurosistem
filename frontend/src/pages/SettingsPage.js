@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useAuth } from '../contexts/AuthContext';
+import { useTheme } from '../contexts/ThemeContext';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -9,7 +10,7 @@ import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
-import { Settings, Euro, Percent, Save, Globe, Building2, Mail, MapPin, RefreshCw, Calendar, Link2, Unlink, Loader2, CheckCircle2, Landmark, Plus, Trash2, Edit2, Bell, BellRing, BellOff } from 'lucide-react';
+import { Settings, Euro, Percent, Save, Globe, Building2, Mail, MapPin, RefreshCw, Calendar, Link2, Unlink, Loader2, CheckCircle2, Landmark, Plus, Trash2, Edit2, Bell, BellRing, BellOff, Sun, Moon } from 'lucide-react';
 import { toast } from 'sonner';
 import EuroSistemLogo from '../components/EuroSistemLogo';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
@@ -20,6 +21,7 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const SettingsPage = () => {
   const { t } = useLanguage();
   const { isDirigente } = useAuth();
+  const { isDark, toggleTheme } = useTheme();
   const [hourlyRate, setHourlyRate] = useState('15');
   const [taxPercentage, setTaxPercentage] = useState('30');
   const [loading, setLoading] = useState(true);
@@ -304,28 +306,108 @@ const SettingsPage = () => {
         <p className="font-manrope text-slate-500">Configurazione applicazione</p>
       </div>
 
-      <Tabs defaultValue="company" className="w-full">
-        <TabsList className="grid w-full grid-cols-6">
-          <TabsTrigger value="company">{t('company') || 'Azienda'}</TabsTrigger>
-          <TabsTrigger value="banks">Banche</TabsTrigger>
-          <TabsTrigger value="costs">{t('costs') || 'Costi'}</TabsTrigger>
-          <TabsTrigger value="currency">{t('currency')}</TabsTrigger>
-          <TabsTrigger value="integrations">Integrazioni</TabsTrigger>
-          <TabsTrigger value="language">{t('language') || 'Lingua'}</TabsTrigger>
+      <Tabs defaultValue="appearance" className="w-full">
+        <TabsList className="grid w-full grid-cols-4 lg:grid-cols-7 gap-1">
+          <TabsTrigger value="appearance">Pamja</TabsTrigger>
+          <TabsTrigger value="company">Kompania</TabsTrigger>
+          <TabsTrigger value="banks">Bankat</TabsTrigger>
+          <TabsTrigger value="costs">Kostot</TabsTrigger>
+          <TabsTrigger value="currency">Valuta</TabsTrigger>
+          <TabsTrigger value="integrations">Integrimet</TabsTrigger>
+          <TabsTrigger value="notifications">Njoftimet</TabsTrigger>
         </TabsList>
+
+        {/* Appearance Settings - Theme Toggle */}
+        <TabsContent value="appearance" className="mt-6">
+          <Card className={`rounded-ios ${isDark ? 'bg-ios-dark-card border-ios-dark-separator' : 'bg-ios-card border-ios-separator'} border`}>
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                {isDark ? <Moon className="w-5 h-5 text-brand-orange" /> : <Sun className="w-5 h-5 text-brand-orange" />}
+                Pamja e Aplikacionit
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {/* Theme Toggle */}
+              <div className={`p-4 rounded-ios ${isDark ? 'bg-ios-dark-secondary-bg' : 'bg-ios-bg'}`}>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className={`font-semibold ${isDark ? 'text-white' : 'text-black'}`}>
+                      Tema e Errët / e Ndritshme
+                    </p>
+                    <p className={`text-sm ${isDark ? 'text-ios-dark-text-secondary' : 'text-ios-text-secondary'}`}>
+                      {isDark ? 'Tema e errët është aktive' : 'Tema e ndritshme është aktive'}
+                    </p>
+                  </div>
+                  <button
+                    onClick={toggleTheme}
+                    className={`relative w-14 h-8 rounded-full transition-colors duration-300 ${
+                      isDark ? 'bg-brand-orange' : 'bg-ios-separator'
+                    }`}
+                    data-testid="theme-toggle"
+                  >
+                    <span className={`absolute top-1 w-6 h-6 rounded-full bg-white shadow-md transition-transform duration-300 ${
+                      isDark ? 'translate-x-7' : 'translate-x-1'
+                    }`} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Theme Preview */}
+              <div className="grid grid-cols-2 gap-4">
+                <div 
+                  className={`p-4 rounded-ios border-2 cursor-pointer transition-all ${
+                    !isDark 
+                      ? 'border-brand-orange bg-white' 
+                      : 'border-transparent bg-ios-bg hover:border-ios-separator'
+                  }`}
+                  onClick={() => isDark && toggleTheme()}
+                >
+                  <div className="flex items-center gap-2 mb-2">
+                    <Sun className="w-5 h-5 text-ios-orange" />
+                    <span className="font-medium text-black">E Ndritshme</span>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="h-2 bg-ios-separator rounded-full w-full" />
+                    <div className="h-2 bg-ios-separator rounded-full w-3/4" />
+                    <div className="h-2 bg-ios-separator rounded-full w-1/2" />
+                  </div>
+                </div>
+                
+                <div 
+                  className={`p-4 rounded-ios border-2 cursor-pointer transition-all ${
+                    isDark 
+                      ? 'border-brand-orange bg-ios-dark-card' 
+                      : 'border-transparent bg-ios-dark-card hover:border-ios-dark-separator'
+                  }`}
+                  onClick={() => !isDark && toggleTheme()}
+                >
+                  <div className="flex items-center gap-2 mb-2">
+                    <Moon className="w-5 h-5 text-ios-purple" />
+                    <span className="font-medium text-white">E Errët</span>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="h-2 bg-ios-dark-separator rounded-full w-full" />
+                    <div className="h-2 bg-ios-dark-separator rounded-full w-3/4" />
+                    <div className="h-2 bg-ios-dark-separator rounded-full w-1/2" />
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
 
         {/* Company Settings */}
         <TabsContent value="company" className="mt-6">
-          <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
+          <Card className={`rounded-ios ${isDark ? 'bg-ios-dark-card border-ios-dark-separator' : 'bg-ios-card border-ios-separator'} border`}>
             <CardHeader>
-              <CardTitle className="font-barlow text-lg uppercase tracking-tight flex items-center gap-2">
+              <CardTitle className="text-lg flex items-center gap-2">
                 <Building2 className="w-5 h-5 text-brand-orange" />
-                Dati Azienda
+                Të Dhënat e Kompanisë
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-6">
               {!isDirigente && (
-                <div className="p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-sm">
+                <div className="p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-ios">
                   <p className="text-sm text-amber-600 dark:text-amber-400">
                     Solo il Dirigente può modificare i dati azienda
                   </p>
