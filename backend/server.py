@@ -413,6 +413,12 @@ class UserCreate(BaseModel):
     role: str  # dirigente, supervisor, finanze, capo_cantiere, operaio
     email: Optional[str] = None
     phone: Optional[str] = None
+    # New fields for employee type
+    tipo_dipendente: Optional[str] = None  # 'teknik' or 'administrativ'
+    tariffa_oraria: Optional[float] = None  # For teknik
+    specializzazione: Optional[str] = None  # For teknik: Elektricist, Instalues, Teknik i Lartë, Altro
+    stipendio_mensile: Optional[float] = None  # For administrativ
+    ruolo_admin: Optional[str] = None  # For administrativ: Kontabilist, Sekretar, Manager, Altro
 
 class UserResponse(BaseModel):
     id: str
@@ -422,6 +428,38 @@ class UserResponse(BaseModel):
     email: Optional[str] = None
     phone: Optional[str] = None
     active: bool = True
+    created_at: str
+    tipo_dipendente: Optional[str] = None
+    tariffa_oraria: Optional[float] = None
+    specializzazione: Optional[str] = None
+    stipendio_mensile: Optional[float] = None
+    ruolo_admin: Optional[str] = None
+
+# Payroll Models
+class PagaCreate(BaseModel):
+    user_id: str
+    mese: str  # Format: "2026-03"
+    stipendio: float
+    valuta: str = "EUR"
+    status: str = "pa_paguar"  # pa_paguar, paguar
+    data_pagamento: Optional[str] = None
+    metodo_pagamento: Optional[str] = None  # cash, banke
+    bank_id: Optional[str] = None
+    note: Optional[str] = None
+
+class PagaResponse(BaseModel):
+    id: str
+    user_id: str
+    user_name: Optional[str] = None
+    ruolo_admin: Optional[str] = None
+    mese: str
+    stipendio: float
+    valuta: str
+    status: str
+    data_pagamento: Optional[str] = None
+    metodo_pagamento: Optional[str] = None
+    bank_id: Optional[str] = None
+    note: Optional[str] = None
     created_at: str
 
 class UserLogin(BaseModel):
@@ -12380,6 +12418,237 @@ async def check_equipment_maintenance(user: dict = Depends(require_role("dirigen
     
     return {"alerts_created": len(created_alerts)}
 
+# ============ PAGAT ADMINISTRATIVE (PAYROLL) ============
+
+@api_router.get("/pagat")
+async def get_pagat(
+    mese: Optional[str] = None,
+    status: Optional[str] = None,
+    user: dict = Depends(get_current_user)
+):
+    """Get all payroll records"""
+    query = {}
+    if mese:
+        query["mese"] = mese
+    if status:
+        query["status"] = status
+    
+    pagat = await db.pagat.find(query).sort("mese", -1).to_list(1000)
+    
+    # Get user info for each paga
+    result = []
+    for p in pagat:
+        user_info = await db.users.find_one({"id": p["user_id"]})
+        result.append({
+            "id": p["id"],
+            "user_id": p["user_id"],
+            "user_name": user_info.get("full_name") if user_info else None,
+            "ruolo_admin": user_info.get("ruolo_admin") if user_info else None,
+            "mese": p["mese"],
+            "stipendio": p["stipendio"],
+            "valuta": p.get("valuta", "EUR"),
+            "status": p["status"],
+            "data_pagamento": p.get("data_pagamento"),
+            "metodo_pagamento": p.get("metodo_pagamento"),
+            "bank_id": p.get("bank_id"),
+            "note": p.get("note"),
+            "created_at": p["created_at"]
+        })
+    
+    return result
+
+@api_router.get("/pagat/dipendenti-administrativ")
+async def get_dipendenti_administrativ(user: dict = Depends(get_current_user)):
+    """Get all administrative employees"""
+    users = await db.users.find({
+        "tipo_dipendente": "administrativ",
+        "active": True
+    }).to_list(100)
+    
+    return [{
+        "id": u["id"],
+        "full_name": u["full_name"],
+        "ruolo_admin": u.get("ruolo_admin"),
+        "stipendio_mensile": u.get("stipendio_mensile", 0),
+        "email": u.get("email")
+    } for u in users]
+
+@api_router.post("/pagat/genera-mese")
+async def genera_pagat_mese(
+    mese: str,
+    user: dict = Depends(get_current_user)
+):
+    """Generate payroll for all administrative employees for a month"""
+    # Check if already generated
+    existing = await db.pagat.find({"mese": mese}).to_list(100)
+    existing_user_ids = {p["user_id"] for p in existing}
+    
+    # Get all administrative employees
+    admin_users = await db.users.find({
+        "tipo_dipendente": "administrativ",
+        "active": True
+    }).to_list(100)
+    
+    created = 0
+    for u in admin_users:
+        if u["id"] not in existing_user_ids:
+            paga = {
+                "id": str(uuid.uuid4()),
+                "user_id": u["id"],
+                "mese": mese,
+                "stipendio": u.get("stipendio_mensile", 0),
+                "valuta": "EUR",
+                "status": "pa_paguar",
+                "data_pagamento": None,
+                "metodo_pagamento": None,
+                "bank_id": None,
+                "note": None,
+                "created_at": datetime.now(timezone.utc).isoformat()
+            }
+            await db.pagat.insert_one(paga)
+            created += 1
+    
+    return {"created": created, "skipped": len(existing_user_ids), "total_employees": len(admin_users)}
+
+@api_router.put("/pagat/{paga_id}")
+async def update_paga(
+    paga_id: str,
+    data: dict,
+    user: dict = Depends(get_current_user)
+):
+    """Update a payroll record (mark as paid, etc.)"""
+    paga = await db.pagat.find_one({"id": paga_id})
+    if not paga:
+        raise HTTPException(status_code=404, detail="Paga non trovata")
+    
+    update_data = {}
+    if "status" in data:
+        update_data["status"] = data["status"]
+    if "data_pagamento" in data:
+        update_data["data_pagamento"] = data["data_pagamento"]
+    if "metodo_pagamento" in data:
+        update_data["metodo_pagamento"] = data["metodo_pagamento"]
+    if "bank_id" in data:
+        update_data["bank_id"] = data["bank_id"]
+    if "stipendio" in data:
+        update_data["stipendio"] = data["stipendio"]
+    if "valuta" in data:
+        update_data["valuta"] = data["valuta"]
+    if "note" in data:
+        update_data["note"] = data["note"]
+    
+    await db.pagat.update_one({"id": paga_id}, {"$set": update_data})
+    
+    # If marked as paid, create entry in fixed_costs (Shpenzime Administrative)
+    if data.get("status") == "paguar" and paga["status"] != "paguar":
+        user_info = await db.users.find_one({"id": paga["user_id"]})
+        user_name = user_info.get("full_name", "Dipendente") if user_info else "Dipendente"
+        
+        # Add to fixed_costs
+        fixed_cost = {
+            "id": str(uuid.uuid4()),
+            "descrizione": f"Pagë Administrative - {user_name} ({data.get('mese', paga['mese'])})",
+            "categoria": "Pagë Administrative",
+            "importo": update_data.get("stipendio", paga["stipendio"]),
+            "valuta": update_data.get("valuta", paga.get("valuta", "EUR")),
+            "data": data.get("data_pagamento", datetime.now(timezone.utc).strftime("%Y-%m-%d")),
+            "ricorrenza": "una_tantum",
+            "fornitore_id": None,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "source": "pagat",
+            "source_id": paga_id
+        }
+        await db.fixed_costs.insert_one(fixed_cost)
+        
+        # Also create a purchase invoice entry
+        fattura = {
+            "id": str(uuid.uuid4()),
+            "numero": f"PAG-{paga['mese'].replace('-', '')}-{paga_id[:6].upper()}",
+            "fornitore_id": None,
+            "data_fattura": data.get("data_pagamento", datetime.now(timezone.utc).strftime("%Y-%m-%d")),
+            "data_scadenza": data.get("data_pagamento"),
+            "totale": update_data.get("stipendio", paga["stipendio"]),
+            "valuta": update_data.get("valuta", paga.get("valuta", "EUR")),
+            "stato_pagamento": "Pagata",
+            "categoria": "Pagë Administrative",
+            "note": f"Pagë për {user_name} - {paga['mese']}",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "righe": [{
+                "descrizione": f"Stipendio {paga['mese']}",
+                "quantita": 1,
+                "prezzo_unitario": update_data.get("stipendio", paga["stipendio"]),
+                "iva": 0,
+                "totale": update_data.get("stipendio", paga["stipendio"])
+            }]
+        }
+        await db.fatture_acquisto.insert_one(fattura)
+    
+    return {"success": True}
+
+@api_router.delete("/pagat/{paga_id}")
+async def delete_paga(paga_id: str, user: dict = Depends(get_current_user)):
+    """Delete a payroll record"""
+    result = await db.pagat.delete_one({"id": paga_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Paga non trovata")
+    return {"success": True}
+
+@api_router.get("/pagat/report")
+async def get_pagat_report(
+    anno: Optional[str] = None,
+    user: dict = Depends(get_current_user)
+):
+    """Get payroll report by employee and month"""
+    query = {}
+    if anno:
+        query["mese"] = {"$regex": f"^{anno}"}
+    
+    pagat = await db.pagat.find(query).to_list(1000)
+    
+    # Group by user
+    by_user = {}
+    by_month = {}
+    total = 0
+    total_paid = 0
+    
+    for p in pagat:
+        user_id = p["user_id"]
+        if user_id not in by_user:
+            user_info = await db.users.find_one({"id": user_id})
+            by_user[user_id] = {
+                "user_id": user_id,
+                "user_name": user_info.get("full_name") if user_info else "Unknown",
+                "ruolo": user_info.get("ruolo_admin") if user_info else None,
+                "totale": 0,
+                "pagati": 0,
+                "mesi": []
+            }
+        
+        by_user[user_id]["totale"] += p["stipendio"]
+        by_user[user_id]["mesi"].append(p["mese"])
+        if p["status"] == "paguar":
+            by_user[user_id]["pagati"] += p["stipendio"]
+            total_paid += p["stipendio"]
+        
+        total += p["stipendio"]
+        
+        # By month
+        mese = p["mese"]
+        if mese not in by_month:
+            by_month[mese] = {"totale": 0, "pagati": 0, "count": 0}
+        by_month[mese]["totale"] += p["stipendio"]
+        by_month[mese]["count"] += 1
+        if p["status"] == "paguar":
+            by_month[mese]["pagati"] += p["stipendio"]
+    
+    return {
+        "by_user": list(by_user.values()),
+        "by_month": by_month,
+        "totale": total,
+        "totale_pagati": total_paid,
+        "totale_da_pagare": total - total_paid
+    }
+
 # ============ GOOGLE CALENDAR INTEGRATION ============
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import Flow
@@ -12989,6 +13258,105 @@ async def check_and_send_deadline_notifications():
                 f"/users/{doc['user_id']}"
             )
             notifications_sent += 1
+        
+        # 5. Check vehicle deadlines (sigurim, kolaudim)
+        vehicles = await db.vehicles.find({}, {"_id": 0, "id": 1, "targa": 1, "marca": 1, "modello": 1, "sigurim": 1, "kolaudim": 1}).to_list(100)
+        for v in vehicles:
+            targa = v.get("targa", "N/A")
+            
+            # Check insurance (sigurim) - 7 days warning
+            if v.get("sigurim") and v["sigurim"].get("data_scadenza"):
+                scad = v["sigurim"]["data_scadenza"]
+                try:
+                    scad_date = datetime.strptime(scad, "%Y-%m-%d").date()
+                    days_until = (scad_date - today).days
+                    if 0 <= days_until <= 7:
+                        await send_push_notification(
+                            user_id,
+                            "🚗 Sigurimi në skadencë",
+                            f"Automjeti {targa} - Sigurimi skadon për {days_until} ditë",
+                            f"/vehicles/{v['id']}"
+                        )
+                        notifications_sent += 1
+                        
+                        # Create alert in alerts collection
+                        alert = {
+                            "id": str(uuid.uuid4()),
+                            "type": "vehicle_sigurim",
+                            "severity": "high" if days_until <= 3 else "medium",
+                            "title": f"Sigurimi automjetit {targa} skadon",
+                            "message": f"Sigurimi për {v.get('marca', '')} {v.get('modello', '')} skadon në {scad}",
+                            "entity_type": "vehicle",
+                            "entity_id": v["id"],
+                            "resolved": False,
+                            "created_at": datetime.now(timezone.utc).isoformat()
+                        }
+                        # Check if similar alert exists
+                        existing = await db.alerts.find_one({
+                            "type": "vehicle_sigurim",
+                            "entity_id": v["id"],
+                            "resolved": False
+                        })
+                        if not existing:
+                            await db.alerts.insert_one(alert)
+                except:
+                    pass
+            
+            # Check kolaudim (revision) - 14 days warning
+            if v.get("kolaudim") and v["kolaudim"].get("data_scadenza"):
+                scad = v["kolaudim"]["data_scadenza"]
+                try:
+                    scad_date = datetime.strptime(scad, "%Y-%m-%d").date()
+                    days_until = (scad_date - today).days
+                    if 0 <= days_until <= 14:
+                        await send_push_notification(
+                            user_id,
+                            "🔧 Kolaudimi në skadencë",
+                            f"Automjeti {targa} - Kolaudimi skadon për {days_until} ditë",
+                            f"/vehicles/{v['id']}"
+                        )
+                        notifications_sent += 1
+                        
+                        alert = {
+                            "id": str(uuid.uuid4()),
+                            "type": "vehicle_kolaudim",
+                            "severity": "high" if days_until <= 7 else "medium",
+                            "title": f"Kolaudimi automjetit {targa} skadon",
+                            "message": f"Kolaudimi për {v.get('marca', '')} {v.get('modello', '')} skadon në {scad}",
+                            "entity_type": "vehicle",
+                            "entity_id": v["id"],
+                            "resolved": False,
+                            "created_at": datetime.now(timezone.utc).isoformat()
+                        }
+                        existing = await db.alerts.find_one({
+                            "type": "vehicle_kolaudim",
+                            "entity_id": v["id"],
+                            "resolved": False
+                        })
+                        if not existing:
+                            await db.alerts.insert_one(alert)
+                except:
+                    pass
+        
+        # 6. Check equipment in repair for too long (>7 days)
+        equipment = await db.equipment.find({"status": "in_riparazione"}, {"_id": 0}).to_list(100)
+        for eq in equipment:
+            if eq.get("riparazioni"):
+                for rip in eq["riparazioni"]:
+                    if rip.get("data_inizio") and not rip.get("data_fine"):
+                        try:
+                            start = datetime.strptime(rip["data_inizio"], "%Y-%m-%d").date()
+                            days_in_repair = (today - start).days
+                            if days_in_repair >= 7:
+                                await send_push_notification(
+                                    user_id,
+                                    "⚠️ Pajisje në riparim të gjatë",
+                                    f"{eq.get('nome', 'Pajisje')} - {days_in_repair} ditë në riparim",
+                                    f"/equipment/{eq['id']}"
+                                )
+                                notifications_sent += 1
+                        except:
+                            pass
     
     logger.info(f"Deadline notifications sent: {notifications_sent}")
     return notifications_sent

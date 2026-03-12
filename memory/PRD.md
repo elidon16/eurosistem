@@ -50,6 +50,31 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 
 ## Changelog
 
+### v5.3 (Data: 2026-03-12)
+- **Smart Notifications per Scadenze**:
+  - Notifiche push per scadenza Sigurimi automjetit (7 giorni prima)
+  - Notifiche push per scadenza Kolaudimi automjetit (14 giorni prima)
+  - Alert automatici salvati in DB quando scadenza imminente
+  - Notifiche per attrezzature in riparazione da >7 giorni
+  - Scheduler già attivo: daily_alerts_morning, daily_alerts_afternoon, deadline_push_notifications
+
+### v5.2 (Data: 2026-03-12)
+- **Modulo PAGAT ADMINISTRATIVE (Gestione Stipendi)**:
+  - Nuova pagina /pagat-administrative per gestire paghe dipendenti amministrativi
+  - Selezione mese con dropdown
+  - Generazione automatica paghe mensili per tutti i dipendenti Administrativ
+  - Tracciamento status: Paguar (Pagato) / Pa Paguar (Non Pagato)
+  - Metodo pagamento: Cash / Bankë
+  - Card riepilogo: Totali, Pagati, Da Pagare
+  - Integrazione automatica con Shpenzimet Administrative e Faturat e Blerjes quando pagato
+  - Report paghe per dipendente/mese/periodo
+
+- **Tipo Dipendente in Përdoruesit**:
+  - Selezione obbligatoria: Teknik o Administrativ
+  - Teknik: Tariffa oraria + Specializzazione (Elektricist, Instalues, Teknik i Lartë, Tjetër)
+  - Administrativ: Stipendio mensile + Ruolo (Kontabilist, Sekretar, Manager, Tjetër)
+  - UI con card selezionabili e campi dinamici
+
 ### v5.1 (Data: 2026-03-12)
 - **Redesign Completo UI in stile Apple iOS**:
   - Login page ridisegnata: card centrata, sfondo con overlay, logo ⚡ EUROSISTEM prominente

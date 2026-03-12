@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useLanguage } from '../contexts/LanguageContext';
+import { useTheme } from '../contexts/ThemeContext';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -9,13 +10,28 @@ import { Label } from '../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Badge } from '../components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
-import { Users, Plus, Search, Mail, Phone, Edit, Trash2, Shield, ChevronRight, Download, FileText } from 'lucide-react';
+import { Users, Plus, Search, Mail, Phone, Edit, Trash2, Shield, ChevronRight, Download, FileText, Briefcase, HardHat, Euro } from 'lucide-react';
 import { toast } from 'sonner';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
+const SPECIALIZZAZIONI_TEKNIK = [
+  { value: 'elektricist', label: 'Elektricist' },
+  { value: 'instalues', label: 'Instalues' },
+  { value: 'teknik_larte', label: 'Teknik i Lartë' },
+  { value: 'altro', label: 'Tjetër' }
+];
+
+const RUOLI_ADMIN = [
+  { value: 'kontabilist', label: 'Kontabilist' },
+  { value: 'sekretar', label: 'Sekretar' },
+  { value: 'manager', label: 'Manager' },
+  { value: 'altro', label: 'Tjetër' }
+];
+
 const UsersPage = () => {
   const { t } = useLanguage();
+  const { isDark } = useTheme();
   const navigate = useNavigate();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -29,7 +45,12 @@ const UsersPage = () => {
     full_name: '',
     role: 'operaio',
     email: '',
-    phone: ''
+    phone: '',
+    tipo_dipendente: '',
+    tariffa_oraria: '',
+    specializzazione: '',
+    stipendio_mensile: '',
+    ruolo_admin: ''
   });
 
   useEffect(() => {
@@ -50,16 +71,23 @@ const UsersPage = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      await axios.post(`${API}/users`, formData);
-      toast.success(t('user_created'));
+      const payload = {
+        ...formData,
+        tariffa_oraria: formData.tariffa_oraria ? parseFloat(formData.tariffa_oraria) : null,
+        stipendio_mensile: formData.stipendio_mensile ? parseFloat(formData.stipendio_mensile) : null
+      };
+      await axios.post(`${API}/users`, payload);
+      toast.success('Përdoruesi u krijua');
       setShowNewDialog(false);
       setFormData({
         username: '', password: '', full_name: '',
-        role: 'operaio', email: '', phone: ''
+        role: 'operaio', email: '', phone: '',
+        tipo_dipendente: '', tariffa_oraria: '', specializzazione: '',
+        stipendio_mensile: '', ruolo_admin: ''
       });
       fetchUsers();
     } catch (err) {
-      toast.error(err.response?.data?.detail || t('error'));
+      toast.error(err.response?.data?.detail || 'Gabim');
     }
   };
 
@@ -205,9 +233,104 @@ const UsersPage = () => {
                 <Input
                   value={formData.phone}
                   onChange={(e) => setFormData({...formData, phone: e.target.value})}
-                  placeholder="+39 ..."
+                  placeholder="+355 ..."
                 />
               </div>
+              
+              {/* Employee Type Selection */}
+              <div className={`p-4 rounded-ios ${isDark ? 'bg-ios-dark-secondary-bg' : 'bg-ios-bg'}`}>
+                <Label className="mb-3 block font-semibold">Lloji i Punëtorit</Label>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setFormData({...formData, tipo_dipendente: 'teknik', stipendio_mensile: '', ruolo_admin: ''})}
+                    className={`p-4 rounded-ios border-2 transition-all ${
+                      formData.tipo_dipendente === 'teknik'
+                        ? 'border-brand-orange bg-brand-orange/10'
+                        : isDark ? 'border-ios-dark-separator hover:border-brand-orange/50' : 'border-ios-separator hover:border-brand-orange/50'
+                    }`}
+                  >
+                    <HardHat className={`w-8 h-8 mx-auto mb-2 ${formData.tipo_dipendente === 'teknik' ? 'text-brand-orange' : ''}`} />
+                    <p className="font-semibold">Teknik</p>
+                    <p className={`text-xs ${isDark ? 'text-ios-dark-text-secondary' : 'text-ios-text-secondary'}`}>Punon në kantier</p>
+                  </button>
+                  
+                  <button
+                    type="button"
+                    onClick={() => setFormData({...formData, tipo_dipendente: 'administrativ', tariffa_oraria: '', specializzazione: ''})}
+                    className={`p-4 rounded-ios border-2 transition-all ${
+                      formData.tipo_dipendente === 'administrativ'
+                        ? 'border-brand-orange bg-brand-orange/10'
+                        : isDark ? 'border-ios-dark-separator hover:border-brand-orange/50' : 'border-ios-separator hover:border-brand-orange/50'
+                    }`}
+                  >
+                    <Briefcase className={`w-8 h-8 mx-auto mb-2 ${formData.tipo_dipendente === 'administrativ' ? 'text-brand-orange' : ''}`} />
+                    <p className="font-semibold">Administrativ</p>
+                    <p className={`text-xs ${isDark ? 'text-ios-dark-text-secondary' : 'text-ios-text-secondary'}`}>Punon në zyrë</p>
+                  </button>
+                </div>
+              </div>
+              
+              {/* Teknik Fields */}
+              {formData.tipo_dipendente === 'teknik' && (
+                <div className="space-y-4">
+                  <div>
+                    <Label>Tarifa për Orë (€/orë)</Label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      value={formData.tariffa_oraria}
+                      onChange={(e) => setFormData({...formData, tariffa_oraria: e.target.value})}
+                      placeholder="15.00"
+                    />
+                  </div>
+                  <div>
+                    <Label>Specializimi</Label>
+                    <Select value={formData.specializzazione || 'none'} onValueChange={(v) => setFormData({...formData, specializzazione: v === 'none' ? '' : v})}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Zgjidh..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">Zgjidh...</SelectItem>
+                        {SPECIALIZZAZIONI_TEKNIK.map(s => (
+                          <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              )}
+              
+              {/* Administrativ Fields */}
+              {formData.tipo_dipendente === 'administrativ' && (
+                <div className="space-y-4">
+                  <div>
+                    <Label>Paga Mujore (€/muaj)</Label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      value={formData.stipendio_mensile}
+                      onChange={(e) => setFormData({...formData, stipendio_mensile: e.target.value})}
+                      placeholder="1500.00"
+                    />
+                  </div>
+                  <div>
+                    <Label>Roli Administrativ</Label>
+                    <Select value={formData.ruolo_admin || 'none'} onValueChange={(v) => setFormData({...formData, ruolo_admin: v === 'none' ? '' : v})}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Zgjidh..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">Zgjidh...</SelectItem>
+                        {RUOLI_ADMIN.map(r => (
+                          <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              )}
+              
               <div className="flex justify-end gap-3 pt-4">
                 <Button type="button" variant="outline" onClick={() => setShowNewDialog(false)}>
                   {t('cancel')}

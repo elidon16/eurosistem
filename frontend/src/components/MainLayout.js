@@ -124,7 +124,8 @@ const MainLayout = ({ children }) => {
           { to: '/purchase-invoices', icon: ShoppingCart, label: 'Faturat e Blerjes' },
           { to: '/cassa', icon: Banknote, label: 'Arka' },
           { to: '/fixed-costs', icon: DollarSign, label: 'Shpenzimet Administrative' },
-          { to: '/payroll', icon: Wallet, label: 'Pagat' },
+          { to: '/pagat-administrative', icon: Users, label: 'Pagat Administrative' },
+          { to: '/payroll', icon: Wallet, label: 'Pagat e Kantierëve' },
           { to: '/cost-report', icon: TrendingUp, label: 'Raporti i Kostove' },
         ]
       });

@@ -44,6 +44,7 @@ import VehiclesPage from "./pages/VehiclesPage";
 import VehicleDetailPage from "./pages/VehicleDetailPage";
 import EquipmentPage from "./pages/EquipmentPage";
 import EquipmentDetailPage from "./pages/EquipmentDetailPage";
+import PagatAdministrativePage from "./pages/PagatAdministrativePage";
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
   const { isAuthenticated, user, loading } = useAuth();
@@ -160,6 +161,12 @@ function AppRoutes() {
       <Route path="/fixed-costs" element={
         <ProtectedRoute allowedRoles={['dirigente', 'finanze']}>
           <FixedCostsPage />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/pagat-administrative" element={
+        <ProtectedRoute allowedRoles={['dirigente', 'finanze']}>
+          <PagatAdministrativePage />
         </ProtectedRoute>
       } />
       
