@@ -1658,6 +1658,18 @@ async def delete_user_permanent(user_id: str, user: dict = Depends(get_current_u
     
     return {"message": "Përdoruesi u fshi përgjithmonë"}
 
+@api_router.put("/users/{user_id}/reactivate")
+async def reactivate_user(user_id: str, user: dict = Depends(get_current_user)):
+    """Riattiva un utente precedentemente disattivato"""
+    if not can_manage_users(user["role"]):
+        raise HTTPException(status_code=403, detail="Non autorizzato")
+    
+    result = await db.users.update_one({"id": user_id}, {"$set": {"active": True}})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    return {"message": "Përdoruesi u riaktivizua"}
+
 class UpdateCredentials(BaseModel):
     username: str
     password: Optional[str] = None
