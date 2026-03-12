@@ -9,8 +9,8 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Badge } from '../components/ui/badge';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
-import { Users, Plus, Search, Mail, Phone, Edit, Trash2, Shield, ChevronRight, Download, FileText, Briefcase, HardHat, Euro, Settings, Building2, UserMinus, UserPlus } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from '../components/ui/dialog';
+import { Users, Plus, Search, Mail, Phone, Edit, Trash2, Shield, ChevronRight, Download, FileText, Briefcase, HardHat, Euro, Settings, Building2, UserMinus, UserPlus, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -53,6 +53,7 @@ const UsersPage = () => {
   const [customRoles, setCustomRoles] = useState([]);
   const [newRoleName, setNewRoleName] = useState('');
   const [newRoleColor, setNewRoleColor] = useState('gray');
+  const [confirmDialog, setConfirmDialog] = useState({ open: false, type: null, userId: null, userName: '' });
   
   const [formData, setFormData] = useState({
     username: '',
@@ -194,33 +195,29 @@ const UsersPage = () => {
     }
   };
 
-  const deleteUser = async (userId) => {
-    if (!window.confirm(t('deactivate_user_confirm'))) return;
-    try {
-      await axios.delete(`${API}/users/${userId}`);
-      toast.success(t('user_deactivated_msg'));
-      fetchUsers();
-    } catch (err) {
-      toast.error(t('error'));
-    }
+  const openConfirmDialog = (type, userId, userName) => {
+    setConfirmDialog({ open: true, type, userId, userName });
   };
 
-  const deleteUserPermanent = async (userId) => {
-    if (!window.confirm('Jeni i sigurt që dëshironi të fshini përgjithmonë këtë përdorues? Ky veprim nuk mund të kthehet!')) return;
-    try {
-      await axios.delete(`${API}/users/${userId}/permanent`);
-      toast.success('Përdoruesi u fshi përgjithmonë');
-      fetchUsers();
-    } catch (err) {
-      toast.error(err.response?.data?.detail || t('error'));
-    }
+  const closeConfirmDialog = () => {
+    setConfirmDialog({ open: false, type: null, userId: null, userName: '' });
   };
 
-  const reactivateUser = async (userId) => {
-    if (!window.confirm('Dëshironi të riaktivizoni këtë përdorues?')) return;
+  const handleConfirmAction = async () => {
+    const { type, userId } = confirmDialog;
+    closeConfirmDialog();
+    
     try {
-      await axios.put(`${API}/users/${userId}/reactivate`);
-      toast.success('Përdoruesi u riaktivizua');
+      if (type === 'deactivate') {
+        await axios.delete(`${API}/users/${userId}`);
+        toast.success(t('user_deactivated_msg'));
+      } else if (type === 'delete') {
+        await axios.delete(`${API}/users/${userId}/permanent`);
+        toast.success('Përdoruesi u fshi përgjithmonë');
+      } else if (type === 'reactivate') {
+        await axios.put(`${API}/users/${userId}/reactivate`);
+        toast.success('Përdoruesi u riaktivizua');
+      }
       fetchUsers();
     } catch (err) {
       toast.error(err.response?.data?.detail || t('error'));
@@ -607,7 +604,7 @@ const UsersPage = () => {
               
               {user.active !== false && user.role !== 'dirigente' && (
                 <div className="flex justify-end gap-2 mt-4 pt-4 border-t border-slate-200 dark:border-slate-700">
-                  <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); deleteUser(user.id); }} title="Çaktivizo">
+                  <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); openConfirmDialog('deactivate', user.id, user.full_name); }} title="Çaktivizo" data-testid={`deactivate-btn-${user.id}`}>
                     <UserMinus className="w-4 h-4 text-amber-500" />
                   </Button>
                 </div>
@@ -615,10 +612,10 @@ const UsersPage = () => {
               
               {user.active === false && user.role !== 'dirigente' && (
                 <div className="flex justify-end gap-2 mt-4 pt-4 border-t border-slate-200 dark:border-slate-700">
-                  <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); reactivateUser(user.id); }} title="Riaktivizo">
+                  <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); openConfirmDialog('reactivate', user.id, user.full_name); }} title="Riaktivizo" data-testid={`reactivate-btn-${user.id}`}>
                     <UserPlus className="w-4 h-4 text-green-500" />
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); deleteUserPermanent(user.id); }} title="Fshi përgjithmonë">
+                  <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); openConfirmDialog('delete', user.id, user.full_name); }} title="Fshi përgjithmonë" data-testid={`delete-btn-${user.id}`}>
                     <Trash2 className="w-4 h-4 text-red-500" />
                   </Button>
                 </div>
@@ -771,6 +768,52 @@ const UsersPage = () => {
               </Button>
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirmation Dialog */}
+      <Dialog open={confirmDialog.open} onOpenChange={(open) => !open && closeConfirmDialog()}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 font-barlow uppercase">
+              <AlertTriangle className={`w-5 h-5 ${
+                confirmDialog.type === 'delete' ? 'text-red-500' :
+                confirmDialog.type === 'deactivate' ? 'text-amber-500' :
+                'text-green-500'
+              }`} />
+              {confirmDialog.type === 'delete' ? 'Fshi Përdoruesin' :
+               confirmDialog.type === 'deactivate' ? 'Çaktivizo Përdoruesin' :
+               'Riaktivizo Përdoruesin'}
+            </DialogTitle>
+            <DialogDescription className="pt-2">
+              {confirmDialog.type === 'delete' && (
+                <>Jeni i sigurt që dëshironi të fshini përgjithmonë <strong>{confirmDialog.userName}</strong>? Ky veprim nuk mund të kthehet!</>
+              )}
+              {confirmDialog.type === 'deactivate' && (
+                <>Jeni i sigurt që dëshironi të çaktivizoni <strong>{confirmDialog.userName}</strong>?</>
+              )}
+              {confirmDialog.type === 'reactivate' && (
+                <>Dëshironi të riaktivizoni <strong>{confirmDialog.userName}</strong>?</>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={closeConfirmDialog}>
+              Anulo
+            </Button>
+            <Button 
+              onClick={handleConfirmAction}
+              className={
+                confirmDialog.type === 'delete' ? 'bg-red-600 hover:bg-red-700' :
+                confirmDialog.type === 'deactivate' ? 'bg-amber-500 hover:bg-amber-600' :
+                'bg-green-600 hover:bg-green-700'
+              }
+            >
+              {confirmDialog.type === 'delete' ? 'Fshi' :
+               confirmDialog.type === 'deactivate' ? 'Çaktivizo' :
+               'Riaktivizo'}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
