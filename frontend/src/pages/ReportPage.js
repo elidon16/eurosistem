@@ -212,7 +212,7 @@ const ReportPage = () => {
   };
 
   const costBreakdownData = summaryReport && canViewFinances ? [
-    { name: 'Manodopera', value: summaryReport.total_labor_cost || 0 },
+    { name: 'Puna e Dorës', value: summaryReport.total_labor_cost || 0 },
     { name: 'Taksat', value: summaryReport.total_labor_tax || 0 },
     { name: 'Materiali', value: summaryReport.total_material_cost || 0 }
   ] : [];
@@ -401,7 +401,7 @@ const ReportPage = () => {
                 {canViewFinances && costBreakdownData.length > 0 && (
                   <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
                     <CardHeader>
-                      <CardTitle className="font-barlow text-lg uppercase tracking-tight">Distribuzione Costi</CardTitle>
+                      <CardTitle className="font-barlow text-lg uppercase tracking-tight">Shpërndarja e Kostove</CardTitle>
                     </CardHeader>
                     <CardContent>
                       <ResponsiveContainer width="100%" height={250}>
@@ -463,10 +463,10 @@ const ReportPage = () => {
                           <th className="text-right py-3 px-4 font-barlow uppercase text-xs text-slate-500">Ore</th>
                           {canViewFinances && (
                             <>
-                              <th className="text-right py-3 px-4 font-barlow uppercase text-xs text-slate-500">Manodopera</th>
+                              <th className="text-right py-3 px-4 font-barlow uppercase text-xs text-slate-500">Puna e Dorës</th>
                               <th className="text-right py-3 px-4 font-barlow uppercase text-xs text-slate-500">Taksat</th>
                               <th className="text-right py-3 px-4 font-barlow uppercase text-xs text-slate-500">Materiali</th>
-                              <th className="text-right py-3 px-4 font-barlow uppercase text-xs text-slate-500">Totale</th>
+                              <th className="text-right py-3 px-4 font-barlow uppercase text-xs text-slate-500">Totali</th>
                             </>
                           )}
                         </tr>
@@ -558,15 +558,15 @@ const ReportPage = () => {
                 <CardContent>
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                     <div>
-                      <p className="text-xs text-slate-500 uppercase">Nome</p>
+                      <p className="text-xs text-slate-500 uppercase">Emri</p>
                       <p className="font-manrope font-medium">{cantiereReport.cantiere?.name}</p>
                     </div>
                     <div>
-                      <p className="text-xs text-slate-500 uppercase">Cliente</p>
+                      <p className="text-xs text-slate-500 uppercase">Klienti</p>
                       <p className="font-manrope font-medium">{cantiereReport.cantiere?.client_name}</p>
                     </div>
                     <div>
-                      <p className="text-xs text-slate-500 uppercase">Avanzamento</p>
+                      <p className="text-xs text-slate-500 uppercase">Përparimi</p>
                       <p className="font-manrope font-medium">{cantiereReport.cantiere?.progress}%</p>
                     </div>
                     {canViewFinances && (
@@ -960,8 +960,8 @@ const ReportPage = () => {
                             <thead>
                               <tr className="border-b">
                                 <th className="text-left p-1">Nr.</th>
-                                <th className="text-left p-1">Cliente</th>
-                                <th className="text-right p-1">Totale</th>
+                                <th className="text-left p-1">Klienti</th>
+                                <th className="text-right p-1">Totali</th>
                               </tr>
                             </thead>
                             <tbody>
@@ -991,8 +991,8 @@ const ReportPage = () => {
                             <thead>
                               <tr className="border-b">
                                 <th className="text-left p-1">Nr.</th>
-                                <th className="text-left p-1">Fornitore</th>
-                                <th className="text-right p-1">Totale</th>
+                                <th className="text-left p-1">Furnitori</th>
+                                <th className="text-right p-1">Totali</th>
                               </tr>
                             </thead>
                             <tbody>

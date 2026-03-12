@@ -963,7 +963,7 @@ const InvoicesPage = () => {
                   <p className="text-sm text-slate-500">P.IVA: {selectedFattura.client_vat}</p>
                 </div>
                 <div className="text-right">
-                  <p className="text-sm text-slate-500">Data</p>
+                  <p className="text-sm text-slate-500">Datë</p>
                   <p className="font-medium">{new Date(selectedFattura.created_at).toLocaleDateString()}</p>
                   <p className="text-sm text-slate-500 mt-2">{t('status')}</p>
                   {getStatusBadge(selectedFattura.status)}

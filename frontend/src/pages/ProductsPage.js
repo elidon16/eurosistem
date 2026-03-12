@@ -159,7 +159,7 @@ const ProductsPage = () => {
           </DialogTrigger>
           <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle className="font-barlow uppercase">Nuovo Prodotto</DialogTitle>
+              <DialogTitle className="font-barlow uppercase">Produkt i Ri</DialogTitle>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4 pt-4">
               <div>
@@ -182,7 +182,7 @@ const ProductsPage = () => {
                   />
                 </div>
                 <div>
-                  <Label>Unità</Label>
+                  <Label>Njësia</Label>
                   <Select value={formData.unit} onValueChange={(v) => setFormData({...formData, unit: v})}>
                     <SelectTrigger>
                       <SelectValue />
@@ -199,7 +199,7 @@ const ProductsPage = () => {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label>Prezzo Costo (€) *</Label>
+                  <Label>Çmimi Kosto (€) *</Label>
                   <Input
                     type="number"
                     step="0.01"
@@ -211,7 +211,7 @@ const ProductsPage = () => {
                   />
                 </div>
                 <div>
-                  <Label>Prezzo Vendita (€)</Label>
+                  <Label>Çmimi Shitje (€)</Label>
                   <Input
                     type="number"
                     step="0.01"
@@ -310,7 +310,7 @@ const ProductsPage = () => {
             <SelectValue placeholder="Kategoria" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Tutte le categorie</SelectItem>
+            <SelectItem value="all">Të gjitha kategoritë</SelectItem>
             {uniqueCategories.map((c) => (
               <SelectItem key={c} value={c}>{c}</SelectItem>
             ))}
@@ -328,10 +328,10 @@ const ProductsPage = () => {
                   <th className="text-left py-3 px-4 font-barlow uppercase text-xs text-slate-500">Produkti</th>
                   <th className="text-left py-3 px-4 font-barlow uppercase text-xs text-slate-500">Kodi</th>
                   <th className="text-left py-3 px-4 font-barlow uppercase text-xs text-slate-500">Kategoria</th>
-                  <th className="text-left py-3 px-4 font-barlow uppercase text-xs text-slate-500">Unità</th>
-                  <th className="text-right py-3 px-4 font-barlow uppercase text-xs text-slate-500">Costo</th>
-                  <th className="text-right py-3 px-4 font-barlow uppercase text-xs text-slate-500">Vendita</th>
-                  <th className="text-right py-3 px-4 font-barlow uppercase text-xs text-slate-500">Margine</th>
+                  <th className="text-left py-3 px-4 font-barlow uppercase text-xs text-slate-500">Njësia</th>
+                  <th className="text-right py-3 px-4 font-barlow uppercase text-xs text-slate-500">Kosto</th>
+                  <th className="text-right py-3 px-4 font-barlow uppercase text-xs text-slate-500">Shitje</th>
+                  <th className="text-right py-3 px-4 font-barlow uppercase text-xs text-slate-500">Marzhi</th>
                   <th className="text-center py-3 px-4 font-barlow uppercase text-xs text-slate-500">{t('actions')}</th>
                 </tr>
               </thead>

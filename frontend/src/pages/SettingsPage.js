@@ -425,7 +425,7 @@ const SettingsPage = () => {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2">
-                  <Label>{t('name')} Azienda</Label>
+                  <Label>Emri i Kompanisë</Label>
                   <Input
                     value={companyData.name}
                     onChange={(e) => setCompanyData({...companyData, name: e.target.value})}
@@ -728,7 +728,7 @@ const SettingsPage = () => {
                     <p className="font-mono font-bold">€{(8 * parseFloat(hourlyRate || 0) * parseFloat(taxPercentage || 0) / 100).toFixed(2)}</p>
                   </div>
                   <div>
-                    <p className="text-slate-500">= Totale</p>
+                    <p className="text-slate-500">= Totali</p>
                     <p className="font-mono font-bold text-brand-orange">
                       €{(8 * parseFloat(hourlyRate || 0) * (1 + parseFloat(taxPercentage || 0) / 100)).toFixed(2)}
                     </p>
@@ -1040,20 +1040,20 @@ const SettingsPage = () => {
         <CardContent>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
             <div>
-              <p className="text-slate-500">Versione</p>
+              <p className="text-slate-500">Versioni</p>
               <p className="font-mono font-bold">3.0.0</p>
             </div>
             <div>
-              <p className="text-slate-500">Nome</p>
+              <p className="text-slate-500">Emri</p>
               <p className="font-mono font-bold">EURO SISTEM</p>
             </div>
             <div>
-              <p className="text-slate-500">Ambiente</p>
+              <p className="text-slate-500">Mjedisi</p>
               <p className="font-mono font-bold">Production</p>
             </div>
             <div>
-              <p className="text-slate-500">Supporto</p>
-              <p className="font-mono font-bold">Multi-lingua</p>
+              <p className="text-slate-500">Mbështetja</p>
+              <p className="font-mono font-bold">Shumëgjuhësh</p>
             </div>
           </div>
         </CardContent>

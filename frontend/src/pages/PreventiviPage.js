@@ -1141,14 +1141,14 @@ const PreventiviPage = () => {
                       <span>€{aiGeneratedPreventivo.tax_amount?.toFixed(2)}</span>
                     </div>
                     <div className="flex justify-between font-bold text-brand-orange">
-                      <span>Totale</span>
+                      <span>Totali</span>
                       <span>€{aiGeneratedPreventivo.total?.toFixed(2)}</span>
                     </div>
                   </div>
                   
                   {aiGeneratedPreventivo.estimated_days && (
                     <p className="text-xs text-slate-500">
-                      ⏱️ Durata stimata: {aiGeneratedPreventivo.estimated_days} giorni
+                      ⏱️ Kohëzgjatja e parashikuar: {aiGeneratedPreventivo.estimated_days} ditë
                     </p>
                   )}
                 </div>

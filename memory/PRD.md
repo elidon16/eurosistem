@@ -113,6 +113,25 @@ Applicazione PWA per la gestione di cantieri di un'impresa di installazioni elet
 - ✅ Backend alerts tradotti: "Avanzamento mancante" → "Përparim i munguar", "Cantiere sopra budget" → "Kantier mbi buxhet"
 - ✅ Database alerts aggiornati in albanese
 
+### Audit Finale Lingua - SECONDA PASSATA (12/03/2026)
+- ✅ ReportPage.js: "Distribuzione Costi" → "Shpërndarja e Kostove", "Manodopera" → "Puna e Dorës"
+- ✅ ReportPage.js: "Nome" → "Emri", "Avanzamento" → "Përparimi", "Cliente" → "Klienti", "Fornitore" → "Furnitori"
+- ✅ PayrollPage.js: "Importo Bonifico Bancario" → "Shuma Transfertë Bankare", "Importo Contanti" → "Shuma Cash"
+- ✅ PayrollPage.js: "Totale da pagare" → "Totali për të paguar", "Data Pagamento" → "Data e Pagesës"
+- ✅ ProductsPage.js: "Nuovo Prodotto" → "Produkt i Ri", "Prezzo Costo" → "Çmimi Kosto", "Prezzo Vendita" → "Çmimi Shitje"
+- ✅ ProductsPage.js: "Tutte le categorie" → "Të gjitha kategoritë", "Unità" → "Njësia", "Costo" → "Kosto", "Margine" → "Marzhi"
+- ✅ CassaPage.js: "Prezzo Totale" → "Çmimi Total", "Acconto" → "Paradhënie", "Da rateizzare" → "Për këste"
+- ✅ CassaPage.js: "Totale Incassato" → "Totali i Arkëtuar", "Da Incassare" → "Për të Arkëtuar"
+- ✅ CassaPage.js: "Piano Rate" → "Plani i Kësteve", "Numero Rate" → "Numri i Kësteve", "Data Prima Rata" → "Data e Këstit të Parë"
+- ✅ CassaPage.js: "Frequenza" (Mensile/Bimestrale/Trimestrale) → "Frekuenca" (Mujore/Dymujore/Tremujore)
+- ✅ CassaPage.js: "Metodo di Pagamento" → "Mënyra e Pagesës", "Saldi Banche" → "Balanca Bankave"
+- ✅ CassaPage.js: "Valore Totale Permute" → "Vlera Totale Permute", "Già Venduto" → "Shitur Tashmë"
+- ✅ CassaPage.js: "Progresso Incasso" → "Përparimi i Arkëtimit"
+- ✅ SettingsPage.js: "Versione" → "Versioni", "Nome" → "Emri", "Ambiente" → "Mjedisi", "Supporto" → "Mbështetja"
+- ✅ SettingsPage.js: "Nome Azienda" → "Emri i Kompanisë"
+- ✅ InvoicesPage.js: "Data" → "Datë"
+- ✅ PreventiviPage.js: "Totale" → "Totali", "Durata stimata" → "Kohëzgjatja e parashikuar"
+
 ### Audit UI/UX Mobile - COMPLETO
 - ✅ Risolto overflow orizzontale su CantieriPage.js
 - ✅ Risolto overflow orizzontale su AlertsPage.js

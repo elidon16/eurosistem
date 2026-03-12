@@ -463,7 +463,7 @@ const PayrollPage = () => {
             )}
 
             <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-              <Label className="text-blue-700 font-semibold">Importo Bonifico Bancario</Label>
+              <Label className="text-blue-700 font-semibold">Shuma Transfertë Bankare</Label>
               <div className="grid grid-cols-2 gap-2 mt-2">
                 <Input
                   type="number"
@@ -489,7 +489,7 @@ const PayrollPage = () => {
             </div>
 
             <div className="p-3 bg-green-50 dark:bg-green-900/20 rounded-lg">
-              <Label className="text-green-700 font-semibold">Importo Contanti</Label>
+              <Label className="text-green-700 font-semibold">Shuma Cash</Label>
               <Input
                 type="number"
                 step="0.01"
@@ -517,7 +517,7 @@ const PayrollPage = () => {
                 </Select>
               </div>
               <div>
-                <Label>Data Pagamento</Label>
+                <Label>Data e Pagesës</Label>
                 <Input
                   type="date"
                   value={paymentForm.data_pagamento}
@@ -527,7 +527,7 @@ const PayrollPage = () => {
             </div>
 
             <div>
-              <Label>Note</Label>
+              <Label>Shënime</Label>
               <Input
                 value={paymentForm.notes}
                 onChange={(e) => setPaymentForm(prev => ({ ...prev, notes: e.target.value }))}
@@ -538,7 +538,7 @@ const PayrollPage = () => {
             {/* Summary */}
             <div className="p-3 bg-slate-100 dark:bg-slate-800 rounded-lg">
               <div className="flex justify-between items-center">
-                <span>Totale da pagare:</span>
+                <span>Totali për të paguar:</span>
                 <span className="font-barlow font-bold text-lg">
                   €{((parseFloat(paymentForm.importo_banca) || 0) + (parseFloat(paymentForm.importo_contanti) || 0)).toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                 </span>

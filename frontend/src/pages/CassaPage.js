@@ -552,7 +552,7 @@ const CassaPage = () => {
             <CardHeader className="pb-2">
               <CardTitle className="font-barlow text-base uppercase flex items-center gap-2">
                 <Euro className="w-4 h-4" />
-                Saldi Banche (EUR)
+                Balanca Bankave (EUR)
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -577,7 +577,7 @@ const CassaPage = () => {
             <CardHeader className="pb-2">
               <CardTitle className="font-barlow text-base uppercase flex items-center gap-2">
                 <Banknote className="w-4 h-4" />
-                Saldi Banche (LEK)
+                Balanca Bankave (LEK)
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -1270,10 +1270,10 @@ const CassaPage = () => {
             
             {/* Rate */}
             <div className="p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-sm">
-              <p className="text-sm font-medium text-blue-700 dark:text-blue-400 mb-2">Piano Rate</p>
+              <p className="text-sm font-medium text-blue-700 dark:text-blue-400 mb-2">Plani i Kësteve</p>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <Label>Numero Rate</Label>
+                  <Label>Numri i Kësteve</Label>
                   <Input
                     type="number"
                     min="0"
@@ -1282,20 +1282,20 @@ const CassaPage = () => {
                   />
                 </div>
                 <div>
-                  <Label>Frequenza</Label>
+                  <Label>Frekuenca</Label>
                   <Select value={venditaForm.frequenza_rate} onValueChange={(v) => setVenditaForm(prev => ({ ...prev, frequenza_rate: v }))}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="mensile">Mensile</SelectItem>
-                      <SelectItem value="bimestrale">Bimestrale</SelectItem>
-                      <SelectItem value="trimestrale">Trimestrale</SelectItem>
+                      <SelectItem value="mensile">Mujore</SelectItem>
+                      <SelectItem value="bimestrale">Dymujore</SelectItem>
+                      <SelectItem value="trimestrale">Tremujore</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3 mt-3">
                 <div>
-                  <Label>Data Prima Rata</Label>
+                  <Label>Data e Këstit të Parë</Label>
                   <Input
                     type="date"
                     value={venditaForm.data_prima_rata}
@@ -1324,18 +1324,18 @@ const CassaPage = () => {
             <div className="p-3 bg-slate-100 dark:bg-slate-800 rounded-sm">
               <p className="text-sm font-medium mb-2">{t('summary')}</p>
               <div className="grid grid-cols-2 gap-2 text-sm">
-                <span>Prezzo Totale:</span>
+                <span>Çmimi Total:</span>
                 <span className="text-right font-medium">{venditaForm.valuta} {parseFloat(venditaForm.prezzo_vendita || 0).toLocaleString('sq-AL', { minimumFractionDigits: 2 })}</span>
-                <span>Acconto:</span>
+                <span>Paradhënie:</span>
                 <span className="text-right text-green-600">- {venditaForm.valuta} {parseFloat(venditaForm.acconto_importo || 0).toLocaleString('sq-AL', { minimumFractionDigits: 2 })}</span>
-                <span className="font-medium">Da rateizzare:</span>
+                <span className="font-medium">Për këste:</span>
                 <span className="text-right font-medium">{venditaForm.valuta} {((parseFloat(venditaForm.prezzo_vendita) || 0) - (parseFloat(venditaForm.acconto_importo) || 0)).toLocaleString('sq-AL', { minimumFractionDigits: 2 })}</span>
               </div>
             </div>
             
             {/* Notes */}
             <div>
-              <Label>Note</Label>
+              <Label>Shënime</Label>
               <Input
                 value={venditaForm.notes}
                 onChange={(e) => setVenditaForm(prev => ({ ...prev, notes: e.target.value }))}
@@ -1433,7 +1433,7 @@ const CassaPage = () => {
               </div>
               
               <div>
-                <Label>Data Pagamento</Label>
+                <Label>Data e Pagesës</Label>
                 <Input
                   type="date"
                   value={pagaRataForm.data_pagamento}
@@ -1443,12 +1443,12 @@ const CassaPage = () => {
               </div>
               
               <div>
-                <Label>Metodo di Pagamento</Label>
+                <Label>Mënyra e Pagesës</Label>
                 <Select value={pagaRataForm.metodo} onValueChange={(v) => setPagaRataForm(prev => ({ ...prev, metodo: v }))}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="contanti">Contanti</SelectItem>
-                    <SelectItem value="banca">Bonifico Bancario</SelectItem>
+                    <SelectItem value="contanti">Cash</SelectItem>
+                    <SelectItem value="banca">Transfertë Bankare</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -1468,7 +1468,7 @@ const CassaPage = () => {
               )}
               
               <div>
-                <Label>Note</Label>
+                <Label>Shënime</Label>
                 <Input
                   value={pagaRataForm.notes}
                   onChange={(e) => setPagaRataForm(prev => ({ ...prev, notes: e.target.value }))}
@@ -1612,12 +1612,12 @@ const PermutaCard = ({ permuta, t, onDelete, onVendita, onPagamento, onPagaRata,
                       <span>{prop.numero_rate || 0}</span>
                     </div>
                     <div className="flex items-center justify-between text-sm text-green-600">
-                      <span>Totale Incassato:</span>
+                      <span>Totali i Arkëtuar:</span>
                       <span>{prop.valuta}{totalePagato.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}</span>
                     </div>
                     {rimanente > 0 && (
                       <div className="flex items-center justify-between text-sm text-amber-600 font-medium">
-                        <span>Da Incassare:</span>
+                        <span>Për të Arkëtuar:</span>
                         <span>{prop.valuta}{rimanente.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}</span>
                       </div>
                     )}
@@ -1625,7 +1625,7 @@ const PermutaCard = ({ permuta, t, onDelete, onVendita, onPagamento, onPagaRata,
                     {/* Rate Pianificate (new system) */}
                     {prop.rate_pianificate && prop.rate_pianificate.length > 0 && (
                       <div className="mt-3 space-y-2">
-                        <p className="text-xs font-medium text-slate-500 uppercase">Piano Rate</p>
+                        <p className="text-xs font-medium text-slate-500 uppercase">Plani i Kësteve</p>
                         {prop.rate_pianificate.map((rata) => {
                           const status = getRataStatus(rata);
                           return (
@@ -1873,13 +1873,13 @@ const CassaReportTab = ({ t }) => {
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-lg">
-                  <p className="text-xs text-slate-500 uppercase">Valore Totale Permute</p>
+                  <p className="text-xs text-slate-500 uppercase">Vlera Totale Permute</p>
                   <p className="font-barlow text-2xl font-bold">
                     €{permute_stats.totale_permute.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                   </p>
                 </div>
                 <div className="p-4 bg-green-50 dark:bg-green-900/20 rounded-lg">
-                  <p className="text-xs text-green-600 uppercase">Già Venduto</p>
+                  <p className="text-xs text-green-600 uppercase">Shitur Tashmë</p>
                   <p className="font-barlow text-2xl font-bold text-green-600">
                     €{permute_stats.totale_venduto.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                   </p>
@@ -1905,7 +1905,7 @@ const CassaReportTab = ({ t }) => {
               {/* Progress bar */}
               <div>
                 <div className="flex justify-between text-sm mb-1">
-                  <span>Progresso Incasso</span>
+                  <span>Përparimi i Arkëtimit</span>
                   <span>{permute_stats.totale_venduto > 0 ? 
                     Math.round((permute_stats.totale_incassato / permute_stats.totale_venduto) * 100) : 0}%</span>
                 </div>
