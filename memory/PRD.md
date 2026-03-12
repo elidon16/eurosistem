@@ -81,13 +81,26 @@ Applicazione PWA per la gestione di cantieri di un'impresa di installazioni elet
 
 ## Completato Questa Sessione (12/03/2026)
 
-### Audit Lingua Albanese
+### Test 3 Action Richieste
+- ✅ **Action 1 - Flusso Carburante**: Verificato integrazione costi rifornimento in cantiere_materials
+- ✅ **Action 2 - Flusso Paghe**: Backend completo, costi integrati in "Raporti i Kostove" (€1,500.00 per Ana Sekretare)
+- ✅ **Action 3 - Sistema Notifiche**: Scheduler attivo con 4 job (daily_alerts_morning/afternoon, monthly_report, deadline_push_notifications)
+
+### Audit Lingua Albanese - COMPLETO
 - ✅ Pulizia completa lingua - solo albanese
 - ✅ Dashboard tradotto: "Marzhi i Fitimit të Kantiereve", "Të Ardhura Totale", "Kostot Totale", etc.
 - ✅ Layout grid 2x2 per cards metriche
 - ✅ Rinominato FixedCostsPage.js → ShpenzimeAdministrativePage.js
 - ✅ Date locale it-IT → sq-AL
 - ✅ Componenti tradotti (CheckIn, DDA, Varianti)
+- ✅ AlertsPage.js: "Alta Priorità" → "Prioritet i Lartë", "Avvisi" → "Paralajmërime"
+- ✅ CostReportPage.js: "Reale" → "Aktuale", "Dettaglio" → "Detaje"
+- ✅ Backend alerts tradotti: "Avanzamento mancante" → "Përparim i munguar", "Cantiere sopra budget" → "Kantier mbi buxhet"
+- ✅ Database alerts aggiornati in albanese
+
+### Integrazione Report Costi
+- ✅ Aggiunto campo `operative_costs` nel backend /api/reports/costs
+- ✅ Frontend mostra "Pagat Administrative" nel breakdown costi
 
 ### Sistema Gestione Ruoli
 - ✅ Aggiunti ruoli: Administrativ, Drejtori, Financier
@@ -106,15 +119,19 @@ Applicazione PWA per la gestione di cantieri di un'impresa di installazioni elet
 
 ## Backlog / Future Tasks
 
+### P0 - In Progress
+- Audit completo UI/UX su dispositivi mobile (overflow, allineamento)
+- Verifica coerenza colori e stili iOS in Light/Dark mode
+
 ### P1 - Priorità Alta
-- Testing completo flusso paghe administrative
 - Verifica integrazione costi tra tutti i moduli
-- Audit completo UI su dispositivi mobile
+- Refactoring backend monolite (server.py > 13.500 righe)
 
 ### P2 - Priorità Media
 - Upload foto per veicoli e attrezzature
 - Export report in PDF/Excel
 - Dashboard statistiche avanzate
+- Sistema permessi granulare per ruoli
 
 ### P3 - Priorità Bassa
 - App mobile nativa
