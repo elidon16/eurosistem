@@ -8656,23 +8656,23 @@ async def get_ai_suggestions(user: dict = Depends(require_role("dirigente", "fin
     
     business_context = await get_business_context()
     
-    system_message = f"""Sei un consulente aziendale esperto. Analizza i dati di EURO SISTEM e genera ESATTAMENTE 4 suggerimenti/consigli brevi e azionabili.
+    system_message = f"""Je një konsulent biznesi ekspert. Analizo të dhënat e EURO SISTEM dhe gjenero SAKTËSISHT 4 sugjerime/këshilla të shkurtra dhe të zbatueshme NË GJUHËN SHQIPE.
 
 {business_context}
 
-FORMATO RISPOSTA (JSON array):
+FORMATI I PËRGJIGJES (JSON array):
 [
-  {{"type": "warning|success|info|tip", "title": "Titolo breve", "message": "Descrizione in 1-2 frasi"}},
+  {{"type": "warning|success|info|tip", "title": "Titulli i shkurtër", "message": "Përshkrim në 1-2 fjali"}},
   ...
 ]
 
-Tipi:
-- warning: Problemi o rischi da affrontare
-- success: Cose che vanno bene, da mantenere
-- info: Informazioni utili
-- tip: Suggerimenti per migliorare
+Tipet:
+- warning: Probleme ose rreziqe për t'u adresuar
+- success: Gjëra që shkojnë mirë, për t'u ruajtur
+- info: Informacione të dobishme
+- tip: Sugjerime për përmirësim
 
-Rispondi SOLO con il JSON, nient'altro.
+Përgjigju VETËM me JSON, asgjë tjetër. SHKRUAJ NË SHQIP.
 """
     
     try:
@@ -8682,7 +8682,7 @@ Rispondi SOLO con il JSON, nient'altro.
             system_message=system_message
         ).with_model("openai", "gpt-5.2")
         
-        user_message = UserMessage(text="Genera i 4 suggerimenti per il dashboard basandoti sui dati forniti.")
+        user_message = UserMessage(text="Gjenero 4 sugjerime për dashboard bazuar në të dhënat e dhëna. SHKRUAJ NË SHQIP.")
         response = await chat.send_message(user_message)
         
         # Parse JSON response
@@ -8696,7 +8696,7 @@ Rispondi SOLO con il JSON, nient'altro.
             suggestions = json.loads(clean_response)
         except:
             suggestions = [
-                {"type": "info", "title": "Analisi in corso", "message": "L'assistente sta analizzando i tuoi dati..."}
+                {"type": "info", "title": "Analiza në progres", "message": "Asistenti po analizon të dhënat tuaja..."}
             ]
         
         # Cache the result
@@ -8713,7 +8713,7 @@ Rispondi SOLO con il JSON, nient'altro.
         logger.error(f"AI Suggestions error: {e}")
         return {
             "suggestions": [
-                {"type": "info", "title": "Assistente IA", "message": "Suggerimenti temporaneamente non disponibili"}
+                {"type": "info", "title": "Asistenti IA", "message": "Sugjerimet janë përkohësisht jo të disponueshme"}
             ],
             "created_at": datetime.now(timezone.utc).isoformat()
         }
