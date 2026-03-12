@@ -98,6 +98,23 @@ Applicazione PWA per la gestione di cantieri di un'impresa di installazioni elet
 - ✅ Backend alerts tradotti: "Avanzamento mancante" → "Përparim i munguar", "Cantiere sopra budget" → "Kantier mbi buxhet"
 - ✅ Database alerts aggiornati in albanese
 
+### Audit UI/UX Mobile - COMPLETO
+- ✅ Risolto overflow orizzontale su CantieriPage.js
+- ✅ Risolto overflow orizzontale su AlertsPage.js
+- ✅ Verificato mobile viewport (375x667) su tutte le pagine principali:
+  - Dashboard: OK
+  - Cantieri: OK
+  - Users con dialog: OK (scroll funzionante)
+  - Cost Report: OK
+  - Alerts: OK
+  - Vehicles: OK
+- ✅ Tradotte ulteriori stringhe italiane:
+  - CantieriPage: "Posizione GPS" → "Pozicioni GPS"
+  - CheckInMapPage: "La tua posizione" → "Pozicioni juaj"
+  - ReportPage: "Dettaglio Vendite/Acquisti" → "Detajet e Shitjeve/Blerjeve"
+  - SettingsPage: "elementi sincronizzati" → "elemente të sinkronizuara"
+- ✅ Dialog scrollabili su mobile con overflow-y-auto
+
 ### Integrazione Report Costi
 - ✅ Aggiunto campo `operative_costs` nel backend /api/reports/costs
 - ✅ Frontend mostra "Pagat Administrative" nel breakdown costi
@@ -118,10 +135,6 @@ Applicazione PWA per la gestione di cantieri di un'impresa di installazioni elet
 ---
 
 ## Backlog / Future Tasks
-
-### P0 - In Progress
-- Audit completo UI/UX su dispositivi mobile (overflow, allineamento)
-- Verifica coerenza colori e stili iOS in Light/Dark mode
 
 ### P1 - Priorità Alta
 - Verifica integrazione costi tra tutti i moduli
