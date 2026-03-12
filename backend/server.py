@@ -629,10 +629,11 @@ class AssegnazioneResponse(BaseModel):
     cantiere_id: str
     cantiere_name: Optional[str] = None
     cantiere_address: Optional[str] = None
-    operaio_id: str
+    operaio_id: Optional[str] = None
     operaio_name: Optional[str] = None
     date: str
     hours_worked: Optional[float] = 8.0
+    ore_previste: Optional[float] = 8.0
     notes: Optional[str] = None
     created_at: str
 
@@ -2570,6 +2571,7 @@ async def create_assegnazione(data: AssegnazioneCreate, user: dict = Depends(req
         "operaio_name": operaio["full_name"],
         "date": data.date,
         "hours_worked": data.hours_worked or 8.0,
+        "ore_previste": data.hours_worked or 8.0,
         "notes": data.notes,
         "created_at": datetime.now(timezone.utc).isoformat()
     }
@@ -2601,7 +2603,17 @@ async def list_assegnazioni(operaio_id: Optional[str] = None, date: Optional[str
         query["cantiere_id"] = cantiere_id
     
     assegnazioni = await db.assegnazioni.find(query, {"_id": 0}).sort("date", -1).to_list(1000)
-    return [AssegnazioneResponse(**a) for a in assegnazioni]
+    
+    # Filter out invalid records and ensure required fields
+    valid_assegnazioni = []
+    for a in assegnazioni:
+        if a.get("operaio_id") and a.get("cantiere_id") and a.get("date"):
+            # Ensure ore_previste is set
+            if "ore_previste" not in a:
+                a["ore_previste"] = a.get("hours_worked", 8.0)
+            valid_assegnazioni.append(a)
+    
+    return [AssegnazioneResponse(**a) for a in valid_assegnazioni]
 
 @api_router.delete("/assegnazioni/{assegnazione_id}")
 async def delete_assegnazione(assegnazione_id: str, user: dict = Depends(require_role("dirigente", "supervisor", "capo_cantiere"))):
