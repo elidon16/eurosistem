@@ -1,0 +1,72 @@
+{
+  "summary": "Iteration 22 - Frontend testing of Vehicles (Automjetet) and Equipment (Pajisjet) modules. Vehicles module working 100%. Equipment module has a critical bug - frontend form fields don't match backend API model causing 422 errors.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "EquipmentPage.js",
+        "issue": "Equipment creation returns 422 error - frontend form fields don't match backend EquipmentCreate model",
+        "selector": "[data-testid='save-equipment-btn']",
+        "priority": "HIGH",
+        "details": "Frontend sends: {nome, categoria, marca, modello, numero_serie, data_acquisto, costo_acquisto}. Backend expects: {nome, tipo (required!), marca, modello, numero_seriale, anno_acquisto, valore_acquisto}. Field names mismatch."
+      },
+      {
+        "component": "EquipmentPage.js handleSubmit",
+        "issue": "Error handling shows React error 'Objects are not valid as a React child' when 422 error occurs",
+        "selector": "toast.error()",
+        "priority": "MEDIUM",
+        "details": "Line 95: err.response?.data?.detail is an object (FastAPI validation error) not a string. Should handle array/object errors properly."
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "features_tested": {
+    "vehicles_page_loads": "PASS - /vehicles page shows vehicle list with cards and expiry warnings",
+    "vehicles_detail_page": "PASS - /vehicles/:id shows vehicle detail with 7 tabs",
+    "vehicle_tabs": "PASS - All 7 tabs visible: Të Dhënat, Tagliandi, Sigurimi, Kolaudimi, Gjobat, Riparimet, Karburanti",
+    "vehicle_repair_currency_selector": "PASS - Riparimet form has Valuta dropdown (EUR/LEK)",
+    "vehicle_fuel_currency_selector": "PASS - Karburanti form has Valuta dropdown (EUR/LEK)",
+    "vehicle_fine_currency_selector": "PASS - Gjobat form has Valuta dropdown (EUR/LEK)",
+    "vehicle_tagliando_currency_selector": "PASS - Tagliandi tab has Valuta dropdown (EUR/LEK)",
+    "vehicle_sigurim_currency_selector": "PASS - Sigurimi tab has Valuta dropdown (EUR/LEK)",
+    "vehicle_kolaudim_currency_selector": "PASS - Kolaudimi tab has Valuta dropdown (EUR/LEK)",
+    "sidebar_automjetet": "PASS - Menu sidebar has 'Automjetet' under Operativ section",
+    "sidebar_pajisjet": "PASS - Menu sidebar has 'Pajisjet' under Operativ section",
+    "equipment_page_loads": "PASS - /equipment page loads with 'PAJISJET' title",
+    "equipment_add_dialog": "PASS - 'Shto Pajisje' button opens add dialog",
+    "equipment_create": "FAIL - 422 error due to frontend/backend model mismatch"
+  },
+  "test_report_links": [],
+  "action_items": [
+    "FIX EquipmentPage.js: Change form fields to match backend EquipmentCreate model",
+    "FIX EquipmentPage.js: Add 'tipo' field as required dropdown (utensile_elettrico, strumento_misura, etc.)",
+    "FIX EquipmentPage.js: Rename 'categoria' to 'tipo' or map appropriately",
+    "FIX EquipmentPage.js: Rename 'numero_serie' to 'numero_seriale'",
+    "FIX EquipmentPage.js: Rename 'data_acquisto' to 'anno_acquisto' (and parse to int year only)",
+    "FIX EquipmentPage.js: Rename 'costo_acquisto' to 'valore_acquisto'",
+    "FIX EquipmentPage.js line 95: Handle FastAPI validation error objects properly in toast.error()"
+  ],
+  "critical_code_review_comments": [
+    "CRITICAL: Frontend EquipmentPage.js form fields completely mismatched with backend EquipmentCreate model",
+    "Backend model requires 'tipo' field which frontend doesn't send",
+    "Error handling in EquipmentPage.js line 95 doesn't handle FastAPI validation error format (array of objects)"
+  ],
+  "updated_files": [],
+  "success_rate": {
+    "backend": "N/A (backend not tested this iteration)",
+    "frontend": "85%"
+  },
+  "test_credentials": {
+    "username": "dirigente",
+    "password": "string"
+  },
+  "seed_data_creation": "No seed data created",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Vehicles module (Automjetet) is fully functional with all 7 tabs and EUR/LEK currency selectors. Equipment module (Pajisjet) has a critical frontend bug - the form field names don't match the backend API. Need to fix field mapping in EquipmentPage.js before equipment CRUD will work.",
+  "rca_of_issue": "Root cause: Frontend EquipmentPage.js was developed with different field names than backend EquipmentCreate model. Frontend uses 'categoria' but backend expects 'tipo'. Frontend uses 'numero_serie' but backend expects 'numero_seriale'. Frontend uses 'data_acquisto' (date) but backend expects 'anno_acquisto' (int year). Frontend uses 'costo_acquisto' but backend expects 'valore_acquisto'."
+}

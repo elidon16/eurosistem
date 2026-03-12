@@ -43,9 +43,9 @@ const VehicleDetailPage = () => {
   const [showRifornimentoDialog, setShowRifornimentoDialog] = useState(false);
   
   // New item forms
-  const [gjobaForm, setGjobaForm] = useState({ data: '', importo: '', conducente_id: '', descrizione: '', pagato: false });
-  const [riparazioneForm, setRiparazioneForm] = useState({ data: '', descrizione: '', costo: '', officina: '', km_al_momento: '' });
-  const [rifornimentoForm, setRifornimentoForm] = useState({ data: '', litri: '', costo: '', km_al_momento: '', tipo_carburante: 'Nafta', stazione: '' });
+  const [gjobaForm, setGjobaForm] = useState({ data: '', importo: '', valuta: 'EUR', conducente_id: '', descrizione: '', pagato: false });
+  const [riparazioneForm, setRiparazioneForm] = useState({ data: '', descrizione: '', costo: '', valuta: 'EUR', officina: '', km_al_momento: '' });
+  const [rifornimentoForm, setRifornimentoForm] = useState({ data: '', litri: '', costo: '', valuta: 'EUR', km_al_momento: '', tipo_carburante: 'Nafta', stazione: '' });
 
   useEffect(() => {
     fetchVehicle();
@@ -68,9 +68,9 @@ const VehicleDetailPage = () => {
         attivo: res.data.attivo,
         note: res.data.note || ''
       });
-      setTagliandoForm(res.data.tagliando || { ultima_data: '', km_attuali: '', ogni_km: 10000, costo: '', note: '' });
-      setSigurimForm(res.data.sigurim || { data_inizio: '', data_scadenza: '', costo: '', compagnia: '', numero_polizza: '', note: '' });
-      setKolaudimForm(res.data.kolaudim || { data_kolaudimi: '', data_scadenza: '', costo: '', centro_kolaudimi: '', note: '' });
+      setTagliandoForm(res.data.tagliando || { ultima_data: '', km_attuali: '', ogni_km: 10000, costo: '', valuta: 'EUR', note: '' });
+      setSigurimForm(res.data.sigurim || { data_inizio: '', data_scadenza: '', costo: '', valuta: 'EUR', compagnia: '', numero_polizza: '', note: '' });
+      setKolaudimForm(res.data.kolaudim || { data_kolaudimi: '', data_scadenza: '', costo: '', valuta: 'EUR', centro_kolaudimi: '', note: '' });
     } catch (err) {
       toast.error('Gabim në ngarkimin e automjetit');
       navigate('/vehicles');
@@ -126,11 +126,12 @@ const VehicleDetailPage = () => {
       await axios.post(`${API}/vehicles/${id}/gjobat`, {
         ...gjobaForm,
         importo: parseFloat(gjobaForm.importo),
+        valuta: gjobaForm.valuta || 'EUR',
         conducente_id: gjobaForm.conducente_id || null
       });
       toast.success('Gjoba u shtua');
       setShowGjobaDialog(false);
-      setGjobaForm({ data: '', importo: '', conducente_id: '', descrizione: '', pagato: false });
+      setGjobaForm({ data: '', importo: '', valuta: 'EUR', conducente_id: '', descrizione: '', pagato: false });
       fetchVehicle();
     } catch (err) {
       toast.error('Gabim');
@@ -144,11 +145,12 @@ const VehicleDetailPage = () => {
       await axios.post(`${API}/vehicles/${id}/riparazioni`, {
         ...riparazioneForm,
         costo: parseFloat(riparazioneForm.costo),
+        valuta: riparazioneForm.valuta || 'EUR',
         km_al_momento: riparazioneForm.km_al_momento ? parseInt(riparazioneForm.km_al_momento) : null
       });
       toast.success('Riparimi u shtua');
       setShowRiparazioneDialog(false);
-      setRiparazioneForm({ data: '', descrizione: '', costo: '', officina: '', km_al_momento: '' });
+      setRiparazioneForm({ data: '', descrizione: '', costo: '', valuta: 'EUR', officina: '', km_al_momento: '' });
       fetchVehicle();
     } catch (err) {
       toast.error('Gabim');
@@ -163,11 +165,12 @@ const VehicleDetailPage = () => {
         ...rifornimentoForm,
         litri: parseFloat(rifornimentoForm.litri),
         costo: parseFloat(rifornimentoForm.costo),
+        valuta: rifornimentoForm.valuta || 'EUR',
         km_al_momento: parseInt(rifornimentoForm.km_al_momento)
       });
       toast.success('Rifornimenti u shtua');
       setShowRifornimentoDialog(false);
-      setRifornimentoForm({ data: '', litri: '', costo: '', km_al_momento: '', tipo_carburante: 'Nafta', stazione: '' });
+      setRifornimentoForm({ data: '', litri: '', costo: '', valuta: 'EUR', km_al_momento: '', tipo_carburante: 'Nafta', stazione: '' });
       fetchVehicle();
     } catch (err) {
       toast.error('Gabim');
@@ -389,8 +392,18 @@ const VehicleDetailPage = () => {
                   />
                 </div>
                 <div>
-                  <Label>Kosto (€)</Label>
+                  <Label>Kosto</Label>
                   <Input type="number" step="0.01" value={tagliandoForm.costo || ''} onChange={(e) => setTagliandoForm(p => ({...p, costo: e.target.value}))} />
+                </div>
+                <div>
+                  <Label>Valuta</Label>
+                  <Select value={tagliandoForm.valuta || 'EUR'} onValueChange={(v) => setTagliandoForm(p => ({...p, valuta: v}))}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="EUR">EUR</SelectItem>
+                      <SelectItem value="LEK">LEK</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
               <div>
@@ -446,8 +459,18 @@ const VehicleDetailPage = () => {
                   <Input type="date" value={sigurimForm.data_scadenza || ''} onChange={(e) => setSigurimForm(p => ({...p, data_scadenza: e.target.value}))} />
                 </div>
                 <div>
-                  <Label>Kosto (€)</Label>
+                  <Label>Kosto</Label>
                   <Input type="number" step="0.01" value={sigurimForm.costo || ''} onChange={(e) => setSigurimForm(p => ({...p, costo: e.target.value}))} />
+                </div>
+                <div>
+                  <Label>Valuta</Label>
+                  <Select value={sigurimForm.valuta || 'EUR'} onValueChange={(v) => setSigurimForm(p => ({...p, valuta: v}))}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="EUR">EUR</SelectItem>
+                      <SelectItem value="LEK">LEK</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
               <div>
@@ -487,8 +510,18 @@ const VehicleDetailPage = () => {
                   <Input type="date" value={kolaudimForm.data_scadenza || ''} onChange={(e) => setKolaudimForm(p => ({...p, data_scadenza: e.target.value}))} />
                 </div>
                 <div>
-                  <Label>Kosto (€)</Label>
+                  <Label>Kosto</Label>
                   <Input type="number" step="0.01" value={kolaudimForm.costo || ''} onChange={(e) => setKolaudimForm(p => ({...p, costo: e.target.value}))} />
+                </div>
+                <div>
+                  <Label>Valuta</Label>
+                  <Select value={kolaudimForm.valuta || 'EUR'} onValueChange={(v) => setKolaudimForm(p => ({...p, valuta: v}))}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="EUR">EUR</SelectItem>
+                      <SelectItem value="LEK">LEK</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
               <div>
@@ -522,14 +555,24 @@ const VehicleDetailPage = () => {
                 <DialogContent>
                   <DialogHeader><DialogTitle>Shto Gjobë</DialogTitle></DialogHeader>
                   <form onSubmit={addGjoba} className="space-y-4 pt-4">
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-3 gap-4">
                       <div>
                         <Label>Data *</Label>
                         <Input type="date" value={gjobaForm.data} onChange={(e) => setGjobaForm(p => ({...p, data: e.target.value}))} required />
                       </div>
                       <div>
-                        <Label>Vlera (€) *</Label>
+                        <Label>Vlera *</Label>
                         <Input type="number" step="0.01" value={gjobaForm.importo} onChange={(e) => setGjobaForm(p => ({...p, importo: e.target.value}))} required />
+                      </div>
+                      <div>
+                        <Label>Valuta</Label>
+                        <Select value={gjobaForm.valuta} onValueChange={(v) => setGjobaForm(p => ({...p, valuta: v}))}>
+                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="EUR">EUR</SelectItem>
+                            <SelectItem value="LEK">LEK</SelectItem>
+                          </SelectContent>
+                        </Select>
                       </div>
                     </div>
                     <div>
@@ -607,14 +650,24 @@ const VehicleDetailPage = () => {
                 <DialogContent>
                   <DialogHeader><DialogTitle>Shto Riparim</DialogTitle></DialogHeader>
                   <form onSubmit={addRiparazione} className="space-y-4 pt-4">
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-3 gap-4">
                       <div>
                         <Label>Data *</Label>
                         <Input type="date" value={riparazioneForm.data} onChange={(e) => setRiparazioneForm(p => ({...p, data: e.target.value}))} required />
                       </div>
                       <div>
-                        <Label>Kosto (€) *</Label>
+                        <Label>Kosto *</Label>
                         <Input type="number" step="0.01" value={riparazioneForm.costo} onChange={(e) => setRiparazioneForm(p => ({...p, costo: e.target.value}))} required />
+                      </div>
+                      <div>
+                        <Label>Valuta</Label>
+                        <Select value={riparazioneForm.valuta} onValueChange={(v) => setRiparazioneForm(p => ({...p, valuta: v}))}>
+                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="EUR">EUR</SelectItem>
+                            <SelectItem value="LEK">LEK</SelectItem>
+                          </SelectContent>
+                        </Select>
                       </div>
                     </div>
                     <div>
@@ -702,14 +755,24 @@ const VehicleDetailPage = () => {
                         </Select>
                       </div>
                     </div>
-                    <div className="grid grid-cols-3 gap-4">
+                    <div className="grid grid-cols-4 gap-4">
                       <div>
                         <Label>Litra *</Label>
                         <Input type="number" step="0.01" value={rifornimentoForm.litri} onChange={(e) => setRifornimentoForm(p => ({...p, litri: e.target.value}))} required />
                       </div>
                       <div>
-                        <Label>Kosto (€) *</Label>
+                        <Label>Kosto *</Label>
                         <Input type="number" step="0.01" value={rifornimentoForm.costo} onChange={(e) => setRifornimentoForm(p => ({...p, costo: e.target.value}))} required />
+                      </div>
+                      <div>
+                        <Label>Valuta</Label>
+                        <Select value={rifornimentoForm.valuta} onValueChange={(v) => setRifornimentoForm(p => ({...p, valuta: v}))}>
+                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="EUR">EUR</SelectItem>
+                            <SelectItem value="LEK">LEK</SelectItem>
+                          </SelectContent>
+                        </Select>
                       </div>
                       <div>
                         <Label>Km *</Label>

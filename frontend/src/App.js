@@ -41,6 +41,8 @@ import SubappaltiPage from "./pages/SubappaltiPage";
 import MissingMaterialsPage from "./pages/MissingMaterialsPage";
 import VehiclesPage from "./pages/VehiclesPage";
 import VehicleDetailPage from "./pages/VehicleDetailPage";
+import EquipmentPage from "./pages/EquipmentPage";
+import EquipmentDetailPage from "./pages/EquipmentDetailPage";
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
   const { isAuthenticated, user, loading } = useAuth();
@@ -187,6 +189,18 @@ function AppRoutes() {
       <Route path="/vehicles/:id" element={
         <ProtectedRoute allowedRoles={['dirigente', 'finanze', 'supervisor']}>
           <VehicleDetailPage />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/equipment" element={
+        <ProtectedRoute allowedRoles={['dirigente', 'finanze', 'supervisor']}>
+          <EquipmentPage />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/equipment/:id" element={
+        <ProtectedRoute allowedRoles={['dirigente', 'finanze', 'supervisor']}>
+          <EquipmentDetailPage />
         </ProtectedRoute>
       } />
       
