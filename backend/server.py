@@ -8978,7 +8978,7 @@ async def ai_refine_preventivo(request: AIPreventivoChatRequest, user: dict = De
 
 @api_router.get("/cassa/saldo")
 async def get_saldo_cassa(user: dict = Depends(require_role("dirigente", "finanze"))):
-    """Get current cash balances for EUR and LEK, both cash and bank (per bank)"""
+    """Get current cash balances for EUR and LEK, both cash and bank (per bank), and klering"""
     # Pipeline for totals by metodo (contanti/banca)
     pipeline_totals = [
         {"$group": {
@@ -9001,9 +9001,20 @@ async def get_saldo_cassa(user: dict = Depends(require_role("dirigente", "finanz
     totals_results = await db.cassa_movimenti.aggregate(pipeline_totals).to_list(None)
     banche_results = await db.cassa_movimenti.aggregate(pipeline_banche).to_list(None)
     
+    # Calculate klering total from fatture
+    klering_pipeline = [
+        {"$match": {"payment_method": "klering"}},
+        {"$group": {
+            "_id": None,
+            "total": {"$sum": "$total"}
+        }}
+    ]
+    klering_results = await db.fatture.aggregate(klering_pipeline).to_list(None)
+    klering_total = klering_results[0]["total"] if klering_results else 0
+    
     saldo = {
-        "EUR": {"contanti": 0, "banca": 0, "totale": 0, "banche": {}},
-        "LEK": {"contanti": 0, "banca": 0, "totale": 0, "banche": {}}
+        "EUR": {"contanti": 0, "banca": 0, "klering": klering_total, "totale": 0, "banche": {}},
+        "LEK": {"contanti": 0, "banca": 0, "klering": 0, "totale": 0, "banche": {}}
     }
     
     # Initialize all supported banks with 0
@@ -9028,7 +9039,7 @@ async def get_saldo_cassa(user: dict = Depends(require_role("dirigente", "finanz
         if valuta in saldo and banca:
             saldo[valuta]["banche"][banca] = balance
     
-    saldo["EUR"]["totale"] = saldo["EUR"]["contanti"] + saldo["EUR"]["banca"]
+    saldo["EUR"]["totale"] = saldo["EUR"]["contanti"] + saldo["EUR"]["banca"] + saldo["EUR"]["klering"]
     saldo["LEK"]["totale"] = saldo["LEK"]["contanti"] + saldo["LEK"]["banca"]
     
     return saldo

@@ -509,6 +509,23 @@ const CassaPage = () => {
           </CardContent>
         </Card>
         
+        {/* EUR Klering */}
+        <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 rounded-sm">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs text-slate-500 uppercase">{t('cassa_eur')} - KLERING</p>
+                <p className="font-barlow text-2xl font-bold text-cyan-600">
+                  €{(saldo.EUR.klering || 0).toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
+                </p>
+              </div>
+              <div className="w-12 h-12 bg-cyan-100 dark:bg-cyan-900/30 rounded-full flex items-center justify-center">
+                <TrendingUp className="w-6 h-6 text-cyan-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        
         {/* LEK Cash */}
         <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 rounded-sm">
           <CardContent className="p-4">
