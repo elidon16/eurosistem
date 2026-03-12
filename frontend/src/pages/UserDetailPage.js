@@ -127,7 +127,7 @@ const UserDetailPage = () => {
       if (foundUser) {
         setUser(foundUser);
       } else {
-        toast.error('Utente non trovato');
+        toast.error('Përdoruesi nuk u gjet');
         navigate('/users');
       }
     } catch (err) {

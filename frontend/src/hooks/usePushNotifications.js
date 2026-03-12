@@ -74,7 +74,7 @@ export const usePushNotifications = () => {
 
   const requestPermission = useCallback(async () => {
     if (!isSupported) {
-      toast.error('Le notifiche push non sono supportate su questo browser');
+      toast.error('Njoftimet push nuk mbështeten në këtë shfletues');
       return false;
     }
 
@@ -96,7 +96,7 @@ export const usePushNotifications = () => {
       return false;
     } catch (error) {
       console.error('Error requesting notification permission:', error);
-      toast.error('Errore durante la richiesta permesso');
+      toast.error('Gabim gjatë kërkesës për leje');
       return false;
     }
   }, [isSupported, vapidKey]);
@@ -106,7 +106,7 @@ export const usePushNotifications = () => {
       await axios.post(`${API}/push/test`);
       toast.success('Notifica di test inviata!');
     } catch (err) {
-      toast.error('Errore invio notifica test');
+      toast.error('Gabim gjatë dërgimit të njoftimit test');
     }
   };
 

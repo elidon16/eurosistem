@@ -52,7 +52,7 @@ const CheckInComponent = ({ user }) => {
   const getCurrentPosition = () => {
     return new Promise((resolve, reject) => {
       if (!navigator.geolocation) {
-        reject(new Error('Geolocalizzazione non supportata'));
+        reject(new Error('Gjeolokalizimi nuk mbështetet'));
         return;
       }
       
@@ -70,7 +70,7 @@ const CheckInComponent = ({ user }) => {
               reject(new Error('Permesso GPS negato. Abilita la geolocalizzazione.'));
               break;
             case error.POSITION_UNAVAILABLE:
-              reject(new Error('Posizione non disponibile'));
+              reject(new Error('Pozicioni nuk është i disponueshëm'));
               break;
             case error.TIMEOUT:
               reject(new Error('Timeout richiesta GPS'));

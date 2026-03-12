@@ -93,7 +93,7 @@ const DDASectionComponent = ({ cantiereId, canEdit = true }) => {
       toast.success('Rapporto eliminato');
       fetchDDA();
     } catch (err) {
-      toast.error('Errore nell\'eliminazione');
+      toast.error('Gabim në fshirje');
     }
   };
 
@@ -320,7 +320,7 @@ const DDASectionComponent = ({ cantiereId, canEdit = true }) => {
                     
                     {/* Metadata */}
                     <div className="text-xs text-slate-400">
-                      Creato da: {dda.created_by_name || 'N/A'} • {new Date(dda.created_at).toLocaleString('it-IT')}
+                      Creato da: {dda.created_by_name || 'N/A'} • {new Date(dda.created_at).toLocaleString('sq-AL')}
                     </div>
                   </div>
                 )}

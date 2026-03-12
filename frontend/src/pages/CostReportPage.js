@@ -208,7 +208,7 @@ const CostReportPage = () => {
         <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
           <CardHeader>
             <CardTitle className="font-barlow text-lg uppercase tracking-tight">
-              {t('cost_report')} - Dettaglio
+              {t('cost_report')} - Detaje
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -284,7 +284,7 @@ const CostReportPage = () => {
                         <p className="font-mono">{formatCurrency(cantiere.estimated_cost)}</p>
                       </div>
                       <div>
-                        <p className="text-slate-400">Reale</p>
+                        <p className="text-slate-400">Aktuale</p>
                         <p className="font-mono">{formatCurrency(cantiere.actual_cost)}</p>
                       </div>
                       <div>
@@ -309,7 +309,7 @@ const CostReportPage = () => {
       <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
         <CardHeader>
           <CardTitle className="font-barlow text-lg uppercase tracking-tight">
-            {t('invoices')} - Riepilogo Mensile
+            {t('invoices')} - Përmbledhje Mujore
           </CardTitle>
         </CardHeader>
         <CardContent>

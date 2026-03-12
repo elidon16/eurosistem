@@ -50,7 +50,7 @@ const PagatAdministrativePage = () => {
       const [pagatRes, dipendentiRes, banksRes] = await Promise.all([
         axios.get(`${API}/pagat?mese=${selectedMese}`),
         axios.get(`${API}/pagat/dipendenti-administrativ`),
-        axios.get(`${API}/banks`)
+        axios.get(`${API}/config/banks`)
       ]);
       setPagat(pagatRes.data);
       setDipendenti(dipendentiRes.data);
@@ -108,9 +108,9 @@ const PagatAdministrativePage = () => {
   });
 
   const totals = {
-    total: pagat.reduce((sum, p) => sum + p.stipendio, 0),
-    paid: pagat.filter(p => p.status === 'paguar').reduce((sum, p) => sum + p.stipendio, 0),
-    unpaid: pagat.filter(p => p.status === 'pa_paguar').reduce((sum, p) => sum + p.stipendio, 0)
+    total: pagat.reduce((sum, p) => sum + (p.stipendio || 0), 0),
+    paid: pagat.filter(p => p.status === 'paguar').reduce((sum, p) => sum + (p.stipendio || 0), 0),
+    unpaid: pagat.filter(p => p.status === 'pa_paguar').reduce((sum, p) => sum + (p.stipendio || 0), 0)
   };
 
   // Generate month options
@@ -285,7 +285,7 @@ const PagatAdministrativePage = () => {
                   <div className="flex items-center gap-4">
                     <div className="text-right">
                       <p className={`text-xl font-bold ${isDark ? 'text-white' : 'text-black'}`}>
-                        €{paga.stipendio.toLocaleString()}
+                        €{(paga.stipendio || 0).toLocaleString()}
                       </p>
                       <Badge className={`${
                         paga.status === 'paguar' 
@@ -341,7 +341,7 @@ const PagatAdministrativePage = () => {
                   {selectedPaga.ruolo_admin}
                 </p>
                 <p className="text-2xl font-bold text-brand-orange mt-2">
-                  €{selectedPaga.stipendio.toLocaleString()}
+                  €{(selectedPaga.stipendio || 0).toLocaleString()}
                 </p>
               </div>
               

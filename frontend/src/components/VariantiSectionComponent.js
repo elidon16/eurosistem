@@ -119,7 +119,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
       fetchVarianti();
       fetchSummary();
     } catch (err) {
-      toast.error('Errore nell\'eliminazione');
+      toast.error('Gabim në fshirje');
     }
   };
 
@@ -311,7 +311,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
             <CardContent className="p-4">
               <p className="text-xs text-slate-500 uppercase">Budget Contratto</p>
               <p className="text-xl font-bold text-slate-800 dark:text-white">
-                €{summary.budget_contratto?.toLocaleString('it-IT', { minimumFractionDigits: 2 }) || '0.00'}
+                €{summary.budget_contratto?.toLocaleString('sq-AL', { minimumFractionDigits: 2 }) || '0.00'}
               </p>
             </CardContent>
           </Card>
@@ -319,7 +319,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
             <CardContent className="p-4">
               <p className="text-xs text-slate-500 uppercase">Varianti Approvate</p>
               <p className="text-xl font-bold text-emerald-500">
-                +€{summary.totale_varianti_approvate?.toLocaleString('it-IT', { minimumFractionDigits: 2 }) || '0.00'}
+                +€{summary.totale_varianti_approvate?.toLocaleString('sq-AL', { minimumFractionDigits: 2 }) || '0.00'}
               </p>
               <p className="text-xs text-slate-400">{summary.num_approvate || 0} varianti</p>
             </CardContent>
@@ -328,7 +328,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
             <CardContent className="p-4">
               <p className="text-xs text-slate-500 uppercase">In Attesa Firma</p>
               <p className="text-xl font-bold text-amber-500">
-                €{summary.totale_varianti_in_attesa?.toLocaleString('it-IT', { minimumFractionDigits: 2 }) || '0.00'}
+                €{summary.totale_varianti_in_attesa?.toLocaleString('sq-AL', { minimumFractionDigits: 2 }) || '0.00'}
               </p>
               <p className="text-xs text-slate-400">{summary.num_in_attesa || 0} varianti</p>
             </CardContent>
@@ -337,7 +337,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
             <CardContent className="p-4">
               <p className="text-xs text-emerald-600 uppercase font-bold">Totale Complessivo</p>
               <p className="text-xl font-bold text-emerald-600">
-                €{summary.totale_complessivo?.toLocaleString('it-IT', { minimumFractionDigits: 2 }) || '0.00'}
+                €{summary.totale_complessivo?.toLocaleString('sq-AL', { minimumFractionDigits: 2 }) || '0.00'}
               </p>
             </CardContent>
           </Card>
@@ -390,7 +390,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="font-mono font-bold text-lg text-emerald-500">
-                      €{v.totale_cliente?.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                      €{v.totale_cliente?.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                     </span>
                     <Button size="sm" variant="ghost" onClick={() => setExpandedVariante(expandedVariante === v.id ? null : v.id)}>
                       {expandedVariante === v.id ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
@@ -470,7 +470,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
                         <p className="text-xs text-brand-blue mb-2">Firmato da: {v.firma_cliente_nome}</p>
                         <img src={v.firma_cliente_base64} alt="Firma cliente" className="max-h-20" />
                         <p className="text-xs text-slate-400 mt-1">
-                          Data: {new Date(v.firma_cliente_data).toLocaleString('it-IT')}
+                          Data: {new Date(v.firma_cliente_data).toLocaleString('sq-AL')}
                         </p>
                       </div>
                     )}
@@ -711,7 +711,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
               <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded">
                 <p className="font-medium">{selectedVariante.titolo}</p>
                 <p className="text-lg font-bold text-emerald-500">
-                  €{selectedVariante.totale_cliente?.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                  €{selectedVariante.totale_cliente?.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                 </p>
               </div>
             )}

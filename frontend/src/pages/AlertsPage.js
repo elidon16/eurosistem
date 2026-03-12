@@ -126,7 +126,7 @@ const AlertsPage = () => {
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-red-500 uppercase font-medium">Alta Priorità</p>
+                  <p className="text-xs text-red-500 uppercase font-medium">Prioritet i Lartë</p>
                   <p className="font-barlow text-3xl font-bold text-red-500">
                     {alerts.filter(a => a.severity === 'high').length}
                   </p>
@@ -140,7 +140,7 @@ const AlertsPage = () => {
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-amber-500 uppercase font-medium">Avvisi</p>
+                  <p className="text-xs text-amber-500 uppercase font-medium">Paralajmërime</p>
                   <p className="font-barlow text-3xl font-bold text-amber-500">
                     {alerts.filter(a => a.severity === 'warning').length}
                   </p>
@@ -186,7 +186,7 @@ const AlertsPage = () => {
                           {alert.title}
                         </h3>
                         <Badge className={getSeverityColor(alert.severity)}>
-                          {alert.severity === 'high' ? 'ALTA' : 'AVVISO'}
+                          {alert.severity === 'high' ? 'LARTË' : 'PARALAJMËRIM'}
                         </Badge>
                       </div>
                       <p className="text-slate-600 dark:text-slate-300">{alert.message}</p>
@@ -209,7 +209,7 @@ const AlertsPage = () => {
                       className="flex-shrink-0"
                     >
                       <CheckCircle className="w-4 h-4 mr-2" />
-                      Risolvi
+                      Zgjidh
                     </Button>
                   )}
                 </div>
