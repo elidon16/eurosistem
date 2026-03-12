@@ -40,6 +40,15 @@ const translations = {
   login_subtitle: "Menaxhimi i kantiereve të instalimeve elektrike",
   invalid_credentials: "Kredencialet e pavlefshme",
   
+  // Roles
+  dirigente: "Drejtor i Përgjithshëm",
+  supervisor: "Mbikëqyrës",
+  capo_cantiere: "Shef Kantieri",
+  operaio: "Punëtor",
+  finanze: "Financat",
+  admin: "Administrator",
+  "Direttore Generale": "Drejtor i Përgjithshëm",
+  
   // Navigation
   dashboard: "Paneli",
   cantieri: "Kantieret",
@@ -530,6 +539,102 @@ const translations = {
   sales: "Shitjet",
   purchases: "Blerjet",
   status: "Statusi",
+  
+  // Months
+  january: "Janar",
+  february: "Shkurt",
+  march: "Mars",
+  april: "Prill",
+  may: "Maj",
+  june: "Qershor",
+  july: "Korrik",
+  august: "Gusht",
+  september: "Shtator",
+  october: "Tetor",
+  november: "Nëntor",
+  december: "Dhjetor",
+  
+  // Error messages
+  error_generic: "Gabim",
+  error_loading: "Gabim në ngarkimin e të dhënave",
+  error_saving: "Gabim në ruajtje",
+  error_deleting: "Gabim në fshirje",
+  error_connection: "Gabim në lidhje",
+  error_gps: "Gabim GPS",
+  error_upload: "Gabim në ngarkim",
+  error_export_pdf: "Gabim në eksportimin PDF",
+  error_export_excel: "Gabim në eksportimin Excel",
+  
+  // Success messages
+  success_saved: "U ruajt me sukses",
+  success_deleted: "U fshi me sukses",
+  success_created: "U krijua me sukses",
+  success_updated: "U përditësua me sukses",
+  
+  // Alerts
+  no_active_alerts: "Asnjë alert aktiv - Gjithçka në rregull!",
+  no_resolved_alerts: "Asnjë alert i zgjidhur",
+  total_alerts: "Totali i Alerteve",
+  
+  // Reports
+  ai_tips_title: "Këshilla IA",
+  generate_report: "Gjenero Raportin",
+  generating_report: "Duke gjeneruar raportin me analizë IA...",
+  click_to_generate: "Kliko 'Rifresko' për të gjeneruar raportin mujor me analizë IA",
+  monthly_report: "Raporti Mujor",
+  refresh: "Rifresko",
+  
+  // Notifications
+  mark_all_read: "Shëno të gjitha si të lexuara",
+  
+  // Cantiere statuses
+  active: "Aktiv",
+  closed: "Mbyllur",
+  paused: "Pushim",
+  completed: "Përfunduar",
+  in_progress: "Në Progres",
+  
+  // Invoice/Materials
+  no_materials_to_invoice: "Asnjë material për të faturuar",
+  add_from_purchase_invoices: "Shto materiale nga faturat e blerjes",
+  invoice_notes_placeholder: "Shënime shtesë...",
+  
+  // Misc UI
+  send_all_to: "Dërgo të gjitha te...",
+  clear_history: "Pastro",
+  file_upload_error: "Gabim gjatë ngarkimit të skedarit",
+  no_cantiere_assigned: "Asnjë kantier i caktuar",
+  workers: "Punëtorët",
+  articles: "Artikuj",
+  others: "të tjera",
+  deposit: "Akonto",
+  
+  // Payment
+  rata_paid: "Rata u shënua si e paguar dhe u regjistrua në arkë",
+  
+  // Cantiere Form
+  cantiere_name: "Emri i Kantierit",
+  address: "Adresa",
+  client_name: "Emri i Klientit",
+  client_phone: "Telefoni i Klientit",
+  capo_cantiere: "Shefi i Kantierit",
+  start_date: "Data e Fillimit",
+  end_date: "Data e Përfundimit të Parashikuar",
+  budget: "Buxheti",
+  description: "Përshkrimi",
+  saving: "Duke ruajtur...",
+  select_product: "Zgjidh produktin",
+  notes_placeholder: "Shto shënime opsionale...",
+  paused: "Në Pushim",
+  
+  // CassaPage
+  buyer_name: "Emri i Blerësit",
+  deposit_amount: "Shuma e Akontit",
+  installment_amount: "Shuma e Këstit",
+  select_bank: "Zgjidh Bankën",
+  
+  // Run check
+  run_check: "Ekzekuto Kontrollin",
 };
 
 const LanguageContext = createContext();

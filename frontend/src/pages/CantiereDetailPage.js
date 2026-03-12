@@ -214,7 +214,7 @@ const CantiereDetailPage = () => {
       setShowEditCantiereDialog(false);
       fetchData();
     } catch (err) {
-      toast.error('Errore: ' + (err.response?.data?.detail || 'Salvataggio fallito'));
+      toast.error((t('error_saving') || 'Gabim në ruajtje'));
     } finally {
       setSavingCantiere(false);
     }
@@ -257,7 +257,7 @@ const CantiereDetailPage = () => {
       setAvanzamentoPhotos([]);
       fetchData();
     } catch (err) {
-      toast.error('Errore');
+      toast.error(t('error_generic') || 'Gabim');
     }
   };
 
@@ -283,7 +283,7 @@ const CantiereDetailPage = () => {
       setMaterialeNotes('');
       fetchData();
     } catch (err) {
-      toast.error('Errore');
+      toast.error(t('error_generic') || 'Gabim');
     }
   };
 
@@ -305,7 +305,7 @@ const CantiereDetailPage = () => {
       setPresenzaHours('8');
       fetchData();
     } catch (err) {
-      toast.error('Errore');
+      toast.error(t('error_generic') || 'Gabim');
     }
   };
 
@@ -315,7 +315,7 @@ const CantiereDetailPage = () => {
       toast.success(t('status_updated'));
       fetchData();
     } catch (err) {
-      toast.error('Errore');
+      toast.error(t('error_generic') || 'Gabim');
     }
   };
 
@@ -507,7 +507,7 @@ const CantiereDetailPage = () => {
       toast.success(t('status_updated'));
       fetchData();
     } catch (err) {
-      toast.error('Errore');
+      toast.error(t('error_generic') || 'Gabim');
     }
   };
 
@@ -567,7 +567,7 @@ const CantiereDetailPage = () => {
               document.body.removeChild(link);
               toast.success('Dossier scaricato');
             } catch (err) {
-              toast.error('Errore: ' + (err.response?.data?.detail || 'Download fallito'));
+              toast.error((t('error_generic') || 'Gabim'));
             }
           }}
           data-testid="download-dossier-cantiere-btn"
@@ -666,7 +666,7 @@ const CantiereDetailPage = () => {
           <div className="space-y-4 pt-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <Label>Nome Cantiere *</Label>
+                <Label>{t('cantiere_name') || 'Emri i Kantierit'} *</Label>
                 <Input
                   value={editForm.name}
                   onChange={(e) => setEditForm({...editForm, name: e.target.value})}
@@ -674,23 +674,23 @@ const CantiereDetailPage = () => {
                 />
               </div>
               <div>
-                <Label>Stato</Label>
+                <Label>{t('status') || 'Statusi'}</Label>
                 <Select value={editForm.status} onValueChange={(v) => setEditForm({...editForm, status: v})}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="attivo">Attivo</SelectItem>
-                    <SelectItem value="in_pausa">In Pausa</SelectItem>
-                    <SelectItem value="completato">Completato</SelectItem>
-                    <SelectItem value="chiuso">Chiuso</SelectItem>
+                    <SelectItem value="attivo">{t('active') || 'Aktiv'}</SelectItem>
+                    <SelectItem value="in_pausa">{t('paused') || 'Në Pushim'}</SelectItem>
+                    <SelectItem value="completato">{t('completed') || 'Përfunduar'}</SelectItem>
+                    <SelectItem value="chiuso">{t('closed') || 'Mbyllur'}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
             </div>
             
             <div>
-              <Label>Indirizzo *</Label>
+              <Label>{t('address') || 'Adresa'} *</Label>
               <Input
                 value={editForm.address}
                 onChange={(e) => setEditForm({...editForm, address: e.target.value})}
@@ -699,14 +699,14 @@ const CantiereDetailPage = () => {
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <Label>Nome Cliente *</Label>
+                <Label>{t('client_name') || 'Emri i Klientit'} *</Label>
                 <Input
                   value={editForm.client_name}
                   onChange={(e) => setEditForm({...editForm, client_name: e.target.value})}
                 />
               </div>
               <div>
-                <Label>Telefono Cliente</Label>
+                <Label>{t('client_phone') || 'Telefoni i Klientit'}</Label>
                 <Input
                   value={editForm.client_phone}
                   onChange={(e) => setEditForm({...editForm, client_phone: e.target.value})}
@@ -715,10 +715,10 @@ const CantiereDetailPage = () => {
             </div>
             
             <div>
-              <Label>Capo Cantiere</Label>
+              <Label>{t('capo_cantiere') || 'Shefi i Kantierit'}</Label>
               <Select value={editForm.capo_cantiere_id} onValueChange={(v) => setEditForm({...editForm, capo_cantiere_id: v})}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Seleziona..." />
+                  <SelectValue placeholder={t('select') || 'Zgjidh...'} />
                 </SelectTrigger>
                 <SelectContent>
                   {capiCantiere.map((u) => (
@@ -730,7 +730,7 @@ const CantiereDetailPage = () => {
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <Label>Data Inizio</Label>
+                <Label>{t('start_date') || 'Data e Fillimit'}</Label>
                 <Input
                   type="date"
                   value={editForm.start_date}
@@ -738,7 +738,7 @@ const CantiereDetailPage = () => {
                 />
               </div>
               <div>
-                <Label>Data Fine Prevista</Label>
+                <Label>{t('end_date') || 'Data e Përfundimit të Parashikuar'}</Label>
                 <Input
                   type="date"
                   value={editForm.estimated_end_date}
@@ -748,7 +748,7 @@ const CantiereDetailPage = () => {
             </div>
             
             <div>
-              <Label>Budget (€)</Label>
+              <Label>{t('budget') || 'Buxheti'} (€)</Label>
               <Input
                 type="number"
                 value={editForm.budget}
@@ -757,7 +757,7 @@ const CantiereDetailPage = () => {
             </div>
             
             <div>
-              <Label>Descrizione</Label>
+              <Label>{t('description') || 'Përshkrimi'}</Label>
               <Textarea
                 value={editForm.description}
                 onChange={(e) => setEditForm({...editForm, description: e.target.value})}
@@ -767,10 +767,10 @@ const CantiereDetailPage = () => {
             
             <div className="flex justify-end gap-2 pt-4">
               <Button variant="outline" onClick={() => setShowEditCantiereDialog(false)}>
-                Annulla
+                {t('cancel') || 'Anulo'}
               </Button>
               <Button onClick={saveCantiereChanges} disabled={savingCantiere}>
-                {savingCantiere ? 'Salvataggio...' : 'Salva'}
+                {savingCantiere ? (t('saving') || 'Duke ruajtur...') : (t('save') || 'Ruaj')}
               </Button>
             </div>
           </div>

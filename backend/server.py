@@ -142,8 +142,8 @@ async def scheduled_monthly_report():
         
         # Notify dirigenti
         dirigenti = await db.users.find({"role": "dirigente"}, {"_id": 0}).to_list(10)
-        month_names = ["", "Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno",
-                      "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"]
+        month_names = ["", "Janar", "Shkurt", "Mars", "Prill", "Maj", "Qershor",
+                      "Korrik", "Gusht", "Shtator", "Tetor", "Nëntor", "Dhjetor"]
         month_name = month_names[report_month]
         
         for d in dirigenti:
@@ -5450,8 +5450,8 @@ async def get_monthly_report(
     report_data = {
         "month": target_month,
         "year": target_year,
-        "month_name": ["", "Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno", 
-                       "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"][target_month],
+        "month_name": ["", "Janar", "Shkurt", "Mars", "Prill", "Maj", "Qershor", 
+                       "Korrik", "Gusht", "Shtator", "Tetor", "Nëntor", "Dhjetor"][target_month],
         "revenue": {
             "current": current_revenue,
             "previous": prev_revenue,
@@ -5494,52 +5494,52 @@ async def get_monthly_report_with_ai(
             least_prof = report_data.get('least_profitable_cantiere')
             top_worker = report_data.get('top_worker')
             
-            most_prof_str = f"{most_prof['name']} (Profitto: €{most_prof['profit']:.2f})" if most_prof else "N/A"
-            least_prof_str = f"{least_prof['name']} (Profitto: €{least_prof['profit']:.2f})" if least_prof else "N/A"
-            top_worker_str = f"{top_worker['name']}: {top_worker['hours']} ore" if top_worker else "N/A"
+            most_prof_str = f"{most_prof['name']} (Fitimi: €{most_prof['profit']:.2f})" if most_prof else "N/A"
+            least_prof_str = f"{least_prof['name']} (Fitimi: €{least_prof['profit']:.2f})" if least_prof else "N/A"
+            top_worker_str = f"{top_worker['name']}: {top_worker['hours']} orë" if top_worker else "N/A"
             
             report_context = f"""
-DATI REPORT MENSILE - {report_data['month_name']} {report_data['year']}:
+TË DHËNAT E RAPORTIT MUJOR - {report_data['month_name']} {report_data['year']}:
 
-📈 RICAVI:
-- Mese corrente: €{report_data['revenue']['current']:.2f}
-- Mese precedente: €{report_data['revenue']['previous']:.2f}
-- Variazione: {'+' if report_data['revenue']['change'] >= 0 else ''}{report_data['revenue']['change_pct']}%
+📈 TË ARDHURAT:
+- Muaji aktual: €{report_data['revenue']['current']:.2f}
+- Muaji i kaluar: €{report_data['revenue']['previous']:.2f}
+- Ndryshimi: {'+' if report_data['revenue']['change'] >= 0 else ''}{report_data['revenue']['change_pct']}%
 
-🏗️ CANTIERI:
-- Più redditizio: {most_prof_str}
-- Meno redditizio: {least_prof_str}
+🏗️ KANTIERET:
+- Më fitimprurësi: {most_prof_str}
+- Më pak fitimprurësi: {least_prof_str}
 
-👷 TOP OPERAIO:
+👷 PUNËTORI TOP:
 - {top_worker_str}
 
-💳 FATTURE NON PAGATE:
-- {report_data['unpaid_invoices']['count']} fatture per un totale di €{report_data['unpaid_invoices']['total']:.2f}
+💳 FATURAT E PAPAGUARA:
+- {report_data['unpaid_invoices']['count']} fatura për një total prej €{report_data['unpaid_invoices']['total']:.2f}
 
-💰 SALDO CASSA:
+💰 BILANCI I ARKËS:
 - EUR: €{report_data['cash_balance']['eur']:.2f}
 - LEK: {report_data['cash_balance']['lek']:.0f} Lek
 """
             
-            system_message = """Sei un consulente finanziario per un'impresa edile. Analizza i dati del report mensile e genera ESATTAMENTE 3 consigli pratici e azionabili.
+            system_message = """Je një konsulent financiar për një ndërmarrje ndërtimi. Analizo të dhënat e raportit mujor dhe gjenero SAKTËSISHT 3 këshilla praktike dhe të zbatueshme.
 
-FORMATO RISPOSTA (JSON array):
+FORMATI I PËRGJIGJES (JSON array):
 [
-  {"icon": "💡", "title": "Titolo consiglio", "description": "Descrizione in 1-2 frasi con azione concreta"},
-  {"icon": "⚠️", "title": "Titolo consiglio", "description": "Descrizione in 1-2 frasi con azione concreta"},
-  {"icon": "✅", "title": "Titolo consiglio", "description": "Descrizione in 1-2 frasi con azione concreta"}
+  {"icon": "💡", "title": "Titulli i këshillës", "description": "Përshkrimi në 1-2 fjali me veprim konkret"},
+  {"icon": "⚠️", "title": "Titulli i këshillës", "description": "Përshkrimi në 1-2 fjali me veprim konkret"},
+  {"icon": "✅", "title": "Titulli i këshillës", "description": "Përshkrimi në 1-2 fjali me veprim konkret"}
 ]
 
-Usa icone appropriate:
-- 💡 per suggerimenti/opportunità
-- ⚠️ per avvisi/problemi da risolvere
-- ✅ per cose che vanno bene
-- 📈 per crescita/trend positivi
-- 📉 per cali/trend negativi
-- 💰 per questioni di cassa/liquidità
-- 👷 per gestione personale
+Përdor ikona të përshtatshme:
+- 💡 për sugjerime/mundësi
+- ⚠️ për paralajmërime/probleme për t'u zgjidhur
+- ✅ për gjëra që shkojnë mirë
+- 📈 për rritje/trende pozitive
+- 📉 për rënie/trende negative
+- 💰 për çështje të arkës/likuiditetit
+- 👷 për menaxhimin e personelit
 
-Rispondi SOLO con il JSON, in italiano."""
+Përgjigju VETËM me JSON, në gjuhën shqipe."""
 
             chat = LlmChat(
                 api_key=EMERGENT_LLM_KEY,
@@ -5547,7 +5547,7 @@ Rispondi SOLO con il JSON, in italiano."""
                 system_message=system_message
             ).with_model("openai", "gpt-5.2")
             
-            user_message = UserMessage(text=f"Genera 3 consigli basati su questi dati:\n{report_context}")
+            user_message = UserMessage(text=f"Gjenero 3 këshilla bazuar në këto të dhëna:\n{report_context}")
             response = await chat.send_message(user_message)
             
             # Parse JSON
@@ -5563,7 +5563,7 @@ Rispondi SOLO con il JSON, in italiano."""
         except Exception as e:
             logger.error(f"AI tips generation error: {e}")
             report_data["ai_tips"] = [
-                {"icon": "ℹ️", "title": "Suggerimenti IA", "description": "Temporaneamente non disponibili"}
+                {"icon": "ℹ️", "title": "Këshillat IA", "description": "Përkohësisht nuk disponohen"}
             ]
     else:
         report_data["ai_tips"] = []
@@ -5616,8 +5616,8 @@ async def cron_generate_monthly_report():
         # Send notifications to dirigenti
         dirigenti = await db.users.find({"role": "dirigente"}, {"_id": 0}).to_list(10)
         
-        month_name = ["", "Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno",
-                      "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"][report_month]
+        month_name = ["", "Janar", "Shkurt", "Mars", "Prill", "Maj", "Qershor",
+                      "Korrik", "Gusht", "Shtator", "Tetor", "Nëntor", "Dhjetor"][report_month]
         
         for d in dirigenti:
             notification = {

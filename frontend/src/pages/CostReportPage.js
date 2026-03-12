@@ -65,14 +65,14 @@ const CostReportPage = () => {
   };
 
   const months = [
-    'Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno',
-    'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'
+    'Janar', 'Shkurt', 'Mars', 'Prill', 'Maj', 'Qershor',
+    'Korrik', 'Gusht', 'Shtator', 'Tetor', 'Nëntor', 'Dhjetor'
   ];
 
   if (!canViewFinances) {
     return (
       <div className="flex items-center justify-center h-64">
-        <p className="text-slate-500">Non autorizzato</p>
+        <p className="text-slate-500">Nuk jeni i autorizuar</p>
       </div>
     );
   }

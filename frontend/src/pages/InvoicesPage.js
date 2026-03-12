@@ -358,7 +358,7 @@ const InvoicesPage = () => {
       toast.success('PDF scaricato');
     } catch (err) {
       console.error('PDF export error:', err);
-      toast.error('Errore export PDF');
+      toast.error(t('error_export_pdf') || 'Gabim në eksportimin PDF');
     }
   };
 
@@ -378,7 +378,7 @@ const InvoicesPage = () => {
       toast.success('Fatura Tatimore PDF scaricata');
     } catch (err) {
       console.error('PDF Albanian export error:', err);
-      toast.error('Errore export PDF Albanese');
+      toast.error(t('error_export_pdf') || 'Gabim në eksportimin PDF');
     }
   };
 
@@ -398,7 +398,7 @@ const InvoicesPage = () => {
       toast.success('Excel scaricato');
     } catch (err) {
       console.error('Excel export error:', err);
-      toast.error('Errore export Excel');
+      toast.error(t('error_export_excel') || 'Gabim në eksportimin Excel');
     }
   };
 

@@ -166,7 +166,7 @@ const PurchaseInvoicesPage = () => {
       toast.success('Fatura Blerje PDF scaricata');
     } catch (err) {
       console.error('PDF Albanian export error:', err);
-      toast.error('Errore export PDF');
+      toast.error(t('error_export_pdf') || 'Gabim në eksportimin PDF');
     }
   };
 
@@ -448,7 +448,7 @@ const PurchaseInvoicesPage = () => {
         setShowNewDialog(true);
       }
     } catch (err) {
-      toast.error(err.response?.data?.detail || t('upload_error') || 'Errore upload');
+      toast.error(err.response?.data?.detail || t('upload_error') || 'Gabim në ngarkim');
     }
     
     // Reset file input

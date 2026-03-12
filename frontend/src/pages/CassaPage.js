@@ -412,7 +412,7 @@ const CassaPage = () => {
           notes: pagaRataForm.notes
         }
       );
-      toast.success(`Rata ${selectedRata.numero_rata} segnata come pagata e registrata in cassa`);
+      toast.success(t('rata_paid') || `Rata ${selectedRata.numero_rata} u shënua si e paguar dhe u regjistrua në arkë`);
       setShowPagaRataDialog(false);
       fetchData();
     } catch (err) {
@@ -887,7 +887,7 @@ const CassaPage = () => {
                       <div>
                         <Label>{t('select_bank') || 'Seleziona Banca'}</Label>
                         <Select value={movimentoForm.banca_nome} onValueChange={(v) => setMovimentoForm(prev => ({ ...prev, banca_nome: v }))}>
-                          <SelectTrigger><SelectValue placeholder="Seleziona banca..." /></SelectTrigger>
+                          <SelectTrigger><SelectValue placeholder={t('select_bank') || 'Zgjidh bankën...'} /></SelectTrigger>
                           <SelectContent>
                             {BANCHE.map(banca => (
                               <SelectItem key={banca} value={banca}>{banca}</SelectItem>
@@ -1205,7 +1205,7 @@ const CassaPage = () => {
             
             {/* Acquirente */}
             <div>
-              <Label>Nome Acquirente *</Label>
+              <Label>{t('buyer_name') || 'Emri i Blerësit'} *</Label>
               <Input
                 value={venditaForm.nome_acquirente}
                 onChange={(e) => setVenditaForm(prev => ({ ...prev, nome_acquirente: e.target.value }))}
@@ -1217,7 +1217,7 @@ const CassaPage = () => {
             {/* Prezzo e Valuta */}
             <div className="grid grid-cols-3 gap-3">
               <div className="col-span-2">
-                <Label>Prezzo Vendita Totale *</Label>
+                <Label>{t('total_sale_price') || 'Çmimi Total i Shitjes'} *</Label>
                 <Input
                   type="number"
                   step="0.01"
@@ -1227,7 +1227,7 @@ const CassaPage = () => {
                 />
               </div>
               <div>
-                <Label>Valuta</Label>
+                <Label>{t('currency') || 'Valuta'}</Label>
                 <Select value={venditaForm.valuta} onValueChange={(v) => setVenditaForm(prev => ({ ...prev, valuta: v }))}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -1240,10 +1240,10 @@ const CassaPage = () => {
             
             {/* Acconto */}
             <div className="p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-sm">
-              <p className="text-sm font-medium text-green-700 dark:text-green-400 mb-2">Acconto Iniziale</p>
+              <p className="text-sm font-medium text-green-700 dark:text-green-400 mb-2">{t('initial_deposit') || 'Akonti Fillestar'}</p>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <Label>Importo Acconto</Label>
+                  <Label>{t('deposit_amount') || 'Shuma e Akontit'}</Label>
                   <Input
                     type="number"
                     step="0.01"
@@ -1253,7 +1253,7 @@ const CassaPage = () => {
                   />
                 </div>
                 <div>
-                  <Label>Data Acconto</Label>
+                  <Label>{t('deposit_date') || 'Data e Akontit'}</Label>
                   <Input
                     type="date"
                     value={venditaForm.acconto_data}
@@ -1303,7 +1303,7 @@ const CassaPage = () => {
                   />
                 </div>
                 <div>
-                  <Label>Importo Rata</Label>
+                  <Label>{t('installment_amount') || 'Shuma e Këstit'}</Label>
                   <Input
                     type="number"
                     step="0.01"
@@ -1315,14 +1315,14 @@ const CassaPage = () => {
               </div>
               {parseInt(venditaForm.numero_rate) > 0 && (
                 <p className="text-xs text-blue-600 mt-2">
-                  {parseInt(venditaForm.numero_rate)} rate da {venditaForm.valuta} {calculateImportoRata()} cadauna
+                  {parseInt(venditaForm.numero_rate)} {t('installments') || 'këste'} {t('of') || 'nga'} {venditaForm.valuta} {calculateImportoRata()} {t('each') || 'secila'}
                 </p>
               )}
             </div>
             
             {/* Summary */}
             <div className="p-3 bg-slate-100 dark:bg-slate-800 rounded-sm">
-              <p className="text-sm font-medium mb-2">Riepilogo</p>
+              <p className="text-sm font-medium mb-2">{t('summary') || 'Përmbledhja'}</p>
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <span>Prezzo Totale:</span>
                 <span className="text-right font-medium">{venditaForm.valuta} {parseFloat(venditaForm.prezzo_vendita || 0).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
@@ -1457,7 +1457,7 @@ const CassaPage = () => {
                 <div>
                   <Label>Banca</Label>
                   <Select value={pagaRataForm.banca_nome} onValueChange={(v) => setPagaRataForm(prev => ({ ...prev, banca_nome: v }))}>
-                    <SelectTrigger><SelectValue placeholder="Seleziona banca" /></SelectTrigger>
+                    <SelectTrigger><SelectValue placeholder={t('select_bank') || 'Zgjidh bankën'} /></SelectTrigger>
                     <SelectContent>
                       {BANCHE.map(b => (
                         <SelectItem key={b} value={b}>{b}</SelectItem>

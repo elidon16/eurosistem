@@ -164,7 +164,7 @@ const MainLayout = ({ children }) => {
               <Users className="w-5 h-5 text-brand-blue" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="font-manrope font-medium text-sm truncate">{user?.full_name}</p>
+              <p className="font-manrope font-medium text-sm truncate">{t(user?.full_name) || user?.full_name}</p>
               <Badge variant="secondary" className="text-xs mt-1">
                 {t(user?.role)}
               </Badge>

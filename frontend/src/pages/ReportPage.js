@@ -104,7 +104,7 @@ const ReportPage = () => {
       } else if (err.response?.status === 403) {
         toast.error('Non hai i permessi per visualizzare i report');
       } else {
-        toast.error('Errore nel caricamento del report mensile');
+        toast.error('Gabim në ngarkimin e raportit mujor');
       }
     } finally {
       setMonthlyReportLoading(false);
@@ -136,7 +136,7 @@ const ReportPage = () => {
       window.URL.revokeObjectURL(url);
       toast.success('PDF scaricato');
     } catch (err) {
-      toast.error('Errore nel download del PDF');
+      toast.error('Gabim në shkarkimin e PDF');
     }
   };
 
@@ -147,7 +147,7 @@ const ReportPage = () => {
       const res = await axios.get(`${API}/export/fiscale-albania?month=${fiscalMonth}&year=${fiscalYear}`);
       setFiscalData(res.data);
     } catch (err) {
-      toast.error('Errore nel caricamento dati fiscali');
+      toast.error('Gabim në ngarkimin e të dhënave fiskale');
     } finally {
       setFiscalLoading(false);
     }
@@ -172,7 +172,7 @@ const ReportPage = () => {
       window.URL.revokeObjectURL(url);
       toast.success('Excel scaricato');
     } catch (err) {
-      toast.error('Errore nel download Excel');
+      toast.error('Gabim në shkarkimin Excel');
     }
   };
 
@@ -200,7 +200,7 @@ const ReportPage = () => {
       
       toast.success(`Report ${format.toUpperCase()} scaricato`);
     } catch (err) {
-      toast.error(`Errore nell'esportazione ${format.toUpperCase()}`);
+      toast.error(`Gabim në eksportim ${format.toUpperCase()}`);
     } finally {
       setExporting(false);
     }
@@ -622,7 +622,7 @@ const ReportPage = () => {
             <div className="flex items-center justify-center py-12">
               <div className="text-center">
                 <RefreshCw className="w-8 h-8 mx-auto mb-3 animate-spin text-purple-500" />
-                <p className="text-slate-500">Generazione report con analisi IA...</p>
+                <p className="text-slate-500">{t('generating_report') || 'Duke gjeneruar raportin me analizë IA...'}</p>
               </div>
             </div>
           ) : monthlyReport ? (
@@ -633,7 +633,7 @@ const ReportPage = () => {
                   <CardContent className="p-6">
                     <div className="flex items-center justify-between">
                       <div>
-                        <p className="text-sm text-green-600 font-medium">Ricavi Mese</p>
+                        <p className="text-sm text-green-600 font-medium">{t('month_revenue') || 'Të ardhurat e Muajit'}</p>
                         <p className="text-3xl font-bold text-green-700">€{monthlyReport.revenue?.current?.toLocaleString('it-IT', { minimumFractionDigits: 0 }) || 0}</p>
                       </div>
                       <Euro className="w-10 h-10 text-green-500 opacity-50" />
@@ -645,7 +645,7 @@ const ReportPage = () => {
                         <ArrowDown className="w-4 h-4 text-red-600" />
                       )}
                       <span className={`text-sm font-medium ${monthlyReport.revenue?.change >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                        {monthlyReport.revenue?.change_pct > 0 ? '+' : ''}{monthlyReport.revenue?.change_pct || 0}% vs mese precedente
+                        {monthlyReport.revenue?.change_pct > 0 ? '+' : ''}{monthlyReport.revenue?.change_pct || 0}% {t('vs_previous') || 'vs muaji i kaluar'}
                       </span>
                     </div>
                   </CardContent>
@@ -807,7 +807,7 @@ const ReportPage = () => {
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
                       <Sparkles className="w-5 h-5 text-purple-500" />
-                      Consigli IA per {monthlyReport.month_name}
+                      {t('ai_tips_title') || 'Këshilla IA'} për {monthlyReport.month_name}
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
@@ -832,10 +832,10 @@ const ReportPage = () => {
             <Card>
               <CardContent className="py-12 text-center">
                 <Sparkles className="w-16 h-16 mx-auto text-slate-300 mb-4" />
-                <p className="text-slate-500 mb-4">Clicca "Aggiorna" per generare il report mensile con analisi IA</p>
+                <p className="text-slate-500 mb-4">{t('click_to_generate') || "Kliko 'Rifresko' për të gjeneruar raportin mujor me analizë IA"}</p>
                 <Button onClick={() => fetchMonthlyReport(true)} className="bg-purple-500 hover:bg-purple-600">
                   <Sparkles className="w-4 h-4 mr-2" />
-                  Genera Report Mensile
+                  {t('generate_report') || 'Gjenero Raportin Mujor'}
                 </Button>
               </CardContent>
             </Card>

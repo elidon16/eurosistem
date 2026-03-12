@@ -108,7 +108,7 @@ const SupervisorDashboard = () => {
             {t('dashboard')}
           </h1>
           <p className="font-manrope text-slate-500 dark:text-slate-400 mt-1">
-            {t('welcome')}, {user?.full_name}
+            {t('welcome')}, {t(user?.full_name) || user?.full_name}
           </p>
         </div>
         <Button 

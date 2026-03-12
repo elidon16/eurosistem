@@ -174,7 +174,7 @@ const NotificationsPage = () => {
         {unreadCount > 0 && (
           <Button onClick={markAllAsRead} variant="outline" className="font-barlow uppercase tracking-wide">
             <CheckCircle className="w-4 h-4 mr-2" />
-            Segna tutto come letto
+            {t('mark_all_read') || 'Shëno të gjitha si të lexuara'}
           </Button>
         )}
       </div>

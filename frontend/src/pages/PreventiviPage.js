@@ -304,14 +304,14 @@ const PreventiviPage = () => {
       } else {
         setAiMessages(prev => [...prev, { 
           role: 'assistant', 
-          content: `❌ ${res.data.error || 'Errore nella generazione. Riprova con più dettagli.'}`
+          content: `❌ ${res.data.error || 'Gabim në gjenerim. Provo përsëri me më shumë detaje.'}`
         }]);
       }
     } catch (err) {
       console.error('AI Error:', err);
       setAiMessages(prev => [...prev, { 
         role: 'assistant', 
-        content: `❌ Errore: ${err.response?.data?.detail || 'Impossibile generare il preventivo'}`
+        content: `❌ Errore: ${err.response?.data?.detail || 'Nuk mund të gjenerohet preventivi'}`
       }]);
     } finally {
       setAiLoading(false);

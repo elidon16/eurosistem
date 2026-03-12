@@ -115,7 +115,7 @@ const CantieriPage = () => {
           toast.success('Posizione GPS acquisita');
         },
         (error) => {
-          toast.error('Errore GPS: ' + error.message);
+          toast.error('Gabim GPS: ' + error.message);
         },
         { enableHighAccuracy: true }
       );

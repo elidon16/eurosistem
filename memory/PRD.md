@@ -50,6 +50,16 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 
 ## Changelog
 
+### v4.8 (Data: 2026-03-12)
+- **Traduzione Completa in Albanese**: 
+  - Tradotti tutti i ruoli (Dirigente → Drejtor i Përgjithshëm, Operaio → Punëtor, etc.)
+  - Tradotti tutti i mesi (Gennaio → Janar, etc.)
+  - Tradotti ~100+ messaggi di errore e stringhe UI
+  - Tradotto il prompt AI per i consigli del report mensile
+  - Tradotte le label dei form (Nome Cantiere → Emri i Kantierit, etc.)
+- **Fix Backend AI Tips**: I consigli IA nei report mensili ora vengono generati in albanese
+- **Fix UI Multilingua**: Tutti i placeholder e le etichette dei form tradotti
+
 ### v4.7 (Data: 2026-03-12)
 - **Feature: Gestione Dinamica Conti Bancari**:
   - Nuova tab "BANKAT" nella pagina Arka (/arka)

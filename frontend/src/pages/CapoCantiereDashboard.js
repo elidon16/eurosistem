@@ -111,7 +111,7 @@ const CapoCantiereDashboard = () => {
           <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
             <CardContent className="p-12 text-center">
               <Building2 className="w-16 h-16 mx-auto text-slate-300 dark:text-slate-600 mb-4" />
-              <p className="text-slate-500">Nessun cantiere assegnato</p>
+              <p className="text-slate-500">{t('no_cantiere_assigned') || 'Asnjë kantier i caktuar'}</p>
             </CardContent>
           </Card>
         )}

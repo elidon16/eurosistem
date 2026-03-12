@@ -56,7 +56,7 @@ const AttendanceReportPage = () => {
       link.remove();
       toast.success('PDF scaricato');
     } catch (err) {
-      toast.error('Errore export PDF');
+      toast.error(t('error_export_pdf') || 'Gabim në eksportimin PDF');
     }
   };
 
@@ -76,12 +76,12 @@ const AttendanceReportPage = () => {
   };
 
   const months = [
-    { value: 1, label: 'Gennaio' }, { value: 2, label: 'Febbraio' },
-    { value: 3, label: 'Marzo' }, { value: 4, label: 'Aprile' },
-    { value: 5, label: 'Maggio' }, { value: 6, label: 'Giugno' },
-    { value: 7, label: 'Luglio' }, { value: 8, label: 'Agosto' },
-    { value: 9, label: 'Settembre' }, { value: 10, label: 'Ottobre' },
-    { value: 11, label: 'Novembre' }, { value: 12, label: 'Dicembre' }
+    { value: 1, label: 'Janar' }, { value: 2, label: 'Shkurt' },
+    { value: 3, label: 'Mars' }, { value: 4, label: 'Prill' },
+    { value: 5, label: 'Maj' }, { value: 6, label: 'Qershor' },
+    { value: 7, label: 'Korrik' }, { value: 8, label: 'Gusht' },
+    { value: 9, label: 'Shtator' }, { value: 10, label: 'Tetor' },
+    { value: 11, label: 'Nëntor' }, { value: 12, label: 'Dhjetor' }
   ];
 
   return (
