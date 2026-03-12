@@ -11883,7 +11883,7 @@ async def add_vehicle_rifornimento(vehicle_id: str, data: VehicleRifornimentoCre
             "date_received": data.data,
             "created_at": datetime.now(timezone.utc).isoformat()
         }
-        await db.cantiere_materials.insert_one(material_entry)
+        await db.cantiere_materiali.insert_one(material_entry)
     
     # Update km_attuali in vehicle tagliando if higher
     if data.km_al_momento:
