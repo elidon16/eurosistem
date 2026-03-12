@@ -45,11 +45,15 @@ const VehicleDetailPage = () => {
   // New item forms
   const [gjobaForm, setGjobaForm] = useState({ data: '', importo: '', valuta: 'EUR', conducente_id: '', descrizione: '', pagato: false });
   const [riparazioneForm, setRiparazioneForm] = useState({ data: '', descrizione: '', costo: '', valuta: 'EUR', officina: '', km_al_momento: '' });
-  const [rifornimentoForm, setRifornimentoForm] = useState({ data: '', litri: '', costo: '', valuta: 'EUR', km_al_momento: '', tipo_carburante: 'Nafta', stazione: '' });
+  const [rifornimentoForm, setRifornimentoForm] = useState({ data: '', litri: '', costo: '', valuta: 'EUR', km_al_momento: '', tipo_carburante: 'Nafta', stazione: '', cantiere_id: '' });
+  
+  // Cantieri for fuel assignment
+  const [cantieri, setCantieri] = useState([]);
 
   useEffect(() => {
     fetchVehicle();
     fetchUsers();
+    fetchCantieri();
   }, [id]);
 
   const fetchVehicle = async () => {
@@ -85,6 +89,15 @@ const VehicleDetailPage = () => {
       setUsers(res.data.filter(u => ['operaio', 'capo_cantiere', 'supervisor'].includes(u.role)));
     } catch (err) {
       console.error('Error fetching users:', err);
+    }
+  };
+
+  const fetchCantieri = async () => {
+    try {
+      const res = await axios.get(`${API}/cantieri`);
+      setCantieri(res.data.filter(c => c.status === 'in_progress' || c.status === 'planned'));
+    } catch (err) {
+      console.error('Error fetching cantieri:', err);
     }
   };
 
@@ -166,11 +179,12 @@ const VehicleDetailPage = () => {
         litri: parseFloat(rifornimentoForm.litri),
         costo: parseFloat(rifornimentoForm.costo),
         valuta: rifornimentoForm.valuta,
-        km_al_momento: parseInt(rifornimentoForm.km_al_momento)
+        km_al_momento: rifornimentoForm.km_al_momento ? parseInt(rifornimentoForm.km_al_momento) : null,
+        cantiere_id: rifornimentoForm.cantiere_id || null
       });
       toast.success('Rifornimenti u shtua');
       setShowRifornimentoDialog(false);
-      setRifornimentoForm({ data: '', litri: '', costo: '', valuta: 'EUR', km_al_momento: '', tipo_carburante: 'Nafta', stazione: '' });
+      setRifornimentoForm({ data: '', litri: '', costo: '', valuta: 'EUR', km_al_momento: '', tipo_carburante: 'Nafta', stazione: '', cantiere_id: '' });
       fetchVehicle();
     } catch (err) {
       toast.error('Gabim');
@@ -775,9 +789,24 @@ const VehicleDetailPage = () => {
                         </Select>
                       </div>
                       <div>
-                        <Label>Km *</Label>
-                        <Input type="number" value={rifornimentoForm.km_al_momento} onChange={(e) => setRifornimentoForm(p => ({...p, km_al_momento: e.target.value}))} required />
+                        <Label>Km (opsional)</Label>
+                        <Input type="number" value={rifornimentoForm.km_al_momento} onChange={(e) => setRifornimentoForm(p => ({...p, km_al_momento: e.target.value}))} placeholder="p.sh. 45000" />
                       </div>
+                    </div>
+                    <div>
+                      <Label>Kantieri (opsional)</Label>
+                      <Select value={rifornimentoForm.cantiere_id} onValueChange={(v) => setRifornimentoForm(p => ({...p, cantiere_id: v === 'none' ? '' : v}))}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Zgjidh kantierin..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">Asnjë kantier</SelectItem>
+                          {cantieri.map(c => (
+                            <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <p className="text-xs text-slate-500 mt-1">Nëse zgjedh një kantier, kostoja do të shfaqet te "Materialet e Marra" të atij kantieri</p>
                     </div>
                     <div>
                       <Label>Stacioni</Label>
@@ -818,10 +847,19 @@ const VehicleDetailPage = () => {
                     <div key={r.id} className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800 rounded-lg">
                       <div>
                         <p className="font-medium">{r.litri}L {r.tipo_carburante}</p>
-                        <p className="text-sm text-slate-500">{r.data} • {r.km_al_momento.toLocaleString()} km {r.stazione && `• ${r.stazione}`}</p>
+                        <p className="text-sm text-slate-500">
+                          {r.data} 
+                          {r.km_al_momento && ` • ${r.km_al_momento.toLocaleString()} km`} 
+                          {r.stazione && ` • ${r.stazione}`}
+                          {r.cantiere_id && (
+                            <span className="text-brand-blue ml-2">
+                              📍 {cantieri.find(c => c.id === r.cantiere_id)?.name || 'Kantier'}
+                            </span>
+                          )}
+                        </p>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-brand-blue">€{r.costo.toLocaleString()}</span>
+                        <span className="font-bold text-brand-blue">{r.valuta === 'LEK' ? 'L' : '€'}{r.costo.toLocaleString()}</span>
                         <Button variant="ghost" size="sm" className="text-red-500" onClick={() => deleteRifornimento(r.id)}>
                           <Trash2 className="w-4 h-4" />
                         </Button>

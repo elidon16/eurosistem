@@ -882,8 +882,10 @@ class VehicleRifornimentoCreate(BaseModel):
     data: str
     litri: float
     costo: float
-    km_al_momento: int
+    valuta: str = "EUR"
+    km_al_momento: Optional[int] = None
     tipo_carburante: str = "Nafta"
+    stazione: Optional[str] = None
     fornitore_id: Optional[str] = None
     cantiere_id: Optional[str] = None  # Cantiere a cui imputare il costo
     note: Optional[str] = None
@@ -893,8 +895,10 @@ class VehicleRifornimentoResponse(BaseModel):
     data: str
     litri: float
     costo: float
-    km_al_momento: int
+    valuta: str = "EUR"
+    km_al_momento: Optional[int] = None
     tipo_carburante: str
+    stazione: Optional[str] = None
     fornitore_id: Optional[str] = None
     fornitore_name: Optional[str] = None
     cantiere_id: Optional[str] = None
@@ -11701,13 +11705,37 @@ async def add_vehicle_rifornimento(vehicle_id: str, data: VehicleRifornimentoCre
     }
     await db.vehicle_rifornimenti.insert_one(rifornimento)
     
+    # If cantiere_id is specified, add fuel cost to cantiere's received materials
+    if data.cantiere_id:
+        material_entry = {
+            "id": str(uuid.uuid4()),
+            "cantiere_id": data.cantiere_id,
+            "product_id": None,
+            "name": f"Karburanti {vehicle['marka']} {vehicle['modello']} ({vehicle['targa']})",
+            "description": f"{data.litri}L {data.tipo_carburante}" + (f" - {data.stazione}" if data.stazione else ""),
+            "quantity": data.litri,
+            "unit": "L",
+            "unit_price": data.costo / data.litri if data.litri > 0 else 0,
+            "total_cost": data.costo,
+            "valuta": data.valuta,
+            "category": "karburante",
+            "source": "vehicle_fuel",
+            "source_id": rifornimento_id,
+            "vehicle_id": vehicle_id,
+            "vehicle_targa": vehicle["targa"],
+            "date_received": data.data,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.cantiere_materials.insert_one(material_entry)
+    
     # Update km_attuali in vehicle tagliando if higher
-    current_km = (vehicle.get("tagliando") or {}).get("km_attuali", 0) or 0
-    if data.km_al_momento > current_km:
-        await db.vehicles.update_one(
-            {"id": vehicle_id},
-            {"$set": {"tagliando.km_attuali": data.km_al_momento}}
-        )
+    if data.km_al_momento:
+        current_km = (vehicle.get("tagliando") or {}).get("km_attuali", 0) or 0
+        if data.km_al_momento > current_km:
+            await db.vehicles.update_one(
+                {"id": vehicle_id},
+                {"$set": {"tagliando.km_attuali": data.km_al_momento}}
+            )
     
     if "_id" in rifornimento: del rifornimento["_id"]
     return rifornimento
