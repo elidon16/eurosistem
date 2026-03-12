@@ -5061,15 +5061,33 @@ async def get_cantiere_report(cantiere_id: str, month: Optional[str] = None, use
     labor_cost = total_hours * hourly_rate
     labor_tax = labor_cost * (tax_percentage / 100)
     
-    # Get materiali for this cantiere
+    # Get materiali for this cantiere (old system)
     materiali = await db.materiali.find({"cantiere_id": cantiere_id, "is_missing": False}, {"_id": 0}).to_list(1000)
     
-    # Calculate material costs
+    # Calculate material costs from old materiali collection
     material_cost = 0
     for m in materiali:
         prodotto = await db.prodotti.find_one({"name": m["product_name"]}, {"_id": 0})
         if prodotto:
             material_cost += prodotto["cost_price"] * m["quantity"]
+    
+    # Calculate costs from fatture_acquisto items destined to this cantiere
+    fatture_acquisto_cost = 0
+    fatture = await db.fatture_acquisto.find({}, {"_id": 0}).to_list(1000)
+    for fattura in fatture:
+        for item in fattura.get("items", []):
+            if item.get("destination_type") == "cantiere" and item.get("destination_id") == cantiere_id:
+                fatture_acquisto_cost += float(item.get("total", 0) or 0)
+    
+    # Calculate costs from cantiere_materiali collection
+    cantiere_materiali_cost = 0
+    cantiere_mat = await db.cantiere_materiali.find({"cantiere_id": cantiere_id}, {"_id": 0}).to_list(1000)
+    for m in cantiere_mat:
+        costo = m.get("costo_totale") or m.get("total_cost") or 0
+        cantiere_materiali_cost += float(costo)
+    
+    # Total material cost = old system + fatture acquisto + cantiere materiali
+    total_material_cost = material_cost + fatture_acquisto_cost + cantiere_materiali_cost
     
     # Hide financial data for supervisor
     if user["role"] == "supervisor":
@@ -5078,7 +5096,7 @@ async def get_cantiere_report(cantiere_id: str, month: Optional[str] = None, use
             "month": month,
             "total_hours": total_hours,
             "presenze_count": len(presenze),
-            "materiali_count": len(materiali),
+            "materiali_count": len(materiali) + len(cantiere_mat),
             "labor_cost": None,
             "labor_tax": None,
             "material_cost": None,
@@ -5091,10 +5109,10 @@ async def get_cantiere_report(cantiere_id: str, month: Optional[str] = None, use
         "total_hours": total_hours,
         "labor_cost": labor_cost,
         "labor_tax": labor_tax,
-        "material_cost": material_cost,
-        "total_cost": labor_cost + labor_tax + material_cost,
+        "material_cost": total_material_cost,
+        "total_cost": labor_cost + labor_tax + total_material_cost,
         "presenze_count": len(presenze),
-        "materiali_count": len(materiali)
+        "materiali_count": len(materiali) + len(cantiere_mat)
     }
 
 @api_router.get("/report/summary")
