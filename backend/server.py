@@ -9006,11 +9006,32 @@ async def get_saldo_cassa(user: dict = Depends(require_role("dirigente", "finanz
         {"$match": {"payment_method": "klering"}},
         {"$group": {
             "_id": None,
-            "total": {"$sum": "$total"}
+            "total": {"$sum": {"$ifNull": ["$payment_amount", "$total"]}}
         }}
     ]
     klering_results = await db.fatture.aggregate(klering_pipeline).to_list(None)
     klering_total = klering_results[0]["total"] if klering_results else 0
+    
+    # Calculate bank payments from fatture
+    fatture_banca_pipeline = [
+        {"$match": {"payment_method": "banca", "payment_bank": {"$ne": None}}},
+        {"$group": {
+            "_id": "$payment_bank",
+            "total": {"$sum": {"$ifNull": ["$payment_amount", "$total"]}}
+        }}
+    ]
+    fatture_banca_results = await db.fatture.aggregate(fatture_banca_pipeline).to_list(None)
+    
+    # Calculate cash payments from fatture
+    fatture_contanti_pipeline = [
+        {"$match": {"payment_method": "contanti"}},
+        {"$group": {
+            "_id": None,
+            "total": {"$sum": {"$ifNull": ["$payment_amount", "$total"]}}
+        }}
+    ]
+    fatture_contanti_results = await db.fatture.aggregate(fatture_contanti_pipeline).to_list(None)
+    fatture_contanti_total = fatture_contanti_results[0]["total"] if fatture_contanti_results else 0
     
     saldo = {
         "EUR": {"contanti": 0, "banca": 0, "klering": klering_total, "totale": 0, "banche": {}},
@@ -9038,6 +9059,21 @@ async def get_saldo_cassa(user: dict = Depends(require_role("dirigente", "finanz
         balance = r["entrate"] - r["uscite"]
         if valuta in saldo and banca:
             saldo[valuta]["banche"][banca] = balance
+    
+    # Add fatture bank payments to saldo
+    total_fatture_banca = 0
+    for r in fatture_banca_results:
+        banca_nome = r["_id"]
+        importo = r["total"] or 0
+        total_fatture_banca += importo
+        if banca_nome in saldo["EUR"]["banche"]:
+            saldo["EUR"]["banche"][banca_nome] += importo
+    
+    # Add fatture bank payments to total banca
+    saldo["EUR"]["banca"] += total_fatture_banca
+    
+    # Add fatture cash payments to contanti
+    saldo["EUR"]["contanti"] += fatture_contanti_total
     
     saldo["EUR"]["totale"] = saldo["EUR"]["contanti"] + saldo["EUR"]["banca"] + saldo["EUR"]["klering"]
     saldo["LEK"]["totale"] = saldo["LEK"]["contanti"] + saldo["LEK"]["banca"]
