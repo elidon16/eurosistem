@@ -33,6 +33,11 @@ Applicazione PWA per la gestione di cantieri di un'impresa di installazioni elet
 - **Gestione Ruoli Custom**: Dialog "Menaxho Rolet" per aggiungere/eliminare ruoli personalizzati
 - **Tipi Dipendente**: Teknik (cantiere) / Administrativ (ufficio)
 - **Badge Colorati**: Ogni ruolo ha un colore distintivo
+- **Gestione Eliminazione Utenti** (NUOVO):
+  - Filtro stato utenti: Të gjithë / Aktivë / Joaktivë
+  - Utenti attivi: pulsante "Çaktivizo" (soft delete - imposta active=false)
+  - Utenti inattivi: pulsante "Fshi përgjithmonë" (eliminazione permanente)
+  - Endpoint backend: DELETE /api/users/{id} (disattiva), DELETE /api/users/{id}/permanent (elimina)
 - Gestione documenti e scadenze
 - Sistema anticipi e bonus
 - Pulsante "Dosja e Kompanisë" (ex Dossier Aziendale)
@@ -80,6 +85,16 @@ Applicazione PWA per la gestione di cantieri di un'impresa di installazioni elet
 ---
 
 ## Completato Questa Sessione (12/03/2026)
+
+### Gestione Eliminazione Utenti - COMPLETATO
+- ✅ **Backend**: Endpoint DELETE /api/users/{id}/permanent per eliminazione definitiva
+- ✅ **Backend**: Endpoint DELETE /api/users/{id} per disattivazione (soft delete)
+- ✅ **Frontend**: Filtro stato utenti (Të gjithë / Aktivë / Joaktivë)
+- ✅ **Frontend**: Pulsante "Çaktivizo" (icona UserMinus arancione) per utenti attivi
+- ✅ **Frontend**: Pulsante "Fshi përgjithmonë" (icona Trash2 rossa) per utenti inattivi
+- ✅ **UI**: Card utenti inattivi con opacità ridotta e badge "Joaktiv"
+- ✅ **Mobile**: Layout responsive verificato
+- ✅ **Test**: Flusso completo testato (creazione → disattivazione → eliminazione permanente)
 
 ### Test 3 Action Richieste
 - ✅ **Action 1 - Flusso Carburante**: Verificato integrazione costi rifornimento in cantiere_materials

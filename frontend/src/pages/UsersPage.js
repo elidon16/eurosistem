@@ -220,7 +220,10 @@ const UsersPage = () => {
     const matchesSearch = u.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
                           u.username.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesRole = roleFilter === 'all' || u.role === roleFilter;
-    return matchesSearch && matchesRole;
+    const matchesStatus = statusFilter === 'all' || 
+                          (statusFilter === 'active' && u.active !== false) ||
+                          (statusFilter === 'inactive' && u.active === false);
+    return matchesSearch && matchesRole && matchesStatus;
   });
 
   if (loading) {
