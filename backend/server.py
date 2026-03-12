@@ -1637,6 +1637,27 @@ async def delete_user(user_id: str, user: dict = Depends(get_current_user)):
         raise HTTPException(status_code=404, detail="Utente non trovato")
     return {"message": "Utente disattivato"}
 
+@api_router.delete("/users/{user_id}/permanent")
+async def delete_user_permanent(user_id: str, user: dict = Depends(get_current_user)):
+    """Elimina permanentemente un utente inattivo"""
+    if not can_manage_users(user["role"]):
+        raise HTTPException(status_code=403, detail="Non autorizzato")
+    
+    # Verifica che l'utente sia inattivo
+    target_user = await db.users.find_one({"id": user_id})
+    if not target_user:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    if target_user.get("active", True):
+        raise HTTPException(status_code=400, detail="Mund të fshihen vetëm përdoruesit joaktivë")
+    
+    # Elimina permanentemente
+    result = await db.users.delete_one({"id": user_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    return {"message": "Përdoruesi u fshi përgjithmonë"}
+
 class UpdateCredentials(BaseModel):
     username: str
     password: Optional[str] = None

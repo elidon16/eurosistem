@@ -10,7 +10,7 @@ import { Label } from '../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Badge } from '../components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
-import { Users, Plus, Search, Mail, Phone, Edit, Trash2, Shield, ChevronRight, Download, FileText, Briefcase, HardHat, Euro, Settings, Building2 } from 'lucide-react';
+import { Users, Plus, Search, Mail, Phone, Edit, Trash2, Shield, ChevronRight, Download, FileText, Briefcase, HardHat, Euro, Settings, Building2, UserMinus } from 'lucide-react';
 import { toast } from 'sonner';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -47,6 +47,7 @@ const UsersPage = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [showNewDialog, setShowNewDialog] = useState(false);
   const [showRolesDialog, setShowRolesDialog] = useState(false);
   const [customRoles, setCustomRoles] = useState([]);
@@ -201,6 +202,17 @@ const UsersPage = () => {
       fetchUsers();
     } catch (err) {
       toast.error(t('error'));
+    }
+  };
+
+  const deleteUserPermanent = async (userId) => {
+    if (!window.confirm('Jeni i sigurt që dëshironi të fshini përgjithmonë këtë përdorues? Ky veprim nuk mund të kthehet!')) return;
+    try {
+      await axios.delete(`${API}/users/${userId}/permanent`);
+      toast.success('Përdoruesi u fshi përgjithmonë');
+      fetchUsers();
+    } catch (err) {
+      toast.error(err.response?.data?.detail || t('error'));
     }
   };
 
@@ -510,6 +522,17 @@ const UsersPage = () => {
             ))}
           </SelectContent>
         </Select>
+        
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className="w-full md:w-36">
+            <SelectValue placeholder="Statusi" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Të gjithë</SelectItem>
+            <SelectItem value="active">Aktivë</SelectItem>
+            <SelectItem value="inactive">Joaktivë</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       {/* Users Grid */}
@@ -570,7 +593,15 @@ const UsersPage = () => {
               
               {user.active && user.role !== 'dirigente' && (
                 <div className="flex justify-end gap-2 mt-4 pt-4 border-t border-slate-200 dark:border-slate-700">
-                  <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); deleteUser(user.id); }}>
+                  <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); deleteUser(user.id); }} title="Çaktivizo">
+                    <UserMinus className="w-4 h-4 text-amber-500" />
+                  </Button>
+                </div>
+              )}
+              
+              {!user.active && user.role !== 'dirigente' && (
+                <div className="flex justify-end gap-2 mt-4 pt-4 border-t border-slate-200 dark:border-slate-700">
+                  <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); deleteUserPermanent(user.id); }} title="Fshi përgjithmonë">
                     <Trash2 className="w-4 h-4 text-red-500" />
                   </Button>
                 </div>
