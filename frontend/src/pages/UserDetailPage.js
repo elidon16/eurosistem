@@ -14,7 +14,8 @@ import { Textarea } from '../components/ui/textarea';
 import { 
   ArrowLeft, Users, Mail, Phone, Shield, FileText, Gift, 
   Banknote, Calendar, Plus, Trash2, AlertTriangle, Clock,
-  CheckCircle, XCircle, Upload, Download, Euro, AlertCircle
+  CheckCircle, XCircle, Upload, Download, Euro, AlertCircle,
+  Edit, Key, User
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -102,6 +103,14 @@ const UserDetailPage = () => {
   // Cantieri for bonus assignment
   const [cantieri, setCantieri] = useState([]);
   const [selectedCantiere, setSelectedCantiere] = useState('');
+  
+  // Edit credentials state
+  const [showEditCredentialsDialog, setShowEditCredentialsDialog] = useState(false);
+  const [credentialsForm, setCredentialsForm] = useState({
+    username: '',
+    new_password: '',
+    confirm_password: ''
+  });
 
   useEffect(() => {
     fetchUser();
@@ -165,6 +174,42 @@ const UserDetailPage = () => {
       setCantieri(res.data.filter(c => c.status === 'in_progress'));
     } catch (err) {
       console.error('Error:', err);
+    }
+  };
+
+  // Handle update credentials
+  const handleUpdateCredentials = async () => {
+    if (!credentialsForm.username) {
+      toast.error('Shkruaj emrin e përdoruesit');
+      return;
+    }
+    
+    if (credentialsForm.new_password && credentialsForm.new_password !== credentialsForm.confirm_password) {
+      toast.error('Fjalëkalimet nuk përputhen');
+      return;
+    }
+    
+    if (credentialsForm.new_password && credentialsForm.new_password.length < 6) {
+      toast.error('Fjalëkalimi duhet të ketë të paktën 6 karaktere');
+      return;
+    }
+    
+    try {
+      const payload = {
+        username: credentialsForm.username
+      };
+      
+      if (credentialsForm.new_password) {
+        payload.password = credentialsForm.new_password;
+      }
+      
+      await axios.put(`${API}/users/${id}/credentials`, payload);
+      toast.success('Kredencialet u përditësuan');
+      setShowEditCredentialsDialog(false);
+      setCredentialsForm({ username: '', new_password: '', confirm_password: '' });
+      fetchUser();
+    } catch (err) {
+      toast.error(err.response?.data?.detail || t('error'));
     }
   };
 
@@ -349,7 +394,7 @@ const UserDetailPage = () => {
               <p className="text-slate-500">@{user.username}</p>
               <div className="flex flex-wrap items-center gap-3 mt-2">
                 <Badge className={getRoleBadgeColor(user.role)}>{t(user.role)}</Badge>
-                {!user.active && <Badge variant="secondary">Inattivo</Badge>}
+                {!user.active && <Badge variant="secondary">Joaktiv</Badge>}
               </div>
             </div>
             <div className="text-sm space-y-2">
@@ -365,6 +410,23 @@ const UserDetailPage = () => {
                   {user.phone}
                 </p>
               )}
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="mt-2"
+                onClick={() => {
+                  setCredentialsForm({ 
+                    username: user.username, 
+                    new_password: '', 
+                    confirm_password: '' 
+                  });
+                  setShowEditCredentialsDialog(true);
+                }}
+                data-testid="edit-credentials-btn"
+              >
+                <Key className="w-4 h-4 mr-2" />
+                Ndrysho Kredencialet
+              </Button>
             </div>
           </div>
         </CardContent>
@@ -929,6 +991,80 @@ const UserDetailPage = () => {
               <Button variant="outline" onClick={() => setShowBonusDialog(false)}>{t('cancel')}</Button>
               <Button onClick={handleCreateBonus} className="bg-emerald-600 hover:bg-emerald-600/90" data-testid="save-bonus-btn">
                 Cakto Bonus
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+      
+      {/* Dialog: Ndrysho Kredencialet */}
+      <Dialog open={showEditCredentialsDialog} onOpenChange={setShowEditCredentialsDialog}>
+        <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Key className="w-5 h-5" />
+              Ndrysho Kredencialet
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 pt-4">
+            <div>
+              <Label>Emri i Përdoruesit *</Label>
+              <div className="relative">
+                <User className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Input 
+                  value={credentialsForm.username}
+                  onChange={(e) => setCredentialsForm({...credentialsForm, username: e.target.value})}
+                  placeholder="username"
+                  className="pl-10"
+                  data-testid="edit-username-input"
+                />
+              </div>
+            </div>
+            
+            <div className="border-t border-slate-200 dark:border-slate-700 pt-4">
+              <p className="text-sm text-slate-500 mb-3">
+                Lër bosh nëse nuk dëshiron të ndryshosh fjalëkalimin
+              </p>
+              
+              <div className="space-y-3">
+                <div>
+                  <Label>Fjalëkalimi i Ri</Label>
+                  <div className="relative">
+                    <Key className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <Input 
+                      type="password"
+                      value={credentialsForm.new_password}
+                      onChange={(e) => setCredentialsForm({...credentialsForm, new_password: e.target.value})}
+                      placeholder="••••••••"
+                      className="pl-10"
+                      data-testid="edit-password-input"
+                    />
+                  </div>
+                </div>
+                
+                <div>
+                  <Label>Konfirmo Fjalëkalimin</Label>
+                  <div className="relative">
+                    <Key className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <Input 
+                      type="password"
+                      value={credentialsForm.confirm_password}
+                      onChange={(e) => setCredentialsForm({...credentialsForm, confirm_password: e.target.value})}
+                      placeholder="••••••••"
+                      className="pl-10"
+                      data-testid="edit-confirm-password-input"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <div className="flex justify-end gap-3 pt-2">
+              <Button variant="outline" onClick={() => setShowEditCredentialsDialog(false)}>
+                {t('cancel')}
+              </Button>
+              <Button onClick={handleUpdateCredentials} className="bg-brand-blue hover:bg-brand-blue/90" data-testid="save-credentials-btn">
+                Ruaj Ndryshimet
               </Button>
             </div>
           </div>

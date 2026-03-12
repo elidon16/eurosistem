@@ -1617,6 +1617,30 @@ async def delete_user(user_id: str, user: dict = Depends(get_current_user)):
         raise HTTPException(status_code=404, detail="Utente non trovato")
     return {"message": "Utente disattivato"}
 
+class UpdateCredentials(BaseModel):
+    username: str
+    password: Optional[str] = None
+
+@api_router.put("/users/{user_id}/credentials")
+async def update_user_credentials(user_id: str, data: UpdateCredentials, user: dict = Depends(get_current_user)):
+    if not can_manage_users(user["role"]):
+        raise HTTPException(status_code=403, detail="Non autorizzato")
+    
+    # Check if username already exists for another user
+    existing = await db.users.find_one({"username": data.username, "id": {"$ne": user_id}})
+    if existing:
+        raise HTTPException(status_code=400, detail="Emri i përdoruesit ekziston tashmë")
+    
+    update_data = {"username": data.username}
+    if data.password:
+        update_data["password_hash"] = hash_password(data.password)
+    
+    result = await db.users.update_one({"id": user_id}, {"$set": update_data})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Përdoruesi nuk u gjet")
+    
+    return {"message": "Kredencialet u përditësuan"}
+
 # ============ CANTIERI ============
 
 @api_router.post("/cantieri", response_model=CantiereResponse)
