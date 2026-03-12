@@ -8979,6 +8979,15 @@ async def ai_refine_preventivo(request: AIPreventivoChatRequest, user: dict = De
 @api_router.get("/cassa/saldo")
 async def get_saldo_cassa(user: dict = Depends(require_role("dirigente", "finanze"))):
     """Get current cash balances for EUR and LEK, both cash and bank (per bank), and klering"""
+    
+    # Get configured banks from database
+    configured_banks = await db.bank_accounts.find({}, {"_id": 0}).to_list(100)
+    bank_names = [b.get("nome_banca") for b in configured_banks if b.get("nome_banca")]
+    
+    # If no banks configured, use default list
+    if not bank_names:
+        bank_names = BANCHE_SUPPORTATE
+    
     # Pipeline for totals by metodo (contanti/banca)
     pipeline_totals = [
         {"$group": {
@@ -9038,10 +9047,22 @@ async def get_saldo_cassa(user: dict = Depends(require_role("dirigente", "finanz
         "LEK": {"contanti": 0, "banca": 0, "klering": 0, "totale": 0, "banche": {}}
     }
     
-    # Initialize all supported banks with 0
-    for banca in BANCHE_SUPPORTATE:
+    # Initialize all configured banks with 0
+    for banca in bank_names:
         saldo["EUR"]["banche"][banca] = 0
         saldo["LEK"]["banche"][banca] = 0
+    
+    # Helper function for case-insensitive bank name matching
+    def find_matching_bank(bank_name, bank_list):
+        if not bank_name:
+            return None
+        # Normalize: uppercase and remove spaces
+        bank_name_norm = bank_name.upper().replace(" ", "")
+        for b in bank_list:
+            b_norm = b.upper().replace(" ", "")
+            if b_norm == bank_name_norm or bank_name_norm in b_norm or b_norm in bank_name_norm:
+                return b
+        return None
     
     for r in totals_results:
         valuta = r["_id"]["valuta"]
@@ -9058,7 +9079,9 @@ async def get_saldo_cassa(user: dict = Depends(require_role("dirigente", "finanz
         banca = r["_id"]["banca"]
         balance = r["entrate"] - r["uscite"]
         if valuta in saldo and banca:
-            saldo[valuta]["banche"][banca] = balance
+            matched_bank = find_matching_bank(banca, bank_names)
+            if matched_bank:
+                saldo[valuta]["banche"][matched_bank] += balance
     
     # Add fatture bank payments to saldo
     total_fatture_banca = 0
@@ -9066,8 +9089,9 @@ async def get_saldo_cassa(user: dict = Depends(require_role("dirigente", "finanz
         banca_nome = r["_id"]
         importo = r["total"] or 0
         total_fatture_banca += importo
-        if banca_nome in saldo["EUR"]["banche"]:
-            saldo["EUR"]["banche"][banca_nome] += importo
+        matched_bank = find_matching_bank(banca_nome, bank_names)
+        if matched_bank:
+            saldo["EUR"]["banche"][matched_bank] += importo
     
     # Add fatture bank payments to total banca
     saldo["EUR"]["banca"] += total_fatture_banca
