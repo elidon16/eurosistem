@@ -92,7 +92,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
 
   const handleCreateVariante = async () => {
     if (!formData.titolo) {
-      toast.error('Inserisci un titolo per la variante');
+      toast.error('Shkruaj një titull për variantin');
       return;
     }
     
@@ -101,7 +101,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
         cantiere_id: cantiereId,
         ...formData
       });
-      toast.success('Variante creata');
+      toast.success('Varianti u krijua');
       setShowDialog(false);
       resetForm();
       fetchVarianti();
@@ -115,7 +115,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
     if (!window.confirm('Fshi këtë variant?')) return;
     try {
       await axios.delete(`${API}/varianti/${varianteId}`);
-      toast.success('Variante eliminata');
+      toast.success('Varianti u fshi');
       fetchVarianti();
       fetchSummary();
     } catch (err) {
@@ -126,7 +126,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
   const handleUpdateStato = async (varianteId, nuovoStato) => {
     try {
       await axios.put(`${API}/varianti/${varianteId}/stato?stato=${nuovoStato}`);
-      toast.success(`Stato aggiornato: ${nuovoStato}`);
+      toast.success(`Statusi u përditësua: ${nuovoStato}`);
       fetchVarianti();
       fetchSummary();
     } catch (err) {
@@ -191,7 +191,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
 
   const saveFirma = async () => {
     if (!firmaCliente.trim()) {
-      toast.error('Inserisci il nome del firmatario');
+      toast.error('Shkruaj emrin e firmuesit');
       return;
     }
     
@@ -203,7 +203,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
         firma_base64: firmaBase64,
         nome_cliente: firmaCliente
       });
-      toast.success('Variante firmata e approvata!');
+      toast.success('Varianti u firmua dhe u miratua!');
       setShowFirmaDialog(false);
       setSelectedVariante(null);
       fetchVarianti();
@@ -216,7 +216,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
   const generaFattura = async (varianteId) => {
     try {
       const res = await axios.post(`${API}/varianti/${varianteId}/genera-fattura`);
-      toast.success(`Fattura ${res.data.number} generata!`);
+      toast.success(`Fatura ${res.data.number} u gjenerua!`);
       fetchVarianti();
       fetchSummary();
     } catch (err) {
@@ -241,7 +241,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
 
   const addMateriale = () => {
     if (!newMateriale.descrizione || !newMateriale.quantita || !newMateriale.costo_unitario) {
-      toast.error('Compila tutti i campi del materiale');
+      toast.error('Plotëso të gjitha fushat e materialit');
       return;
     }
     setFormData({
@@ -258,7 +258,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
 
   const addOre = () => {
     if (!newOre.descrizione || !newOre.ore || !newOre.tariffa_oraria) {
-      toast.error('Compila tutti i campi');
+      toast.error('Plotëso të gjitha fushat');
       return;
     }
     setFormData({
@@ -604,7 +604,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
                 </div>
                 <Button type="button" variant="outline" size="sm" onClick={addMateriale} className="w-full">
                   <Plus className="w-4 h-4 mr-2" />
-                  Aggiungi Materiale
+                  Shto Material
                 </Button>
               </div>
             </div>
@@ -655,7 +655,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
                 </div>
                 <Button type="button" variant="outline" size="sm" onClick={addOre} className="w-full">
                   <Plus className="w-4 h-4 mr-2" />
-                  Aggiungi Manodopera
+                  Shto Punë
                 </Button>
               </div>
             </div>

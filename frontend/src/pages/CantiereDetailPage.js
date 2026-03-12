@@ -573,7 +573,7 @@ const CantiereDetailPage = () => {
           data-testid="download-dossier-cantiere-btn"
         >
           <Download className="w-4 h-4 mr-2" />
-          Dossier Ispezione Cantiere
+          Dosja e Inspektimit
         </Button>
       </div>
 

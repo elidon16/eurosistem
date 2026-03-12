@@ -67,7 +67,7 @@ const DDASectionComponent = ({ cantiereId, canEdit = true }) => {
 
   const handleCreateDDA = async () => {
     if (!formData.data) {
-      toast.error('Seleziona una data');
+      toast.error('Zgjidh një datë');
       return;
     }
     
@@ -77,7 +77,7 @@ const DDASectionComponent = ({ cantiereId, canEdit = true }) => {
         ...formData,
         temperatura: formData.temperatura ? parseFloat(formData.temperatura) : null
       });
-      toast.success('Rapporto giornaliero creato');
+      toast.success('Raporti ditor u krijua');
       setShowDialog(false);
       resetForm();
       fetchDDA();
@@ -90,7 +90,7 @@ const DDASectionComponent = ({ cantiereId, canEdit = true }) => {
     if (!window.confirm('Fshi këtë raport ditor?')) return;
     try {
       await axios.delete(`${API}/dda/${ddaId}`);
-      toast.success('Rapporto eliminato');
+      toast.success('Raporti u fshi');
       fetchDDA();
     } catch (err) {
       toast.error('Gabim në fshirje');
@@ -113,7 +113,7 @@ const DDASectionComponent = ({ cantiereId, canEdit = true }) => {
 
   const addMezzo = () => {
     if (!newMezzo.mezzo_nome || !newMezzo.ore_lavoro) {
-      toast.error('Inserisci nome mezzo e ore di lavoro');
+      toast.error('Shkruaj emrin e mjetit dhe orët e punës');
       return;
     }
     setFormData({
@@ -463,7 +463,7 @@ const DDASectionComponent = ({ cantiereId, canEdit = true }) => {
                   data-testid="dda-add-mezzo-btn"
                 >
                   <Plus className="w-4 h-4 mr-2" />
-                  Aggiungi Mezzo
+                  Shto Mjet
                 </Button>
               </div>
             </div>

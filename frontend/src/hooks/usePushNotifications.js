@@ -86,11 +86,11 @@ export const usePushNotifications = () => {
         // Subscribe to push after permission granted
         const sub = await subscribeToPush();
         if (sub) {
-          toast.success('Notifiche push abilitate!');
+          toast.success('Njoftimet push u aktivizuan!');
           return true;
         }
       } else if (result === 'denied') {
-        toast.error('Permesso notifiche negato');
+        toast.error('Leja për njoftime u refuzua');
         return false;
       }
       return false;
@@ -104,7 +104,7 @@ export const usePushNotifications = () => {
   const testNotification = async () => {
     try {
       await axios.post(`${API}/push/test`);
-      toast.success('Notifica di test inviata!');
+      toast.success('Njoftimi test u dërgua!');
     } catch (err) {
       toast.error('Gabim gjatë dërgimit të njoftimit test');
     }

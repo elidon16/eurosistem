@@ -134,7 +134,7 @@ const ReportPage = () => {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(url);
-      toast.success('PDF scaricato');
+      toast.success('PDF u shkarkua');
     } catch (err) {
       toast.error('Gabim në shkarkimin e PDF');
     }
@@ -198,7 +198,7 @@ const ReportPage = () => {
       document.body.removeChild(link);
       window.URL.revokeObjectURL(downloadUrl);
       
-      toast.success(`Report ${format.toUpperCase()} scaricato`);
+      toast.success(`Raporti ${format.toUpperCase()} u shkarkua`);
     } catch (err) {
       toast.error(`Gabim në eksportim ${format.toUpperCase()}`);
     } finally {
@@ -950,7 +950,7 @@ const ReportPage = () => {
                     {/* Vendite Detail */}
                     <Card>
                       <CardHeader className="pb-2">
-                        <CardTitle className="text-sm uppercase text-green-600">Dettaglio Vendite</CardTitle>
+                        <CardTitle className="text-sm uppercase text-green-600">Detajet e Shitjeve</CardTitle>
                       </CardHeader>
                       <CardContent className="max-h-64 overflow-y-auto">
                         {fiscalData.fatture_vendita?.length === 0 ? (
@@ -981,7 +981,7 @@ const ReportPage = () => {
                     {/* Acquisti Detail */}
                     <Card>
                       <CardHeader className="pb-2">
-                        <CardTitle className="text-sm uppercase text-orange-600">Dettaglio Acquisti</CardTitle>
+                        <CardTitle className="text-sm uppercase text-orange-600">Detajet e Blerjeve</CardTitle>
                       </CardHeader>
                       <CardContent className="max-h-64 overflow-y-auto">
                         {fiscalData.fatture_acquisto?.length === 0 ? (
@@ -1014,14 +1014,14 @@ const ReportPage = () => {
                   <div className="flex justify-center">
                     <Button onClick={downloadFiscalExcel} className="bg-green-600 hover:bg-green-700">
                       <Download className="w-4 h-4 mr-2" />
-                      Scarica Excel per Dichiarazione TVSh
+                      Shkarko Excel për Deklaratën TVSh
                     </Button>
                   </div>
                 </div>
               ) : (
                 <div className="text-center py-8 text-slate-500">
                   <FileSpreadsheet className="w-12 h-12 mx-auto mb-4 opacity-30" />
-                  <p>Seleziona mese e anno, poi clicca "Carica"</p>
+                  <p>Zgjidh muajin dhe vitin, pastaj kliko "Ngarko"</p>
                 </div>
               )}
             </CardContent>

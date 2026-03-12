@@ -299,7 +299,7 @@ const PreventiviPage = () => {
         setAiGeneratedPreventivo(res.data.preventivo);
         setAiMessages(prev => [...prev, { 
           role: 'assistant', 
-          content: `✅ Preventivo generato!\n\n**${res.data.preventivo.title}**\n${res.data.preventivo.items?.length || 0} voci • Totale: €${res.data.preventivo.total?.toFixed(2)}\n\n${res.data.preventivo.ai_reasoning}\n\nPuoi modificare il preventivo o chiedermi di cambiare qualcosa.`
+          content: `✅ Preventivi u gjenerua!\n\n**${res.data.preventivo.title}**\n${res.data.preventivo.items?.length || 0} zëra • Totali: €${res.data.preventivo.total?.toFixed(2)}\n\n${res.data.preventivo.ai_reasoning}\n\nMund ta modifikoni preventivin ose të më kërkoni të ndryshoj diçka.`
         }]);
       } else {
         setAiMessages(prev => [...prev, { 
@@ -338,14 +338,14 @@ const PreventiviPage = () => {
     
     setShowAIDialog(false);
     setShowNewDialog(true);
-    toast.success('Preventivo IA applicato! Puoi modificarlo prima di salvare.');
+    toast.success('Preventivi IA u aplikua! Mund ta modifikoni para se ta ruani.');
   };
 
   const resetAIDialog = () => {
     setAiInput('');
     setAiMessages([{
       role: 'assistant',
-      content: `👋 Ciao! Sono l'assistente per la generazione preventivi.\n\nDescrivimi il lavoro da preventivare in italiano o albanese. Esempio:\n\n• "Impianto elettrico appartamento 80mq a Tirana"\n• "Ristrutturazione bagno completa"\n• "Posa pavimento in gres 120mq"\n\nAnalizzerò i preventivi passati e il catalogo prodotti per generare un preventivo accurato.`
+      content: `👋 Përshëndetje! Jam asistenti për gjenerimin e preventivave.\n\nMë përshkruani punën për të preventivuar në shqip. Shembull:\n\n• "Impianti elektrik apartamenti 80m² në Tiranë"\n• "Ristrukturim banjo komplet"\n• "Shtrimi dyshemesë me gres 120m²"\n\nDo të analizoj preventivet e mëparshme dhe katalogun e produkteve për të gjeneruar një preventiv të saktë.`
     }]);
     setAiGeneratedPreventivo(null);
   };

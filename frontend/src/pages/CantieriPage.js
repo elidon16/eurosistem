@@ -112,7 +112,7 @@ const CantieriPage = () => {
             latitude: position.coords.latitude,
             longitude: position.coords.longitude
           }));
-          toast.success('Posizione GPS acquisita');
+          toast.success('Pozicioni GPS u mor');
         },
         (error) => {
           toast.error('Gabim GPS: ' + error.message);
@@ -120,7 +120,7 @@ const CantieriPage = () => {
         { enableHighAccuracy: true }
       );
     } else {
-      toast.error('GPS non supportato');
+      toast.error('GPS nuk mbështetet');
     }
   };
 
@@ -141,7 +141,7 @@ const CantieriPage = () => {
   }
 
   return (
-    <div className="space-y-6" data-testid="cantieri-page">
+    <div className="space-y-6 overflow-hidden" data-testid="cantieri-page">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
@@ -255,7 +255,7 @@ const CantieriPage = () => {
               <div className="border-t pt-4">
                 <Label className="flex items-center gap-2 mb-3">
                   <MapPin className="w-4 h-4 text-brand-orange" />
-                  Posizione GPS (opzionale)
+                  Pozicioni GPS (opsionale)
                 </Label>
                 
                 <div className="flex gap-2 mb-3">
@@ -266,7 +266,7 @@ const CantieriPage = () => {
                     className="flex-1"
                   >
                     <Navigation className="w-4 h-4 mr-2" />
-                    Usa posizione attuale
+                    Përdor pozicionin aktual
                   </Button>
                   <Button 
                     type="button" 
@@ -300,7 +300,7 @@ const CantieriPage = () => {
                 {showMapPicker && isLoaded && (
                   <div className="rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700">
                     <p className="text-xs text-slate-500 p-2 bg-slate-50 dark:bg-slate-800">
-                      Clicca sulla mappa per selezionare la posizione del cantiere
+                      Kliko në hartë për të zgjedhur pozicionin e kantierit
                     </p>
                     <GoogleMap
                       mapContainerStyle={{ width: '100%', height: '250px' }}
@@ -376,41 +376,35 @@ const CantieriPage = () => {
               className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm hover:border-brand-blue/50 transition-all cursor-pointer group"
               onClick={() => navigate(`/cantieri/${cantiere.id}`)}
             >
-              <CardContent className="p-6">
+              <CardContent className="p-4 md:p-6">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                  <div className="flex-1">
-                    <div className="flex items-start gap-4">
-                      <div className="w-12 h-12 bg-brand-blue/10 rounded-sm flex items-center justify-center flex-shrink-0">
-                        <Building2 className="w-6 h-6 text-brand-blue" />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-start gap-3 md:gap-4">
+                      <div className="w-10 h-10 md:w-12 md:h-12 bg-brand-blue/10 rounded-sm flex items-center justify-center flex-shrink-0">
+                        <Building2 className="w-5 h-5 md:w-6 md:h-6 text-brand-blue" />
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-3 mb-1">
-                          <h3 className="font-barlow text-lg font-bold text-slate-800 dark:text-white uppercase truncate">
+                      <div className="flex-1 min-w-0 overflow-hidden">
+                        <div className="flex flex-wrap items-center gap-2 md:gap-3 mb-1">
+                          <h3 className="font-barlow text-base md:text-lg font-bold text-slate-800 dark:text-white uppercase truncate max-w-full">
                             {cantiere.name}
                           </h3>
-                          <Badge variant={cantiere.status === 'attivo' ? 'default' : 'secondary'}>
+                          <Badge variant={cantiere.status === 'attivo' ? 'default' : 'secondary'} className="flex-shrink-0">
                             {cantiere.status === 'attivo' ? t('active') : t('closed')}
                           </Badge>
                         </div>
-                        <div className="flex flex-wrap items-center gap-4 text-sm text-slate-500">
-                          <span className="flex items-center gap-1">
-                            <MapPin className="w-4 h-4" />
-                            {cantiere.address}
+                        <div className="flex flex-wrap items-center gap-2 md:gap-4 text-xs md:text-sm text-slate-500">
+                          <span className="flex items-center gap-1 truncate max-w-[150px] md:max-w-none">
+                            <MapPin className="w-3 h-3 md:w-4 md:h-4 flex-shrink-0" />
+                            <span className="truncate">{cantiere.address}</span>
                           </span>
-                          <span className="flex items-center gap-1">
-                            <Users className="w-4 h-4" />
-                            {cantiere.client_name}
+                          <span className="flex items-center gap-1 truncate max-w-[120px] md:max-w-none">
+                            <Users className="w-3 h-3 md:w-4 md:h-4 flex-shrink-0" />
+                            <span className="truncate">{cantiere.client_name}</span>
                           </span>
-                          {cantiere.capo_cantiere_name && (
-                            <span className="flex items-center gap-1">
-                              <Users className="w-4 h-4 text-brand-blue" />
-                              {cantiere.capo_cantiere_name}
-                            </span>
-                          )}
                           {cantiere.budget && (
                             <span className="flex items-center gap-1">
-                              <Euro className="w-4 h-4" />
-                              {cantiere.budget.toLocaleString()}
+                              <Euro className="w-3 h-3 md:w-4 md:h-4 flex-shrink-0" />
+                              €{cantiere.budget.toLocaleString()}
                             </span>
                           )}
                         </div>
@@ -418,7 +412,7 @@ const CantieriPage = () => {
                     </div>
                   </div>
                   
-                  <div className="lg:w-56 flex items-center gap-4">
+                  <div className="w-full lg:w-56 flex items-center gap-4 mt-2 lg:mt-0">
                     <div className="flex-1">
                       <div className="flex items-center justify-between mb-1">
                         <span className="text-xs text-slate-500 uppercase">{t('progress')}</span>

@@ -100,17 +100,18 @@ const AlertsPage = () => {
           </p>
         </div>
         
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <Button
             variant={showResolved ? 'default' : 'outline'}
             onClick={() => setShowResolved(!showResolved)}
+            className="text-sm"
           >
             {showResolved ? 'Shfaq Aktive' : 'Shfaq të Zgjidhura'}
           </Button>
           <Button 
             onClick={checkAnomalies}
             disabled={checking}
-            className="bg-brand-blue hover:bg-brand-blue/90 font-barlow uppercase tracking-wide"
+            className="bg-brand-blue hover:bg-brand-blue/90 font-barlow uppercase tracking-wide text-sm"
             data-testid="check-anomalies-btn"
           >
             <RefreshCw className={`w-4 h-4 mr-2 ${checking ? 'animate-spin' : ''}`} />
@@ -174,26 +175,26 @@ const AlertsPage = () => {
               key={alert.id} 
               className={`bg-white dark:bg-slate-900 border-2 rounded-sm ${getSeverityColor(alert.severity).replace('bg-', 'border-').replace('/10', '/30')}`}
             >
-              <CardContent className="p-6">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex items-start gap-4">
-                    <div className={`w-12 h-12 rounded-sm flex items-center justify-center ${getSeverityColor(alert.severity)}`}>
+              <CardContent className="p-4 md:p-6">
+                <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
+                  <div className="flex items-start gap-3 md:gap-4 min-w-0">
+                    <div className={`w-10 h-10 md:w-12 md:h-12 rounded-sm flex items-center justify-center flex-shrink-0 ${getSeverityColor(alert.severity)}`}>
                       {getAlertIcon(alert.type)}
                     </div>
-                    <div>
-                      <div className="flex items-center gap-3 mb-1">
-                        <h3 className="font-barlow text-lg font-bold text-slate-800 dark:text-white uppercase">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2 mb-1">
+                        <h3 className="font-barlow text-base md:text-lg font-bold text-slate-800 dark:text-white uppercase break-words">
                           {alert.title}
                         </h3>
                         <Badge className={getSeverityColor(alert.severity)}>
                           {alert.severity === 'high' ? 'LARTË' : 'PARALAJMËRIM'}
                         </Badge>
                       </div>
-                      <p className="text-slate-600 dark:text-slate-300">{alert.message}</p>
+                      <p className="text-sm md:text-base text-slate-600 dark:text-slate-300 break-words">{alert.message}</p>
                       {alert.cantiere_name && (
                         <p className="text-sm text-slate-500 mt-2 flex items-center gap-1">
-                          <Building2 className="w-4 h-4" />
-                          {alert.cantiere_name}
+                          <Building2 className="w-4 h-4 flex-shrink-0" />
+                          <span className="truncate">{alert.cantiere_name}</span>
                         </p>
                       )}
                       <p className="text-xs text-slate-400 mt-2">
@@ -205,8 +206,9 @@ const AlertsPage = () => {
                   {!alert.resolved && (
                     <Button 
                       variant="outline" 
+                      size="sm"
                       onClick={() => resolveAlert(alert.id)}
-                      className="flex-shrink-0"
+                      className="flex-shrink-0 self-start md:self-auto"
                     >
                       <CheckCircle className="w-4 h-4 mr-2" />
                       Zgjidh

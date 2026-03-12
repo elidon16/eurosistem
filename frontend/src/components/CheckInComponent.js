@@ -100,7 +100,7 @@ const CheckInComponent = ({ user }) => {
       if (res.data.warning_message) {
         toast.warning(res.data.warning_message);
       } else {
-        toast.success('Check-in effettuato!');
+        toast.success('Check-in u krye!');
       }
       
       fetchStatus();
@@ -122,7 +122,7 @@ const CheckInComponent = ({ user }) => {
       
       const res = await axios.post(`${API}/check-out`, position);
       
-      toast.success(`Check-out completato! Ore lavorate: ${res.data.hours_worked.toFixed(2)}h`);
+      toast.success(`Check-out u kompletua! Orë pune: ${res.data.hours_worked.toFixed(2)}h`);
       
       if (res.data.warning) {
         toast.warning(res.data.warning);

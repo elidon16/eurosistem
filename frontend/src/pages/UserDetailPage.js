@@ -368,7 +368,7 @@ const UserDetailPage = () => {
           data-testid="download-dossier-btn"
         >
           <Download className="w-4 h-4 mr-2" />
-          Dossier Ispezione
+          Dosja e Inspektimit
         </Button>
       </div>
 

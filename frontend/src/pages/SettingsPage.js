@@ -409,7 +409,7 @@ const SettingsPage = () => {
               {!isDirigente && (
                 <div className="p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-ios">
                   <p className="text-sm text-amber-600 dark:text-amber-400">
-                    Solo il Dirigente può modificare i dati azienda
+                    Vetëm Drejtori mund të modifikojë të dhënat e kompanisë
                   </p>
                 </div>
               )}
@@ -898,7 +898,7 @@ const SettingsPage = () => {
                   {syncResult && (
                     <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-sm border border-slate-200 dark:border-slate-700">
                       <h5 className="font-semibold text-sm mb-2">
-                        Risultato: {syncResult.synced_count} elementi sincronizzati
+                        Rezultati: {syncResult.synced_count} elemente të sinkronizuara
                       </h5>
                       {syncResult.synced?.length > 0 && (
                         <ul className="text-sm text-slate-600 dark:text-slate-400 space-y-1">

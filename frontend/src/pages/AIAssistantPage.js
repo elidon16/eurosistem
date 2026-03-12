@@ -113,7 +113,7 @@ const AIAssistantPage = () => {
       await axios.delete(`${API}/ai/chat-history/${sessionId}`);
       setMessages([{
         role: 'assistant',
-        content: 'Cronologia eliminata. Come posso aiutarti?',
+        content: 'Historiku u fshi. Si mund t\'ju ndihmoj?',
         timestamp: new Date().toISOString()
       }]);
       toast.success(t('history_cleared'));

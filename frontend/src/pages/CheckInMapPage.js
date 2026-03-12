@@ -454,7 +454,7 @@ const CheckInMapPage = () => {
                       <>
                         <h3 className="font-bold text-blue-600 flex items-center gap-1">
                           <Navigation className="w-4 h-4" />
-                          La tua posizione
+                          Pozicioni juaj
                         </h3>
                         <p className="text-sm text-slate-600 mt-1">
                           Lat: {myLocation?.lat.toFixed(6)}

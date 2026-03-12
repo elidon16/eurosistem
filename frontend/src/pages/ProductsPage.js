@@ -112,7 +112,7 @@ const ProductsPage = () => {
   };
 
   const deleteProduct = async (productId) => {
-    if (!window.confirm('Sei sicuro di voler eliminare questo prodotto?')) return;
+    if (!window.confirm('Jeni i sigurt që dëshironi të fshini këtë produkt?')) return;
     try {
       await axios.delete(`${API}/prodotti/${productId}`);
       toast.success(t('deleted_successfully'));

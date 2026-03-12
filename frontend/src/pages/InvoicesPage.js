@@ -355,7 +355,7 @@ const InvoicesPage = () => {
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
-      toast.success('PDF scaricato');
+      toast.success('PDF u shkarkua');
     } catch (err) {
       console.error('PDF export error:', err);
       toast.error(t('error_export_pdf'));
@@ -375,7 +375,7 @@ const InvoicesPage = () => {
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
-      toast.success('Fatura Tatimore PDF scaricata');
+      toast.success('Fatura Tatimore PDF u shkarkua');
     } catch (err) {
       console.error('PDF Albanian export error:', err);
       toast.error(t('error_export_pdf'));

@@ -163,7 +163,7 @@ const PurchaseInvoicesPage = () => {
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
-      toast.success('Fatura Blerje PDF scaricata');
+      toast.success('Fatura Blerje PDF u shkarkua');
     } catch (err) {
       console.error('PDF Albanian export error:', err);
       toast.error(t('error_export_pdf'));

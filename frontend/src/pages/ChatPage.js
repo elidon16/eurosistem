@@ -854,7 +854,7 @@ const ChatPage = () => {
                                     <p className="text-sm font-medium text-slate-800 dark:text-white truncate">
                                       {msg.file_name}
                                     </p>
-                                    <p className="text-xs text-slate-500">Tocca per scaricare</p>
+                                    <p className="text-xs text-slate-500">Prek për të shkarkuar</p>
                                   </div>
                                   <Download className="w-5 h-5 text-slate-400 flex-shrink-0" />
                                 </a>

@@ -54,7 +54,7 @@ const AttendanceReportPage = () => {
       document.body.appendChild(link);
       link.click();
       link.remove();
-      toast.success('PDF scaricato');
+      toast.success('PDF u shkarkua');
     } catch (err) {
       toast.error(t('error_export_pdf'));
     }
