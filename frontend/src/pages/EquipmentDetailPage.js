@@ -13,27 +13,26 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Textarea } from '../components/ui/textarea';
 import { toast } from 'sonner';
 import { 
-  ArrowLeft, Edit, Trash2, Plus, Package, Wrench, Building2, MapPin,
-  AlertTriangle, CheckCircle, Euro, Calendar, User, Clock, Save, History
+  ArrowLeft, Trash2, Plus, Package, Wrench, Building2, MapPin,
+  Euro, Calendar, User, Save, History
 } from 'lucide-react';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
-const EQUIPMENT_CATEGORIES = [
-  'Vegla Elektrike',
-  'Vegla Manuale',
-  'Matës & Diagnostikë',
-  'Shkallë & Platformë',
-  'Siguria',
-  'Pajisje të Tjera'
+const EQUIPMENT_TYPES = [
+  { value: 'utensile_elettrico', label: 'Vegël Elektrike' },
+  { value: 'strumento_misura', label: 'Instrument Matjeje' },
+  { value: 'scala_ponteggio', label: 'Shkallë/Skelë' },
+  { value: 'generatore', label: 'Gjenerator' },
+  { value: 'utensile_manuale', label: 'Vegël Dore' },
+  { value: 'altro', label: 'Tjetër' }
 ];
 
 const EQUIPMENT_STATUS = {
   disponibile: { label: 'I Disponueshëm', color: 'bg-green-100 text-green-700' },
-  in_uso: { label: 'Në Përdorim', color: 'bg-blue-100 text-blue-700' },
-  manutenzione: { label: 'Në Mirëmbajtje', color: 'bg-amber-100 text-amber-700' },
-  riparazione: { label: 'Në Riparim', color: 'bg-red-100 text-red-700' },
-  fuori_uso: { label: 'Jashtë Përdorimit', color: 'bg-slate-100 text-slate-500' }
+  in_cantiere: { label: 'Në Kantier', color: 'bg-blue-100 text-blue-700' },
+  in_riparazione: { label: 'Në Riparim', color: 'bg-amber-100 text-amber-700' },
+  fuori_servizio: { label: 'Jashtë Shërbimit', color: 'bg-slate-100 text-slate-500' }
 };
 
 const EquipmentDetailPage = () => {
@@ -57,7 +56,7 @@ const EquipmentDetailPage = () => {
   // New item forms
   const [assignForm, setAssignForm] = useState({ cantiere_id: '', operatore_id: '', note: '' });
   const [riparazioneForm, setRiparazioneForm] = useState({ 
-    data_entrata: '', descrizione: '', costo: '', valuta: 'EUR', fornitore: '', data_uscita: '', note: '' 
+    data_inizio: '', descrizione: '', costo: '', valuta: 'EUR', fornitore: '', data_fine: '', note: ''  
   });
 
   useEffect(() => {
@@ -72,13 +71,12 @@ const EquipmentDetailPage = () => {
       setEquipment(res.data);
       setInfoForm({
         nome: res.data.nome,
-        categoria: res.data.categoria || '',
+        tipo: res.data.tipo || '',
         marca: res.data.marca || '',
         modello: res.data.modello || '',
-        numero_serie: res.data.numero_serie || '',
-        data_acquisto: res.data.data_acquisto || '',
-        costo_acquisto: res.data.costo_acquisto || '',
-        prossima_manutenzione: res.data.prossima_manutenzione || '',
+        numero_seriale: res.data.numero_seriale || '',
+        anno_acquisto: res.data.anno_acquisto || '',
+        valore_acquisto: res.data.valore_acquisto || '',
         note: res.data.note || ''
       });
     } catch (err) {
@@ -111,8 +109,14 @@ const EquipmentDetailPage = () => {
     setSaving(true);
     try {
       await axios.put(`${API}/equipment/${id}`, {
-        ...infoForm,
-        costo_acquisto: infoForm.costo_acquisto ? parseFloat(infoForm.costo_acquisto) : null
+        nome: infoForm.nome,
+        tipo: infoForm.tipo,
+        marca: infoForm.marca || null,
+        modello: infoForm.modello || null,
+        numero_seriale: infoForm.numero_seriale || null,
+        anno_acquisto: infoForm.anno_acquisto ? parseInt(infoForm.anno_acquisto) : null,
+        valore_acquisto: infoForm.valore_acquisto ? parseFloat(infoForm.valore_acquisto) : null,
+        note: infoForm.note || null
       });
       toast.success('Pajisja u ruajt');
       fetchEquipment();
@@ -146,13 +150,17 @@ const EquipmentDetailPage = () => {
     e.preventDefault();
     try {
       await axios.post(`${API}/equipment/${id}/riparazioni`, {
-        ...riparazioneForm,
+        data_inizio: riparazioneForm.data_inizio,
+        descrizione: riparazioneForm.descrizione,
         costo: riparazioneForm.costo ? parseFloat(riparazioneForm.costo) : 0,
-        valuta: riparazioneForm.valuta || 'EUR'
+        valuta: riparazioneForm.valuta || 'EUR',
+        fornitore: riparazioneForm.fornitore || null,
+        data_fine: riparazioneForm.data_fine || null,
+        note: riparazioneForm.note || null
       });
       toast.success('Riparimi u shtua');
       setShowRiparazioneDialog(false);
-      setRiparazioneForm({ data_entrata: '', descrizione: '', costo: '', valuta: 'EUR', fornitore: '', data_uscita: '', note: '' });
+      setRiparazioneForm({ data_inizio: '', descrizione: '', costo: '', valuta: 'EUR', fornitore: '', data_fine: '', note: '' });
       fetchEquipment();
     } catch (err) {
       toast.error('Gabim');
@@ -358,57 +366,48 @@ const EquipmentDetailPage = () => {
                 <div>
                   <Label>Emri i Pajisjes *</Label>
                   <Input 
-                    value={infoForm.nome} 
+                    value={infoForm.nome || ''} 
                     onChange={(e) => setInfoForm(p => ({...p, nome: e.target.value}))} 
                     data-testid="eq-name-input"
                   />
                 </div>
                 <div>
-                  <Label>Kategoria</Label>
-                  <Select value={infoForm.categoria || 'none'} onValueChange={(v) => setInfoForm(p => ({...p, categoria: v === 'none' ? '' : v}))}>
+                  <Label>Lloji *</Label>
+                  <Select value={infoForm.tipo || 'none'} onValueChange={(v) => setInfoForm(p => ({...p, tipo: v === 'none' ? '' : v}))}>
                     <SelectTrigger><SelectValue placeholder="Zgjidh..." /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">Pa kategori</SelectItem>
-                      {EQUIPMENT_CATEGORIES.map(cat => (
-                        <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                      <SelectItem value="none">Zgjidh...</SelectItem>
+                      {EQUIPMENT_TYPES.map(t => (
+                        <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </div>
                 <div>
                   <Label>Marka</Label>
-                  <Input value={infoForm.marca} onChange={(e) => setInfoForm(p => ({...p, marca: e.target.value}))} />
+                  <Input value={infoForm.marca || ''} onChange={(e) => setInfoForm(p => ({...p, marca: e.target.value}))} />
                 </div>
                 <div>
                   <Label>Modeli</Label>
-                  <Input value={infoForm.modello} onChange={(e) => setInfoForm(p => ({...p, modello: e.target.value}))} />
+                  <Input value={infoForm.modello || ''} onChange={(e) => setInfoForm(p => ({...p, modello: e.target.value}))} />
                 </div>
                 <div>
                   <Label>Nr. Serik</Label>
-                  <Input value={infoForm.numero_serie} onChange={(e) => setInfoForm(p => ({...p, numero_serie: e.target.value}))} />
+                  <Input value={infoForm.numero_seriale || ''} onChange={(e) => setInfoForm(p => ({...p, numero_seriale: e.target.value}))} />
                 </div>
                 <div>
-                  <Label>Data e Blerjes</Label>
-                  <Input type="date" value={infoForm.data_acquisto} onChange={(e) => setInfoForm(p => ({...p, data_acquisto: e.target.value}))} />
+                  <Label>Viti i Blerjes</Label>
+                  <Input type="number" min="1990" max="2030" value={infoForm.anno_acquisto || ''} onChange={(e) => setInfoForm(p => ({...p, anno_acquisto: e.target.value}))} />
                 </div>
                 <div>
-                  <Label>Çmimi i Blerjes (€)</Label>
-                  <Input type="number" step="0.01" value={infoForm.costo_acquisto} onChange={(e) => setInfoForm(p => ({...p, costo_acquisto: e.target.value}))} />
-                </div>
-                <div>
-                  <Label>Mirëmbajtja e Ardhshme</Label>
-                  <Input type="date" value={infoForm.prossima_manutenzione} onChange={(e) => setInfoForm(p => ({...p, prossima_manutenzione: e.target.value}))} />
+                  <Label>Vlera e Blerjes (€)</Label>
+                  <Input type="number" step="0.01" value={infoForm.valore_acquisto || ''} onChange={(e) => setInfoForm(p => ({...p, valore_acquisto: e.target.value}))} />
                 </div>
               </div>
               <div>
                 <Label>Shënime</Label>
-                <Textarea value={infoForm.note} onChange={(e) => setInfoForm(p => ({...p, note: e.target.value}))} rows={3} />
+                <Textarea value={infoForm.note || ''} onChange={(e) => setInfoForm(p => ({...p, note: e.target.value}))} rows={3} />
               </div>
-              
-              {/* Maintenance Status */}
-              {infoForm.prossima_manutenzione && (
-                <MaintenanceAlert date={infoForm.prossima_manutenzione} />
-              )}
             </CardContent>
           </Card>
         </TabsContent>
@@ -483,12 +482,12 @@ const EquipmentDetailPage = () => {
                   <form onSubmit={addRiparazione} className="space-y-4 pt-4">
                     <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <Label>Data Hyrje *</Label>
-                        <Input type="date" value={riparazioneForm.data_entrata} onChange={(e) => setRiparazioneForm(p => ({...p, data_entrata: e.target.value}))} required />
+                        <Label>Data Fillimit *</Label>
+                        <Input type="date" value={riparazioneForm.data_inizio} onChange={(e) => setRiparazioneForm(p => ({...p, data_inizio: e.target.value}))} required />
                       </div>
                       <div>
-                        <Label>Data Dalje</Label>
-                        <Input type="date" value={riparazioneForm.data_uscita} onChange={(e) => setRiparazioneForm(p => ({...p, data_uscita: e.target.value}))} />
+                        <Label>Data Mbarimit</Label>
+                        <Input type="date" value={riparazioneForm.data_fine} onChange={(e) => setRiparazioneForm(p => ({...p, data_fine: e.target.value}))} />
                       </div>
                     </div>
                     <div>
@@ -535,8 +534,8 @@ const EquipmentDetailPage = () => {
                       <div>
                         <p className="font-medium">{r.descrizione}</p>
                         <p className="text-sm text-slate-500">
-                          {r.data_entrata}
-                          {r.data_uscita && ` → ${r.data_uscita}`}
+                          {r.data_inizio}
+                          {r.data_fine && ` → ${r.data_fine}`}
                           {r.fornitore && ` • ${r.fornitore}`}
                         </p>
                         {r.note && <p className="text-sm text-slate-600">{r.note}</p>}
@@ -545,8 +544,8 @@ const EquipmentDetailPage = () => {
                         {r.costo > 0 && (
                           <span className="font-bold text-brand-blue">€{r.costo.toLocaleString()}</span>
                         )}
-                        <Badge className={r.data_uscita ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}>
-                          {r.data_uscita ? 'Përfunduar' : 'Në Proces'}
+                        <Badge className={r.data_fine ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}>
+                          {r.data_fine ? 'Përfunduar' : 'Në Proces'}
                         </Badge>
                         <Button variant="ghost" size="sm" className="text-red-500" onClick={() => deleteRiparazione(r.id)}>
                           <Trash2 className="w-4 h-4" />
@@ -567,46 +566,6 @@ const EquipmentDetailPage = () => {
           </Card>
         </TabsContent>
       </Tabs>
-    </div>
-  );
-};
-
-// Maintenance Alert Component
-const MaintenanceAlert = ({ date }) => {
-  const today = new Date();
-  const maint = new Date(date);
-  const days = Math.ceil((maint - today) / (1000 * 60 * 60 * 24));
-  
-  let status, color, icon;
-  if (days < 0) {
-    status = `MIRËMBAJTJE E VONUAR ${Math.abs(days)} ditë!`;
-    color = 'bg-red-100 border-red-300 text-red-700';
-    icon = <AlertTriangle className="w-5 h-5" />;
-  } else if (days === 0) {
-    status = 'MIRËMBAJTJA SOT!';
-    color = 'bg-red-100 border-red-300 text-red-700';
-    icon = <AlertTriangle className="w-5 h-5" />;
-  } else if (days <= 7) {
-    status = `Mirëmbajtja për ${days} ditë`;
-    color = 'bg-orange-100 border-orange-300 text-orange-700';
-    icon = <AlertTriangle className="w-5 h-5" />;
-  } else if (days <= 30) {
-    status = `Mirëmbajtja për ${days} ditë`;
-    color = 'bg-amber-100 border-amber-300 text-amber-700';
-    icon = <Clock className="w-5 h-5" />;
-  } else {
-    status = `Mirëmbajtja e ardhshme më ${date}`;
-    color = 'bg-green-100 border-green-300 text-green-700';
-    icon = <CheckCircle className="w-5 h-5" />;
-  }
-  
-  return (
-    <div className={`p-4 rounded-lg border ${color} flex items-center gap-3`}>
-      {icon}
-      <div>
-        <p className="font-medium">Mirëmbajtja e Planifikuar</p>
-        <p className="text-sm">{status}</p>
-      </div>
     </div>
   );
 };

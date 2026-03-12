@@ -50,6 +50,24 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 
 ## Changelog
 
+### v5.0 (Data: 2026-03-12)
+- **Nuovo Modulo: PAJISJET (Attrezzature)**:
+  - Pagina lista attrezzature con card informative e badge di stato
+  - Filtri per tipo e stato
+  - Pagina dettaglio con 3 tabs: Të Dhënat, Storiku, Riparimet
+  - Assegnazione attrezzatura a cantieri e operatori
+  - Storico assegnazioni
+  - Gestione riparazioni con costi
+  - API CRUD complete per attrezzature, assegnazioni, riparazioni
+  - Tipi: Vegël Elektrike, Instrument Matjeje, Shkallë/Skelë, Gjenerator, Vegël Dore, Tjetër
+  - Stati: I Disponueshëm, Në Kantier, Në Riparim, Jashtë Shërbimit
+  - Menu Sidebar: "Pajisjet" aggiunto nel gruppo Operativ
+
+- **Selettore Valuta EUR/LEK per tutti i costi**:
+  - Veicoli: Tagliandi, Sigurimi, Kolaudimi, Gjobat, Riparimet, Karburanti
+  - Attrezzature: Riparimet
+  - Dropdown con selezione EUR o LEK in tutti i form costi
+
 ### v4.9 (Data: 2026-03-12)
 - **Nuovo Modulo: AUTOMJETET (Veicoli)**:
   - Lista veicoli con card informative e badge di stato

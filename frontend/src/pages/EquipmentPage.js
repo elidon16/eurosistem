@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useLanguage } from '../contexts/LanguageContext';
-import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
+import { Card, CardContent } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
@@ -12,27 +12,25 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Textarea } from '../components/ui/textarea';
 import { toast } from 'sonner';
 import { 
-  Plus, Search, Edit, Trash2, Wrench, MapPin, Euro,
-  AlertTriangle, CheckCircle, Package, Building2
+  Plus, Search, Edit, Trash2, MapPin, Euro, Package, Building2
 } from 'lucide-react';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
-const EQUIPMENT_CATEGORIES = [
-  'Vegla Elektrike',
-  'Vegla Manuale',
-  'Matës & Diagnostikë',
-  'Shkallë & Platformë',
-  'Siguria',
-  'Pajisje të Tjera'
+const EQUIPMENT_TYPES = [
+  { value: 'utensile_elettrico', label: 'Vegël Elektrike' },
+  { value: 'strumento_misura', label: 'Instrument Matjeje' },
+  { value: 'scala_ponteggio', label: 'Shkallë/Skelë' },
+  { value: 'generatore', label: 'Gjenerator' },
+  { value: 'utensile_manuale', label: 'Vegël Dore' },
+  { value: 'altro', label: 'Tjetër' }
 ];
 
 const EQUIPMENT_STATUS = {
   disponibile: { label: 'I Disponueshëm', color: 'bg-green-100 text-green-700' },
-  in_uso: { label: 'Në Përdorim', color: 'bg-blue-100 text-blue-700' },
-  manutenzione: { label: 'Në Mirëmbajtje', color: 'bg-amber-100 text-amber-700' },
-  riparazione: { label: 'Në Riparim', color: 'bg-red-100 text-red-700' },
-  fuori_uso: { label: 'Jashtë Përdorimit', color: 'bg-slate-100 text-slate-500' }
+  in_cantiere: { label: 'Në Kantier', color: 'bg-blue-100 text-blue-700' },
+  in_riparazione: { label: 'Në Riparim', color: 'bg-amber-100 text-amber-700' },
+  fuori_servizio: { label: 'Jashtë Shërbimit', color: 'bg-slate-100 text-slate-500' }
 };
 
 const EquipmentPage = () => {
@@ -41,19 +39,18 @@ const EquipmentPage = () => {
   const [equipment, setEquipment] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
-  const [filterCategory, setFilterCategory] = useState('all');
+  const [filterType, setFilterType] = useState('all');
   const [filterStatus, setFilterStatus] = useState('all');
   const [showDialog, setShowDialog] = useState(false);
   const [editingEquipment, setEditingEquipment] = useState(null);
   const [form, setForm] = useState({
     nome: '',
-    categoria: '',
+    tipo: '',
     marca: '',
     modello: '',
-    numero_serie: '',
-    data_acquisto: '',
-    costo_acquisto: '',
-    prossima_manutenzione: '',
+    numero_seriale: '',
+    anno_acquisto: '',
+    valore_acquisto: '',
     note: ''
   });
 
@@ -76,8 +73,14 @@ const EquipmentPage = () => {
     e.preventDefault();
     try {
       const payload = {
-        ...form,
-        costo_acquisto: form.costo_acquisto ? parseFloat(form.costo_acquisto) : null
+        nome: form.nome,
+        tipo: form.tipo,
+        marca: form.marca || null,
+        modello: form.modello || null,
+        numero_seriale: form.numero_seriale || null,
+        anno_acquisto: form.anno_acquisto ? parseInt(form.anno_acquisto) : null,
+        valore_acquisto: form.valore_acquisto ? parseFloat(form.valore_acquisto) : null,
+        note: form.note || null
       };
 
       if (editingEquipment) {
@@ -92,7 +95,14 @@ const EquipmentPage = () => {
       resetForm();
       fetchEquipment();
     } catch (err) {
-      toast.error(err.response?.data?.detail || 'Gabim');
+      const detail = err.response?.data?.detail;
+      if (Array.isArray(detail)) {
+        toast.error(detail.map(d => d.msg).join(', '));
+      } else if (typeof detail === 'string') {
+        toast.error(detail);
+      } else {
+        toast.error('Gabim në ruajtje');
+      }
     }
   };
 
@@ -111,13 +121,12 @@ const EquipmentPage = () => {
     setEditingEquipment(eq);
     setForm({
       nome: eq.nome,
-      categoria: eq.categoria || '',
+      tipo: eq.tipo || '',
       marca: eq.marca || '',
       modello: eq.modello || '',
-      numero_serie: eq.numero_serie || '',
-      data_acquisto: eq.data_acquisto || '',
-      costo_acquisto: eq.costo_acquisto || '',
-      prossima_manutenzione: eq.prossima_manutenzione || '',
+      numero_seriale: eq.numero_seriale || '',
+      anno_acquisto: eq.anno_acquisto || '',
+      valore_acquisto: eq.valore_acquisto || '',
       note: eq.note || ''
     });
     setShowDialog(true);
@@ -127,13 +136,12 @@ const EquipmentPage = () => {
     setEditingEquipment(null);
     setForm({
       nome: '',
-      categoria: '',
+      tipo: '',
       marca: '',
       modello: '',
-      numero_serie: '',
-      data_acquisto: '',
-      costo_acquisto: '',
-      prossima_manutenzione: '',
+      numero_seriale: '',
+      anno_acquisto: '',
+      valore_acquisto: '',
       note: ''
     });
   };
@@ -141,23 +149,11 @@ const EquipmentPage = () => {
   const filteredEquipment = equipment.filter(eq => {
     const matchesSearch = eq.nome.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          (eq.marca && eq.marca.toLowerCase().includes(searchTerm.toLowerCase())) ||
-                         (eq.numero_serie && eq.numero_serie.toLowerCase().includes(searchTerm.toLowerCase()));
-    const matchesCategory = filterCategory === 'all' || eq.categoria === filterCategory;
+                         (eq.numero_seriale && eq.numero_seriale.toLowerCase().includes(searchTerm.toLowerCase()));
+    const matchesType = filterType === 'all' || eq.tipo === filterType;
     const matchesStatus = filterStatus === 'all' || eq.status === filterStatus;
-    return matchesSearch && matchesCategory && matchesStatus;
+    return matchesSearch && matchesType && matchesStatus;
   });
-
-  const getMaintenanceStatus = (eq) => {
-    if (!eq.prossima_manutenzione) return null;
-    const today = new Date();
-    const maint = new Date(eq.prossima_manutenzione);
-    const days = Math.ceil((maint - today) / (1000 * 60 * 60 * 24));
-    
-    if (days <= 0) return { severity: 'critical', days };
-    if (days <= 7) return { severity: 'high', days };
-    if (days <= 30) return { severity: 'warning', days };
-    return null;
-  };
 
   if (loading) {
     return (
@@ -207,15 +203,15 @@ const EquipmentPage = () => {
               
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label>Kategoria</Label>
-                  <Select value={form.categoria || 'none'} onValueChange={(v) => setForm(prev => ({ ...prev, categoria: v === 'none' ? '' : v }))}>
+                  <Label>Lloji *</Label>
+                  <Select value={form.tipo || 'none'} onValueChange={(v) => setForm(prev => ({ ...prev, tipo: v === 'none' ? '' : v }))}>
                     <SelectTrigger>
-                      <SelectValue placeholder="Zgjidh..." />
+                      <SelectValue placeholder="Zgjidh llojin..." />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">Pa kategori</SelectItem>
-                      {EQUIPMENT_CATEGORIES.map(cat => (
-                        <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                      <SelectItem value="none">Zgjidh...</SelectItem>
+                      {EQUIPMENT_TYPES.map(t => (
+                        <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -242,8 +238,8 @@ const EquipmentPage = () => {
                 <div>
                   <Label>Nr. Serik</Label>
                   <Input
-                    value={form.numero_serie}
-                    onChange={(e) => setForm(prev => ({ ...prev, numero_serie: e.target.value }))}
+                    value={form.numero_seriale}
+                    onChange={(e) => setForm(prev => ({ ...prev, numero_seriale: e.target.value }))}
                     placeholder="SN123456"
                   />
                 </div>
@@ -251,32 +247,26 @@ const EquipmentPage = () => {
               
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label>Data e Blerjes</Label>
+                  <Label>Viti i Blerjes</Label>
                   <Input
-                    type="date"
-                    value={form.data_acquisto}
-                    onChange={(e) => setForm(prev => ({ ...prev, data_acquisto: e.target.value }))}
+                    type="number"
+                    min="1990"
+                    max="2030"
+                    value={form.anno_acquisto}
+                    onChange={(e) => setForm(prev => ({ ...prev, anno_acquisto: e.target.value }))}
+                    placeholder="2023"
                   />
                 </div>
                 <div>
-                  <Label>Çmimi i Blerjes (€)</Label>
+                  <Label>Vlera e Blerjes (€)</Label>
                   <Input
                     type="number"
                     step="0.01"
-                    value={form.costo_acquisto}
-                    onChange={(e) => setForm(prev => ({ ...prev, costo_acquisto: e.target.value }))}
+                    value={form.valore_acquisto}
+                    onChange={(e) => setForm(prev => ({ ...prev, valore_acquisto: e.target.value }))}
                     placeholder="150.00"
                   />
                 </div>
-              </div>
-              
-              <div>
-                <Label>Mirëmbajtja e Ardhshme</Label>
-                <Input
-                  type="date"
-                  value={form.prossima_manutenzione}
-                  onChange={(e) => setForm(prev => ({ ...prev, prossima_manutenzione: e.target.value }))}
-                />
               </div>
               
               <div>
@@ -314,14 +304,14 @@ const EquipmentPage = () => {
             data-testid="equipment-search"
           />
         </div>
-        <Select value={filterCategory} onValueChange={setFilterCategory}>
+        <Select value={filterType} onValueChange={setFilterType}>
           <SelectTrigger className="w-[180px]">
-            <SelectValue placeholder="Kategoria" />
+            <SelectValue placeholder="Lloji" />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Të gjitha</SelectItem>
-            {EQUIPMENT_CATEGORIES.map(cat => (
-              <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+            {EQUIPMENT_TYPES.map(t => (
+              <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -341,17 +331,13 @@ const EquipmentPage = () => {
       {/* Equipment Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {filteredEquipment.map((eq) => {
-          const maintStatus = getMaintenanceStatus(eq);
           const statusInfo = EQUIPMENT_STATUS[eq.status] || EQUIPMENT_STATUS.disponibile;
+          const typeInfo = EQUIPMENT_TYPES.find(t => t.value === eq.tipo);
           
           return (
             <Card 
               key={eq.id} 
-              className={`cursor-pointer hover:shadow-lg transition-shadow ${
-                maintStatus?.severity === 'critical' ? 'border-red-500 border-2' : 
-                maintStatus?.severity === 'high' ? 'border-orange-400 border' : 
-                maintStatus?.severity === 'warning' ? 'border-amber-400 border' : ''
-              }`}
+              className="cursor-pointer hover:shadow-lg transition-shadow"
               onClick={() => navigate(`/equipment/${eq.id}`)}
               data-testid={`equipment-card-${eq.id}`}
             >
@@ -360,15 +346,13 @@ const EquipmentPage = () => {
                   <div className="flex items-center gap-3">
                     <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${
                       eq.status === 'disponibile' ? 'bg-green-100' : 
-                      eq.status === 'in_uso' ? 'bg-blue-100' : 
-                      eq.status === 'manutenzione' ? 'bg-amber-100' :
-                      eq.status === 'riparazione' ? 'bg-red-100' : 'bg-slate-100'
+                      eq.status === 'in_cantiere' ? 'bg-blue-100' : 
+                      eq.status === 'in_riparazione' ? 'bg-amber-100' : 'bg-slate-100'
                     }`}>
                       <Package className={`w-6 h-6 ${
                         eq.status === 'disponibile' ? 'text-green-600' : 
-                        eq.status === 'in_uso' ? 'text-blue-600' : 
-                        eq.status === 'manutenzione' ? 'text-amber-600' :
-                        eq.status === 'riparazione' ? 'text-red-600' : 'text-slate-400'
+                        eq.status === 'in_cantiere' ? 'text-blue-600' : 
+                        eq.status === 'in_riparazione' ? 'text-amber-600' : 'text-slate-400'
                       }`} />
                     </div>
                     <div>
@@ -386,38 +370,22 @@ const EquipmentPage = () => {
                   </Badge>
                 </div>
                 
-                {/* Category */}
-                {eq.categoria && (
+                {/* Type Badge */}
+                {typeInfo && (
                   <div className="mt-2">
                     <Badge variant="outline" className="text-xs">
-                      {eq.categoria}
+                      {typeInfo.label}
                     </Badge>
                   </div>
                 )}
                 
-                {/* Maintenance Warning */}
-                {maintStatus && (
-                  <div className={`mt-3 flex items-center gap-2 text-xs ${
-                    maintStatus.severity === 'critical' ? 'text-red-600' : 
-                    maintStatus.severity === 'high' ? 'text-orange-600' : 'text-amber-600'
-                  }`}>
-                    <AlertTriangle className="w-3 h-3" />
-                    <span>
-                      {maintStatus.days <= 0 
-                        ? `Mirëmbajtja e vonuar ${Math.abs(maintStatus.days)} ditë`
-                        : `Mirëmbajtja për ${maintStatus.days} ditë`
-                      }
-                    </span>
-                  </div>
-                )}
-                
-                {/* Location & Cost Info */}
+                {/* Location Info */}
                 <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between text-sm text-slate-500">
                   <div className="flex items-center gap-1">
-                    {eq.cantiere_nome ? (
+                    {eq.cantiere_attuale ? (
                       <>
                         <Building2 className="w-3 h-3" />
-                        <span className="truncate max-w-[120px]">{eq.cantiere_nome}</span>
+                        <span className="truncate max-w-[120px]">Në Kantier</span>
                       </>
                     ) : (
                       <>
@@ -426,10 +394,12 @@ const EquipmentPage = () => {
                       </>
                     )}
                   </div>
-                  <div className="flex items-center gap-1">
-                    <Euro className="w-3 h-3" />
-                    <span>€{(eq.totale_costi || 0).toLocaleString()}</span>
-                  </div>
+                  {eq.valore_acquisto && (
+                    <div className="flex items-center gap-1">
+                      <Euro className="w-3 h-3" />
+                      <span>€{eq.valore_acquisto.toLocaleString()}</span>
+                    </div>
+                  )}
                 </div>
                 
                 {/* Actions */}
