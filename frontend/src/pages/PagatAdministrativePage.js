@@ -270,7 +270,7 @@ const PagatAdministrativePage = () => {
                         {paga.user_name}
                       </p>
                       <p className={`text-sm ${isDark ? 'text-ios-dark-text-secondary' : 'text-ios-text-secondary'}`}>
-                        {paga.ruolo_admin || 'Administrativ'}
+                        {paga.ruolo_admin}
                       </p>
                       {paga.data_pagamento && (
                         <p className="text-xs text-ios-green flex items-center gap-1 mt-1">

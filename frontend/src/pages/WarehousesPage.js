@@ -86,11 +86,11 @@ const WarehousesPage = () => {
     if (magazzino) {
       setEditingMagazzino(magazzino);
       setFormData({
-        name: magazzino.name || '',
-        address: magazzino.address || '',
-        city: magazzino.city || '',
+        name: magazzino.name,
+        address: magazzino.address,
+        city: magazzino.city,
         responsabili_ids: magazzino.responsabili_ids || [],
-        notes: magazzino.notes || ''
+        notes: magazzino.notes
       });
     } else {
       resetForm();
@@ -102,17 +102,17 @@ const WarehousesPage = () => {
     e.preventDefault();
     
     if (!formData.name.trim() || !formData.city.trim()) {
-      toast.error(t('required_fields') || 'Compila i campi obbligatori');
+      toast.error(t('required_fields') );
       return;
     }
     
     try {
       if (editingMagazzino) {
         await axios.put(`${API}/magazzini/${editingMagazzino.id}`, formData);
-        toast.success(t('warehouse_updated') || 'Magazzino aggiornato');
+        toast.success(t('warehouse_updated') );
       } else {
         await axios.post(`${API}/magazzini`, formData);
-        toast.success(t('warehouse_created') || 'Magazzino creato');
+        toast.success(t('warehouse_created') );
       }
       fetchData();
       setShowDialog(false);
@@ -123,11 +123,11 @@ const WarehousesPage = () => {
   };
 
   const handleDelete = async (magazzino) => {
-    if (!window.confirm(t('confirm_delete') || 'Confermi l\'eliminazione?')) return;
+    if (!window.confirm(t('confirm_delete'))) return;
     
     try {
       await axios.delete(`${API}/magazzini/${magazzino.id}`);
-      toast.success(t('warehouse_deleted') || 'Magazzino eliminato');
+      toast.success(t('warehouse_deleted') );
       fetchData();
     } catch (err) {
       toast.error(err.response?.data?.detail || t('error'));
@@ -163,13 +163,13 @@ const WarehousesPage = () => {
     e.preventDefault();
     
     if (!transferData.destination_id || transferData.quantity <= 0) {
-      toast.error(t('invalid_data') || 'Dati non validi');
+      toast.error(t('invalid_data') );
       return;
     }
     
     try {
       await axios.post(`${API}/stock/transfer`, transferData);
-      toast.success(t('transfer_completed') || 'Trasferimento completato');
+      toast.success(t('transfer_completed') );
       setShowTransferDialog(false);
       // Refresh stock
       handleViewStock(selectedMagazzino);
@@ -206,10 +206,10 @@ const WarehousesPage = () => {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
-            {t('warehouses') || 'Magazzini'}
+            {t('warehouses') }
           </h1>
           <p className="text-slate-600 dark:text-slate-400">
-            {t('manage_warehouses') || 'Gestisci i magazzini e lo stock'}
+            {t('manage_warehouses') }
           </p>
         </div>
         
@@ -217,37 +217,37 @@ const WarehousesPage = () => {
           <DialogTrigger asChild>
             <Button onClick={() => handleOpenDialog()} data-testid="add-warehouse-btn">
               <Plus className="w-4 h-4 mr-2" />
-              {t('add_warehouse') || 'Nuovo Magazzino'}
+              {t('add_warehouse') }
             </Button>
           </DialogTrigger>
           <DialogContent className="max-w-lg">
             <DialogHeader>
               <DialogTitle>
-                {editingMagazzino ? (t('edit_warehouse') || 'Modifica Magazzino') : (t('add_warehouse') || 'Nuovo Magazzino')}
+                {editingMagazzino ? t('edit_warehouse') : t('add_warehouse')}
               </DialogTitle>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <Label>{t('name') || 'Nome'} *</Label>
+                <Label>{t('name')} *</Label>
                 <Input
                   value={formData.name}
                   onChange={(e) => setFormData({...formData, name: e.target.value})}
-                  placeholder="Nome magazzino"
+                  placeholder="Emri i magazinës"
                   data-testid="warehouse-name-input"
                 />
               </div>
               
               <div>
-                <Label>{t('address') || 'Indirizzo'}</Label>
+                <Label>{t('address') }</Label>
                 <Input
                   value={formData.address}
                   onChange={(e) => setFormData({...formData, address: e.target.value})}
-                  placeholder="Via, numero civico"
+                  placeholder="Rruga, nr."
                 />
               </div>
               
               <div>
-                <Label>{t('city') || 'Città'} *</Label>
+                <Label>{t('city') } *</Label>
                 <Input
                   value={formData.city}
                   onChange={(e) => setFormData({...formData, city: e.target.value})}
@@ -257,7 +257,7 @@ const WarehousesPage = () => {
               </div>
               
               <div>
-                <Label>{t('responsabili') || 'Responsabili'}</Label>
+                <Label>{t('responsabili') }</Label>
                 <Select
                   isMulti
                   options={responsabiliOptions}
@@ -266,28 +266,28 @@ const WarehousesPage = () => {
                     ...formData, 
                     responsabili_ids: selected ? selected.map(s => s.value) : []
                   })}
-                  placeholder={t('select_responsabili') || 'Seleziona responsabili...'}
+                  placeholder={t('select_responsabili') }
                   className="react-select-container"
                   classNamePrefix="react-select"
                 />
               </div>
               
               <div>
-                <Label>{t('notes') || 'Note'}</Label>
+                <Label>{t('notes') }</Label>
                 <Textarea
                   value={formData.notes}
                   onChange={(e) => setFormData({...formData, notes: e.target.value})}
-                  placeholder="Note aggiuntive..."
+                  placeholder="Shënime shtesë..."
                   rows={2}
                 />
               </div>
               
               <div className="flex justify-end gap-2 pt-4">
                 <Button type="button" variant="outline" onClick={() => setShowDialog(false)}>
-                  {t('cancel') || 'Annulla'}
+                  {t('cancel') }
                 </Button>
                 <Button type="submit" data-testid="save-warehouse-btn">
-                  {t('save') || 'Salva'}
+                  {t('save') }
                 </Button>
               </div>
             </form>
@@ -299,7 +299,7 @@ const WarehousesPage = () => {
       <div className="relative max-w-md">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
         <Input
-          placeholder={t('search') || 'Cerca...'}
+          placeholder={t('search') }
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           className="pl-10"
@@ -312,7 +312,7 @@ const WarehousesPage = () => {
         <Card>
           <CardContent className="py-12 text-center">
             <Warehouse className="w-12 h-12 mx-auto text-slate-300 mb-4" />
-            <p className="text-slate-500">{t('no_warehouses') || 'Nessun magazzino trovato'}</p>
+            <p className="text-slate-500">{t('no_warehouses') }</p>
           </CardContent>
         </Card>
       ) : (
@@ -373,7 +373,7 @@ const WarehousesPage = () => {
                   data-testid={`view-stock-${magazzino.id}`}
                 >
                   <Package className="w-4 h-4 mr-2" />
-                  {t('view_stock') || 'Visualizza Stock'}
+                  {t('view_stock') }
                 </Button>
               </CardContent>
             </Card>
@@ -410,7 +410,7 @@ const WarehousesPage = () => {
                       onClick={() => handleOpenTransfer(selectedMagazzino, item)}
                     >
                       <ArrowRight className="w-4 h-4 mr-1" />
-                      {t('transfer') || 'Trasferisci'}
+                      {t('transfer') }
                     </Button>
                   </div>
                 ))}
@@ -418,7 +418,7 @@ const WarehousesPage = () => {
             ) : (
               <div className="py-8 text-center text-slate-500">
                 <Package className="w-12 h-12 mx-auto mb-4 text-slate-300" />
-                {t('no_stock') || 'Nessun articolo in stock'}
+                {t('no_stock') }
               </div>
             )}
           </ScrollArea>
@@ -430,17 +430,17 @@ const WarehousesPage = () => {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {t('transfer_stock') || 'Trasferisci Stock'}
+              {t('transfer_stock') }
             </DialogTitle>
           </DialogHeader>
           <form onSubmit={handleTransfer} className="space-y-4">
             <div>
-              <Label>{t('item') || 'Articolo'}</Label>
+              <Label>{t('item') }</Label>
               <Input value={transferData.item_description} disabled />
             </div>
             
             <div>
-              <Label>{t('quantity') || 'Quantità'}</Label>
+              <Label>{t('quantity') }</Label>
               <Input
                 type="number"
                 min="1"
@@ -451,7 +451,7 @@ const WarehousesPage = () => {
             </div>
             
             <div>
-              <Label>{t('destination_type') || 'Tipo Destinazione'}</Label>
+              <Label>{t('destination_type') }</Label>
               <div className="flex gap-2 mt-1">
                 <Button
                   type="button"
@@ -460,7 +460,7 @@ const WarehousesPage = () => {
                   onClick={() => setTransferData({...transferData, destination_type: 'cantiere', destination_id: ''})}
                 >
                   <Building2 className="w-4 h-4 mr-1" />
-                  {t('cantiere') || 'Cantiere'}
+                  {t('cantiere') }
                 </Button>
                 <Button
                   type="button"
@@ -469,18 +469,18 @@ const WarehousesPage = () => {
                   onClick={() => setTransferData({...transferData, destination_type: 'magazzino', destination_id: ''})}
                 >
                   <Warehouse className="w-4 h-4 mr-1" />
-                  {t('warehouse') || 'Magazzino'}
+                  {t('warehouse') }
                 </Button>
               </div>
             </div>
             
             <div>
-              <Label>{t('destination') || 'Destinazione'}</Label>
+              <Label>{t('destination') }</Label>
               <Select
                 options={destinationOptions}
                 value={destinationOptions.find(o => o.value === transferData.destination_id)}
-                onChange={(selected) => setTransferData({...transferData, destination_id: selected?.value || ''})}
-                placeholder={t('select_destination') || 'Seleziona destinazione...'}
+                onChange={(selected) => setTransferData({...transferData, destination_id: selected?.value})}
+                placeholder={t('select_destination') }
                 className="react-select-container"
                 classNamePrefix="react-select"
               />
@@ -488,10 +488,10 @@ const WarehousesPage = () => {
             
             <div className="flex justify-end gap-2 pt-4">
               <Button type="button" variant="outline" onClick={() => setShowTransferDialog(false)}>
-                {t('cancel') || 'Annulla'}
+                {t('cancel') }
               </Button>
               <Button type="submit" data-testid="confirm-transfer-btn">
-                {t('confirm_transfer') || 'Conferma Trasferimento'}
+                {t('confirm_transfer') }
               </Button>
             </div>
           </form>

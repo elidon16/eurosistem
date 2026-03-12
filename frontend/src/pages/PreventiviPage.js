@@ -120,17 +120,17 @@ const PreventiviPage = () => {
         ...formData,
         client_id: client.id,
         client_name: client.name,
-        client_address: client.address || '',
-        client_vat: client.vat || '',
-        client_phone: client.phone || '',
-        client_email: client.email || ''
+        client_address: client.address,
+        client_vat: client.vat,
+        client_phone: client.phone,
+        client_email: client.email
       });
     }
   };
 
   const createNewClient = async () => {
     if (!newClientData.name) {
-      toast.error(t('client_name_required') || 'Nome cliente obbligatorio');
+      toast.error(t('client_name_required'));
       return;
     }
 
@@ -144,15 +144,15 @@ const PreventiviPage = () => {
         ...formData,
         client_id: newClient.id,
         client_name: newClient.name,
-        client_address: newClient.address || '',
-        client_vat: newClient.vat || '',
-        client_phone: newClient.phone || '',
-        client_email: newClient.email || ''
+        client_address: newClient.address,
+        client_vat: newClient.vat,
+        client_phone: newClient.phone,
+        client_email: newClient.email
       });
       
       setShowNewClientDialog(false);
       setNewClientData({ name: '', address: '', city: '', vat: '', phone: '', email: '', contact_person: '' });
-      toast.success(t('client_created') || 'Cliente creato');
+      toast.success(t('client_created'));
     } catch (err) {
       toast.error(err.response?.data?.detail || t('error'));
     }
@@ -192,12 +192,12 @@ const PreventiviPage = () => {
     e.preventDefault();
     
     if (!formData.client_name) {
-      toast.error(t('select_client') || 'Seleziona un cliente');
+      toast.error(t('select_client'));
       return;
     }
 
     if (!formData.title) {
-      toast.error(t('title_required') || 'Titolo obbligatorio');
+      toast.error(t('title_required'));
       return;
     }
 
@@ -212,7 +212,7 @@ const PreventiviPage = () => {
       };
 
       await axios.post(`${API}/preventivi`, payload);
-      toast.success(t('preventivo_created') || 'Preventivo creato');
+      toast.success(t('preventivo_created'));
       setShowNewDialog(false);
       resetForm();
       fetchData();
@@ -222,13 +222,13 @@ const PreventiviPage = () => {
   };
 
   const handleApprove = async (preventivo) => {
-    if (!window.confirm(t('confirm_approve_preventivo') || 'Approvare questo preventivo? Verrà creato automaticamente un cantiere.')) {
+    if (!window.confirm(t('confirm_approve_preventivo'))) {
       return;
     }
 
     try {
       const res = await axios.put(`${API}/preventivi/${preventivo.id}/approve`);
-      toast.success(`${t('preventivo_approved') || 'Preventivo approvato'}! ${t('cantiere_created') || 'Cantiere creato'}: ${res.data.cantiere_name}`);
+      toast.success(`${t('preventivo_approved')}! ${t('cantiere_created')}: ${res.data.cantiere_name}`);
       fetchData();
       
       // Navigate to the new cantiere
@@ -241,13 +241,13 @@ const PreventiviPage = () => {
   };
 
   const handleReject = async (preventivo) => {
-    if (!window.confirm(t('confirm_reject_preventivo') || 'Respingere questo preventivo?')) {
+    if (!window.confirm(t('confirm_reject_preventivo'))) {
       return;
     }
 
     try {
       await axios.put(`${API}/preventivi/${preventivo.id}/reject`);
-      toast.success(t('preventivo_rejected') || 'Preventivo respinto');
+      toast.success(t('preventivo_rejected'));
       fetchData();
     } catch (err) {
       toast.error(err.response?.data?.detail || t('error'));
@@ -255,11 +255,11 @@ const PreventiviPage = () => {
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm(t('confirm_delete') || 'Confermi eliminazione?')) return;
+    if (!window.confirm(t('confirm_delete'))) return;
     
     try {
       await axios.delete(`${API}/preventivi/${id}`);
-      toast.success(t('deleted') || 'Eliminato');
+      toast.success(t('deleted'));
       fetchData();
       setShowViewDialog(false);
     } catch (err) {
@@ -270,11 +270,11 @@ const PreventiviPage = () => {
   const getStatusBadge = (status) => {
     switch (status) {
       case 'approved':
-        return <Badge className="bg-green-500"><CheckCircle className="w-3 h-3 mr-1" />{t('approved') || 'Approvato'}</Badge>;
+        return <Badge className="bg-green-500"><CheckCircle className="w-3 h-3 mr-1" />{t('approved')}</Badge>;
       case 'rejected':
-        return <Badge className="bg-red-500"><XCircle className="w-3 h-3 mr-1" />{t('rejected') || 'Respinto'}</Badge>;
+        return <Badge className="bg-red-500"><XCircle className="w-3 h-3 mr-1" />{t('rejected')}</Badge>;
       default:
-        return <Badge className="bg-amber-500"><Clock className="w-3 h-3 mr-1" />{t('pending') || 'In Attesa'}</Badge>;
+        return <Badge className="bg-amber-500"><Clock className="w-3 h-3 mr-1" />{t('pending')}</Badge>;
     }
   };
 
@@ -299,19 +299,19 @@ const PreventiviPage = () => {
         setAiGeneratedPreventivo(res.data.preventivo);
         setAiMessages(prev => [...prev, { 
           role: 'assistant', 
-          content: `✅ Preventivo generato!\n\n**${res.data.preventivo.title}**\n${res.data.preventivo.items?.length || 0} voci • Totale: €${res.data.preventivo.total?.toFixed(2)}\n\n${res.data.preventivo.ai_reasoning || ''}\n\nPuoi modificare il preventivo o chiedermi di cambiare qualcosa.`
+          content: `✅ Preventivo generato!\n\n**${res.data.preventivo.title}**\n${res.data.preventivo.items?.length || 0} voci • Totale: €${res.data.preventivo.total?.toFixed(2)}\n\n${res.data.preventivo.ai_reasoning}\n\nPuoi modificare il preventivo o chiedermi di cambiare qualcosa.`
         }]);
       } else {
         setAiMessages(prev => [...prev, { 
           role: 'assistant', 
-          content: `❌ ${res.data.error || 'Gabim në gjenerim. Provo përsëri me më shumë detaje.'}`
+          content: `❌ ${res.data.error}`
         }]);
       }
     } catch (err) {
       console.error('AI Error:', err);
       setAiMessages(prev => [...prev, { 
         role: 'assistant', 
-        content: `❌ Errore: ${err.response?.data?.detail || 'Nuk mund të gjenerohet preventivi'}`
+        content: `❌ Gabim: ${err.response?.data?.detail}`
       }]);
     } finally {
       setAiLoading(false);
@@ -323,16 +323,16 @@ const PreventiviPage = () => {
     
     setFormData({
       ...formData,
-      title: aiGeneratedPreventivo.title || '',
-      description: aiGeneratedPreventivo.description || '',
-      notes: aiGeneratedPreventivo.notes || '',
+      title: aiGeneratedPreventivo.title,
+      description: aiGeneratedPreventivo.description,
+      notes: aiGeneratedPreventivo.notes,
       items: aiGeneratedPreventivo.items?.map(item => ({
-        description: item.description || '',
+        description: item.description,
         quantity: item.quantity || 1,
         unit_price: item.unit_price || 0,
-        unit: item.unit || 'pz',
-        code: item.code || '',
-        item_type: item.item_type || 'FV'
+        unit: item.unit,
+        code: item.code,
+        item_type: item.item_type
       })) || [{ description: '', quantity: 1, unit_price: 0, unit: 'pz', code: '', item_type: 'FV' }]
     });
     
@@ -374,9 +374,9 @@ const PreventiviPage = () => {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-manrope font-bold text-slate-900 dark:text-white">
-            {t('preventivi') || 'Preventivi'}
+            {t('preventivi')}
           </h1>
-          <p className="text-slate-500">{preventivi.length} {t('total') || 'totali'}</p>
+          <p className="text-slate-500">{preventivi.length} {t('total')}</p>
         </div>
         {canEditFinances && (
           <div className="flex gap-2">
@@ -386,11 +386,11 @@ const PreventiviPage = () => {
               data-testid="ai-generate-btn"
             >
               <Sparkles className="w-4 h-4 mr-2" />
-              {t('generate_with_ai') || 'Genera con IA'}
+              {t('generate_with_ai')}
             </Button>
             <Button onClick={() => setShowNewDialog(true)} className="bg-brand-orange hover:bg-brand-orange/90" data-testid="new-preventivo-btn">
               <Plus className="w-4 h-4 mr-2" />
-              {t('new_preventivo') || 'Nuovo Preventivo'}
+              {t('new_preventivo')}
             </Button>
           </div>
         )}
@@ -401,7 +401,7 @@ const PreventiviPage = () => {
         <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <Input
-            placeholder={t('search') || 'Cerca...'}
+            placeholder={t('search')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-10"
@@ -409,13 +409,13 @@ const PreventiviPage = () => {
         </div>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
           <SelectTrigger className="w-[180px]">
-            <SelectValue placeholder={t('status') || 'Stato'} />
+            <SelectValue placeholder={t('status')} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">{t('all') || 'Tutti'}</SelectItem>
-            <SelectItem value="pending">{t('pending') || 'In Attesa'}</SelectItem>
-            <SelectItem value="approved">{t('approved') || 'Approvati'}</SelectItem>
-            <SelectItem value="rejected">{t('rejected') || 'Respinti'}</SelectItem>
+            <SelectItem value="all">{t('all')}</SelectItem>
+            <SelectItem value="pending">{t('pending')}</SelectItem>
+            <SelectItem value="approved">{t('approved')}</SelectItem>
+            <SelectItem value="rejected">{t('rejected')}</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -424,25 +424,25 @@ const PreventiviPage = () => {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card className="bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-900/20 dark:to-blue-800/20 border-blue-200">
           <CardContent className="p-4 text-center">
-            <p className="text-sm text-blue-600">{t('total_preventivi') || 'Totale Preventivi'}</p>
+            <p className="text-sm text-blue-600">{t('total_preventivi')}</p>
             <p className="text-3xl font-bold text-blue-700">{preventivi.length}</p>
           </CardContent>
         </Card>
         <Card className="bg-gradient-to-br from-amber-50 to-amber-100 dark:from-amber-900/20 dark:to-amber-800/20 border-amber-200">
           <CardContent className="p-4 text-center">
-            <p className="text-sm text-amber-600">{t('pending') || 'In Attesa'}</p>
+            <p className="text-sm text-amber-600">{t('pending')}</p>
             <p className="text-3xl font-bold text-amber-700">{preventivi.filter(p => p.status === 'pending').length}</p>
           </CardContent>
         </Card>
         <Card className="bg-gradient-to-br from-green-50 to-green-100 dark:from-green-900/20 dark:to-green-800/20 border-green-200">
           <CardContent className="p-4 text-center">
-            <p className="text-sm text-green-600">{t('approved') || 'Approvati'}</p>
+            <p className="text-sm text-green-600">{t('approved')}</p>
             <p className="text-3xl font-bold text-green-700">{preventivi.filter(p => p.status === 'approved').length}</p>
           </CardContent>
         </Card>
         <Card className="bg-gradient-to-br from-red-50 to-red-100 dark:from-red-900/20 dark:to-red-800/20 border-red-200">
           <CardContent className="p-4 text-center">
-            <p className="text-sm text-red-600">{t('rejected') || 'Respinti'}</p>
+            <p className="text-sm text-red-600">{t('rejected')}</p>
             <p className="text-3xl font-bold text-red-700">{preventivi.filter(p => p.status === 'rejected').length}</p>
           </CardContent>
         </Card>
@@ -454,7 +454,7 @@ const PreventiviPage = () => {
           <Card>
             <CardContent className="p-12 text-center">
               <FileText className="w-16 h-16 mx-auto text-slate-300 mb-4" />
-              <p className="text-slate-500">{t('no_preventivi') || 'Nessun preventivo'}</p>
+              <p className="text-slate-500">{t('no_preventivi')}</p>
             </CardContent>
           </Card>
         ) : (
@@ -500,7 +500,7 @@ const PreventiviPage = () => {
                         €{preventivo.total?.toFixed(2)}
                       </p>
                       <p className="text-xs text-slate-400">
-                        {t('valid_until') || 'Valido fino'}: {new Date(new Date(preventivo.created_at).getTime() + (preventivo.validity_days || 30) * 24 * 60 * 60 * 1000).toLocaleDateString()}
+                        {t('valid_until')}: {new Date(new Date(preventivo.created_at).getTime() + (preventivo.validity_days || 30) * 24 * 60 * 60 * 1000).toLocaleDateString()}
                       </p>
                     </div>
                     
@@ -536,7 +536,7 @@ const PreventiviPage = () => {
                         }}
                       >
                         <Building2 className="w-4 h-4 mr-1" />
-                        {t('view_cantiere') || 'Vai al Cantiere'}
+                        {t('view_cantiere')}
                       </Button>
                     )}
                   </div>
@@ -553,7 +553,7 @@ const PreventiviPage = () => {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <FileText className="w-5 h-5 text-brand-orange" />
-              {t('new_preventivo') || 'Nuovo Preventivo'}
+              {t('new_preventivo')}
             </DialogTitle>
           </DialogHeader>
 
@@ -561,19 +561,19 @@ const PreventiviPage = () => {
             {/* Client Selection */}
             <div className="grid grid-cols-2 gap-4">
               <div className="col-span-2">
-                <Label>{t('select_client') || 'Seleziona Cliente'} *</Label>
+                <Label>{t('select_client')} *</Label>
                 <Select 
                   value={formData.client_id} 
                   onValueChange={handleClientSelect}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder={t('select_client') || 'Seleziona cliente...'} />
+                    <SelectValue placeholder={t('select_client')} />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="new">
                       <div className="flex items-center gap-2 text-brand-orange">
                         <UserPlus className="w-4 h-4" />
-                        {t('new_client') || 'Nuovo Cliente'}
+                        {t('new_client')}
                       </div>
                     </SelectItem>
                     {clienti.map(client => (
@@ -598,25 +598,25 @@ const PreventiviPage = () => {
             {/* Preventivo Details */}
             <div className="grid grid-cols-2 gap-4">
               <div className="col-span-2">
-                <Label>{t('title') || 'Titolo'} *</Label>
+                <Label>{t('title')} *</Label>
                 <Input
                   value={formData.title}
                   onChange={(e) => setFormData({...formData, title: e.target.value})}
-                  placeholder={t('preventivo_title_placeholder') || 'es. Impianto elettrico appartamento'}
+                  placeholder={t('preventivo_title_placeholder')}
                   required
                 />
               </div>
               <div className="col-span-2">
-                <Label>{t('description') || 'Descrizione'}</Label>
+                <Label>{t('description')}</Label>
                 <Textarea
                   value={formData.description}
                   onChange={(e) => setFormData({...formData, description: e.target.value})}
-                  placeholder={t('preventivo_description_placeholder') || 'Descrizione dettagliata del lavoro...'}
+                  placeholder={t('preventivo_description_placeholder')}
                   rows={2}
                 />
               </div>
               <div>
-                <Label>{t('validity_days') || 'Validità (giorni)'}</Label>
+                <Label>{t('validity_days')}</Label>
                 <Input
                   type="number"
                   value={formData.validity_days}
@@ -624,7 +624,7 @@ const PreventiviPage = () => {
                 />
               </div>
               <div>
-                <Label>{t('iva_rate') || 'Aliquota IVA (%)'}</Label>
+                <Label>{t('iva_rate')}</Label>
                 <Select
                   value={String(formData.tax_rate || 20)}
                   onValueChange={(value) => setFormData({...formData, tax_rate: parseInt(value)})}
@@ -646,10 +646,10 @@ const PreventiviPage = () => {
             {/* Items */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <Label className="text-lg">{t('items') || 'Voci Preventivo'}</Label>
+                <Label className="text-lg">{t('items')}</Label>
                 <Button type="button" variant="outline" size="sm" onClick={addItem}>
                   <Plus className="w-4 h-4 mr-1" />
-                  {t('add_item') || 'Aggiungi Voce'}
+                  {t('add_item')}
                 </Button>
               </div>
 
@@ -659,7 +659,7 @@ const PreventiviPage = () => {
                   <div className="col-span-1">
                     <Label className="text-xs">FV/V</Label>
                     <Select
-                      value={item.item_type || 'FV'}
+                      value={item.item_type}
                       onValueChange={(value) => updateItem(index, 'item_type', value)}
                     >
                       <SelectTrigger className="h-10">
@@ -673,16 +673,16 @@ const PreventiviPage = () => {
                   </div>
                   {/* Code */}
                   <div className="col-span-2">
-                    <Label className="text-xs">{t('code') || 'Codice'}</Label>
+                    <Label className="text-xs">{t('code')}</Label>
                     <Input
-                      value={item.code || ''}
+                      value={item.code}
                       onChange={(e) => updateItem(index, 'code', e.target.value)}
                       placeholder="Cod."
                     />
                   </div>
                   {/* Description */}
                   <div className="col-span-3">
-                    <Label className="text-xs">{t('description') || 'Descrizione'}</Label>
+                    <Label className="text-xs">{t('description')}</Label>
                     <Input
                       value={item.description}
                       onChange={(e) => updateItem(index, 'description', e.target.value)}
@@ -691,7 +691,7 @@ const PreventiviPage = () => {
                   </div>
                   {/* Quantity */}
                   <div className="col-span-2">
-                    <Label className="text-xs">{t('quantity') || 'Qtà'}</Label>
+                    <Label className="text-xs">{t('quantity')}</Label>
                     <Input
                       type="number"
                       value={item.quantity}
@@ -700,7 +700,7 @@ const PreventiviPage = () => {
                   </div>
                   {/* Unit Price */}
                   <div className="col-span-2">
-                    <Label className="text-xs">{t('unit_price') || 'Prezzo'}</Label>
+                    <Label className="text-xs">{t('unit_price')}</Label>
                     <Input
                       type="number"
                       step="0.01"
@@ -710,7 +710,7 @@ const PreventiviPage = () => {
                   </div>
                   {/* Total */}
                   <div className="col-span-1">
-                    <Label className="text-xs">{t('total') || 'Tot.'}</Label>
+                    <Label className="text-xs">{t('total')}</Label>
                     <div className="h-10 flex items-center font-mono text-sm">
                       €{(item.quantity * item.unit_price).toFixed(2)}
                     </div>
@@ -728,26 +728,26 @@ const PreventiviPage = () => {
             {/* Totals */}
             <div className="border-t pt-4 space-y-2">
               <div className="flex justify-between">
-                <span>{t('subtotal') || 'Imponibile'}</span>
+                <span>{t('subtotal')}</span>
                 <span className="font-mono">€{totals.subtotal.toFixed(2)}</span>
               </div>
               <div className="flex justify-between">
-                <span>{t('iva') || 'IVA'} ({totals.taxRate}%)</span>
+                <span>{t('iva')} ({totals.taxRate}%)</span>
                 <span className="font-mono">€{totals.iva.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-xl font-bold border-t pt-2">
-                <span>{t('total') || 'Totale'}</span>
+                <span>{t('total')}</span>
                 <span className="font-mono text-brand-orange">€{totals.total.toFixed(2)}</span>
               </div>
             </div>
 
             {/* Notes */}
             <div>
-              <Label>{t('notes') || 'Note'}</Label>
+              <Label>{t('notes')}</Label>
               <Textarea
                 value={formData.notes}
                 onChange={(e) => setFormData({...formData, notes: e.target.value})}
-                placeholder={t('preventivo_notes_placeholder') || 'Condizioni, termini di pagamento...'}
+                placeholder={t('preventivo_notes_placeholder')}
                 rows={2}
               />
             </div>
@@ -755,11 +755,11 @@ const PreventiviPage = () => {
             {/* Actions */}
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={() => setShowNewDialog(false)}>
-                {t('cancel') || 'Annulla'}
+                {t('cancel')}
               </Button>
               <Button type="submit" className="bg-brand-orange hover:bg-brand-orange/90">
                 <FileText className="w-4 h-4 mr-2" />
-                {t('create_preventivo') || 'Crea Preventivo'}
+                {t('create_preventivo')}
               </Button>
             </div>
           </form>
@@ -772,49 +772,49 @@ const PreventiviPage = () => {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <UserPlus className="w-5 h-5 text-brand-orange" />
-              {t('new_client') || 'Nuovo Cliente'}
+              {t('new_client')}
             </DialogTitle>
           </DialogHeader>
 
           <div className="space-y-4">
             <div>
-              <Label>{t('name') || 'Nome'} *</Label>
+              <Label>{t('name')} *</Label>
               <Input
                 value={newClientData.name}
                 onChange={(e) => setNewClientData({...newClientData, name: e.target.value})}
-                placeholder={t('client_name_placeholder') || 'Nome o ragione sociale'}
+                placeholder={t('client_name_placeholder')}
               />
             </div>
             <div>
-              <Label>{t('address') || 'Indirizzo'}</Label>
+              <Label>{t('address')}</Label>
               <Input
                 value={newClientData.address}
                 onChange={(e) => setNewClientData({...newClientData, address: e.target.value})}
               />
             </div>
             <div>
-              <Label>{t('city') || 'Città'}</Label>
+              <Label>{t('city')}</Label>
               <Input
                 value={newClientData.city}
                 onChange={(e) => setNewClientData({...newClientData, city: e.target.value})}
               />
             </div>
             <div>
-              <Label>{t('vat') || 'P.IVA / NIPT'}</Label>
+              <Label>{t('vat')}</Label>
               <Input
                 value={newClientData.vat}
                 onChange={(e) => setNewClientData({...newClientData, vat: e.target.value})}
               />
             </div>
             <div>
-              <Label>{t('phone') || 'Telefono'}</Label>
+              <Label>{t('phone')}</Label>
               <Input
                 value={newClientData.phone}
                 onChange={(e) => setNewClientData({...newClientData, phone: e.target.value})}
               />
             </div>
             <div>
-              <Label>{t('email') || 'Email'}</Label>
+              <Label>{t('email')}</Label>
               <Input
                 type="email"
                 value={newClientData.email}
@@ -822,7 +822,7 @@ const PreventiviPage = () => {
               />
             </div>
             <div>
-              <Label>{t('contact_person') || 'Referente'}</Label>
+              <Label>{t('contact_person')}</Label>
               <Input
                 value={newClientData.contact_person}
                 onChange={(e) => setNewClientData({...newClientData, contact_person: e.target.value})}
@@ -831,11 +831,11 @@ const PreventiviPage = () => {
 
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" onClick={() => setShowNewClientDialog(false)}>
-                {t('cancel') || 'Annulla'}
+                {t('cancel')}
               </Button>
               <Button onClick={createNewClient} className="bg-brand-orange hover:bg-brand-orange/90">
                 <UserPlus className="w-4 h-4 mr-2" />
-                {t('create') || 'Crea'}
+                {t('create')}
               </Button>
             </div>
           </div>
@@ -858,16 +858,16 @@ const PreventiviPage = () => {
               {/* Client Info */}
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <p className="text-sm text-slate-500">{t('client') || 'Cliente'}</p>
+                  <p className="text-sm text-slate-500">{t('client')}</p>
                   <p className="font-semibold">{selectedPreventivo.client_name}</p>
                   {selectedPreventivo.client_address && <p className="text-sm">{selectedPreventivo.client_address}</p>}
                   {selectedPreventivo.client_vat && <p className="text-sm">P.IVA: {selectedPreventivo.client_vat}</p>}
                 </div>
                 <div className="text-right">
-                  <p className="text-sm text-slate-500">{t('date') || 'Data'}</p>
+                  <p className="text-sm text-slate-500">{t('date')}</p>
                   <p className="font-semibold">{new Date(selectedPreventivo.created_at).toLocaleDateString()}</p>
-                  <p className="text-sm text-slate-500 mt-2">{t('validity') || 'Validità'}</p>
-                  <p>{selectedPreventivo.validity_days} {t('days') || 'giorni'}</p>
+                  <p className="text-sm text-slate-500 mt-2">{t('validity')}</p>
+                  <p>{selectedPreventivo.validity_days} {t('days')}</p>
                 </div>
               </div>
 
@@ -886,19 +886,19 @@ const PreventiviPage = () => {
                     <tr>
                       <th className="p-2 text-left">Nr</th>
                       <th className="p-2 text-left">FV/V</th>
-                      <th className="p-2 text-left">{t('code') || 'Codice'}</th>
-                      <th className="p-2 text-left">{t('description') || 'Descrizione'}</th>
-                      <th className="p-2 text-right">{t('quantity') || 'Qtà'}</th>
-                      <th className="p-2 text-right">{t('price') || 'Prezzo'}</th>
-                      <th className="p-2 text-right">{t('total') || 'Totale'}</th>
+                      <th className="p-2 text-left">{t('code')}</th>
+                      <th className="p-2 text-left">{t('description')}</th>
+                      <th className="p-2 text-right">{t('quantity')}</th>
+                      <th className="p-2 text-right">{t('price')}</th>
+                      <th className="p-2 text-right">{t('total')}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {selectedPreventivo.items?.map((item, idx) => (
                       <tr key={idx} className="border-t">
                         <td className="p-2">{idx + 1}</td>
-                        <td className="p-2">{item.item_type || 'FV'}</td>
-                        <td className="p-2">{item.code || '-'}</td>
+                        <td className="p-2">{item.item_type}</td>
+                        <td className="p-2">{item.code}</td>
                         <td className="p-2">{item.description}</td>
                         <td className="p-2 text-right">{item.quantity} {item.unit}</td>
                         <td className="p-2 text-right">€{item.unit_price?.toFixed(2)}</td>
@@ -912,15 +912,15 @@ const PreventiviPage = () => {
               {/* Totals */}
               <div className="space-y-2 text-right">
                 <div className="flex justify-between">
-                  <span>{t('subtotal') || 'Imponibile'}</span>
+                  <span>{t('subtotal')}</span>
                   <span className="font-mono">€{selectedPreventivo.subtotal?.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>{t('iva') || 'IVA'} ({selectedPreventivo.tax_rate || 20}%)</span>
+                  <span>{t('iva')} ({selectedPreventivo.tax_rate || 20}%)</span>
                   <span className="font-mono">€{selectedPreventivo.tax_amount?.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between text-xl font-bold border-t pt-2">
-                  <span>{t('total') || 'Totale'}</span>
+                  <span>{t('total')}</span>
                   <span className="font-mono text-brand-orange">€{selectedPreventivo.total?.toFixed(2)}</span>
                 </div>
               </div>
@@ -928,7 +928,7 @@ const PreventiviPage = () => {
               {/* Notes */}
               {selectedPreventivo.notes && (
                 <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-lg">
-                  <p className="text-sm text-slate-500">{t('notes') || 'Note'}</p>
+                  <p className="text-sm text-slate-500">{t('notes')}</p>
                   <p>{selectedPreventivo.notes}</p>
                 </div>
               )}
@@ -939,7 +939,7 @@ const PreventiviPage = () => {
                   <Button variant="outline" onClick={() => {
                     const pdfData = {
                       number: selectedPreventivo.number,
-                      date: new Date(selectedPreventivo.created_at).toLocaleDateString('it-IT'),
+                      date: new Date(selectedPreventivo.created_at).toLocaleDateString('sq-AL'),
                       client_name: selectedPreventivo.client_name,
                       client_address: selectedPreventivo.client_address,
                       client_vat: selectedPreventivo.client_vat,
@@ -958,7 +958,7 @@ const PreventiviPage = () => {
                   <Button variant="outline" onClick={() => {
                     const pdfData = {
                       number: selectedPreventivo.number,
-                      date: new Date(selectedPreventivo.created_at).toLocaleDateString('it-IT'),
+                      date: new Date(selectedPreventivo.created_at).toLocaleDateString('sq-AL'),
                       client_name: selectedPreventivo.client_name,
                       client_address: selectedPreventivo.client_address,
                       client_vat: selectedPreventivo.client_vat,
@@ -972,12 +972,12 @@ const PreventiviPage = () => {
                     previewInvoicePDF(pdfData, 'preventivo');
                   }}>
                     <Printer className="w-4 h-4 mr-2" />
-                    {t('preview') || 'Anteprima'}
+                    {t('preview')}
                   </Button>
                   {canEditFinances && (
                     <Button variant="destructive" onClick={() => handleDelete(selectedPreventivo.id)}>
                       <Trash2 className="w-4 h-4 mr-2" />
-                      {t('delete') || 'Elimina'}
+                      {t('delete')}
                     </Button>
                   )}
                 </div>
@@ -989,14 +989,14 @@ const PreventiviPage = () => {
                       onClick={() => handleApprove(selectedPreventivo)}
                     >
                       <CheckCircle className="w-4 h-4 mr-2" />
-                      {t('approve') || 'Approva'}
+                      {t('approve')}
                     </Button>
                     <Button 
                       variant="destructive"
                       onClick={() => handleReject(selectedPreventivo)}
                     >
                       <XCircle className="w-4 h-4 mr-2" />
-                      {t('reject') || 'Respingi'}
+                      {t('reject')}
                     </Button>
                   </div>
                 )}
@@ -1004,7 +1004,7 @@ const PreventiviPage = () => {
                 {selectedPreventivo.status === 'approved' && selectedPreventivo.cantiere_id && (
                   <Button onClick={() => navigate(`/cantieri/${selectedPreventivo.cantiere_id}`)}>
                     <Building2 className="w-4 h-4 mr-2" />
-                    {t('view_cantiere') || 'Vai al Cantiere'}
+                    {t('view_cantiere')}
                   </Button>
                 )}
               </div>
@@ -1021,7 +1021,7 @@ const PreventiviPage = () => {
               <div className="p-2 bg-gradient-to-br from-purple-500 to-blue-600 rounded-lg">
                 <Wand2 className="w-5 h-5 text-white" />
               </div>
-              {t('generate_preventivo_ai') || 'Genera Preventivo con IA'}
+              {t('generate_preventivo_ai')}
             </DialogTitle>
           </DialogHeader>
 
@@ -1086,7 +1086,7 @@ const PreventiviPage = () => {
                     value={aiInput}
                     onChange={(e) => setAiInput(e.target.value)}
                     onKeyPress={(e) => e.key === 'Enter' && !e.shiftKey && handleAIGenerate()}
-                    placeholder="Descrivi il lavoro da preventivare..."
+                    placeholder="Përshkruaj punën për të preventivuar..."
                     disabled={aiLoading}
                     className="flex-1"
                     data-testid="ai-preventivo-input"

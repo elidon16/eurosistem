@@ -91,7 +91,7 @@ const FeedbackPage = () => {
                   </Badge>
                   <div className="flex items-center gap-2 text-sm text-slate-500">
                     <Calendar className="w-4 h-4" />
-                    {new Date(feedback.created_at).toLocaleDateString('it-IT', {
+                    {new Date(feedback.created_at).toLocaleDateString('sq-AL', {
                       day: 'numeric',
                       month: 'long',
                       year: 'numeric',
@@ -120,7 +120,7 @@ const FeedbackPage = () => {
           <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
             <CardContent className="p-12 text-center">
               <MessageSquare className="w-16 h-16 mx-auto text-slate-300 dark:text-slate-600 mb-4" />
-              <p className="text-slate-500">Nessun feedback ricevuto</p>
+              <p className="text-slate-500">Asnjë përshtypje e marrë</p>
               <p className="text-sm text-slate-400 mt-2">I feedback anonimi degli operai appariranno qui</p>
             </CardContent>
           </Card>

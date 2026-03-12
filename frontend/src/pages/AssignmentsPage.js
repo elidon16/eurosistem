@@ -198,7 +198,7 @@ const AssignmentsPage = () => {
     setEditOperaio(assignment.operaio_id);
     setEditDate(parseISO(assignment.date));
     setEditHours(assignment.hours_worked || 8);
-    setEditNotes(assignment.notes || '');
+    setEditNotes(assignment.notes);
     setShowEditDialog(true);
   };
 

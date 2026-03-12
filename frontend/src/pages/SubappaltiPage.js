@@ -96,7 +96,7 @@ const SubappaltiPage = () => {
       });
       fetchData();
     } catch (err) {
-      toast.error(err.response?.data?.detail || 'Errore');
+      toast.error(err.response?.data?.detail);
     }
   };
 
@@ -115,7 +115,7 @@ const SubappaltiPage = () => {
     setSelectedSubappalto(sub);
     setSalForm({
       descrizione: '',
-      percentuale_avanzamento: sub.percentuale_completamento?.toString() || '',
+      percentuale_avanzamento: sub.percentuale_completamento?.toString(),
       importo: '',
       data_sal: format(new Date(), 'yyyy-MM-dd'),
       note: ''
@@ -138,7 +138,7 @@ const SubappaltiPage = () => {
       setShowSALDialog(false);
       fetchData();
     } catch (err) {
-      toast.error(err.response?.data?.detail || 'Gabim');
+      toast.error(err.response?.data?.detail);
     }
   };
 
@@ -153,7 +153,7 @@ const SubappaltiPage = () => {
       completato: 'Përfunduar',
       sospeso: 'Pezulluar'
     };
-    return <Badge className={styles[status] || 'bg-slate-500'}>{labels[status] || status}</Badge>;
+    return <Badge className={styles[status]}>{labels[status] || status}</Badge>;
   };
 
   const getSALStatusBadge = (status) => {
@@ -167,7 +167,7 @@ const SubappaltiPage = () => {
       approved: 'Aprovuar',
       paid: 'Paguar'
     };
-    return <Badge className={styles[status] || 'bg-slate-500'}>{labels[status] || status}</Badge>;
+    return <Badge className={styles[status]}>{labels[status] || status}</Badge>;
   };
 
   if (loading) {
@@ -231,7 +231,7 @@ const SubappaltiPage = () => {
               <div className="min-w-0">
                 <p className="text-[10px] md:text-xs text-slate-500 uppercase truncate">Kontrata</p>
                 <p className="font-barlow text-lg md:text-2xl font-bold text-purple-600">
-                  €{totaleContratti.toLocaleString('it-IT')}
+                  €{totaleContratti.toLocaleString('sq-AL')}
                 </p>
               </div>
               <Euro className="w-6 h-6 md:w-8 md:h-8 text-purple-500 flex-shrink-0" />
@@ -245,7 +245,7 @@ const SubappaltiPage = () => {
               <div className="min-w-0">
                 <p className="text-[10px] md:text-xs text-slate-500 uppercase truncate">Totali SAL</p>
                 <p className="font-barlow text-lg md:text-2xl font-bold text-amber-600">
-                  €{totaleSAL.toLocaleString('it-IT')}
+                  €{totaleSAL.toLocaleString('sq-AL')}
                 </p>
               </div>
               <FileText className="w-6 h-6 md:w-8 md:h-8 text-amber-500 flex-shrink-0" />
@@ -297,7 +297,7 @@ const SubappaltiPage = () => {
                         <p className="text-sm text-slate-500">{sub.descrizione_lavoro}</p>
                         <div className="flex items-center gap-2 mt-1">
                           <Building2 className="w-3 h-3 text-slate-400" />
-                          <span className="text-xs text-slate-500">{sub.cantiere_name || 'N/A'}</span>
+                          <span className="text-xs text-slate-500">{sub.cantiere_name}</span>
                         </div>
                       </div>
                     </div>
@@ -315,10 +315,10 @@ const SubappaltiPage = () => {
                       {/* Importi */}
                       <div className="text-right">
                         <p className="font-barlow font-bold text-lg text-slate-800 dark:text-white">
-                          €{sub.importo_contratto?.toLocaleString('it-IT')}
+                          €{sub.importo_contratto?.toLocaleString('sq-AL')}
                         </p>
                         <p className="text-xs text-green-600">
-                          SAL: €{sub.totale_sal?.toLocaleString('it-IT')} ({percentualeSpesa}%)
+                          SAL: €{sub.totale_sal?.toLocaleString('sq-AL')} ({percentualeSpesa}%)
                         </p>
                       </div>
                       
@@ -472,8 +472,8 @@ const SubappaltiPage = () => {
                 <p className="font-medium">{selectedSubappalto.nome_subappaltatore}</p>
                 <p className="text-sm text-slate-500">{selectedSubappalto.descrizione_lavoro}</p>
                 <p className="text-sm text-slate-500 mt-1">
-                  Kontrata: €{selectedSubappalto.importo_contratto?.toLocaleString('it-IT')} | 
-                  SAL të mëparshme: €{selectedSubappalto.totale_sal?.toLocaleString('it-IT')}
+                  Kontrata: €{selectedSubappalto.importo_contratto?.toLocaleString('sq-AL')} | 
+                  SAL të mëparshme: €{selectedSubappalto.totale_sal?.toLocaleString('sq-AL')}
                 </p>
               </div>
               
@@ -561,9 +561,9 @@ const SubappaltiPage = () => {
                 </div>
                 <div className="p-4 bg-slate-100 dark:bg-slate-800 rounded-lg">
                   <p className="text-xs text-slate-500 uppercase">Kantieri</p>
-                  <p className="font-medium text-lg">{selectedSubappalto.cantiere_name || 'N/A'}</p>
+                  <p className="font-medium text-lg">{selectedSubappalto.cantiere_name}</p>
                   <p className="text-sm text-slate-500 mt-1">
-                    {selectedSubappalto.data_inizio} → {selectedSubappalto.data_fine_prevista || 'N/A'}
+                    {selectedSubappalto.data_inizio} → {selectedSubappalto.data_fine_prevista}
                   </p>
                 </div>
               </div>
@@ -573,19 +573,19 @@ const SubappaltiPage = () => {
                 <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg text-center">
                   <p className="text-xs text-blue-600 uppercase">Kontrata</p>
                   <p className="text-xl font-bold text-blue-700">
-                    €{selectedSubappalto.importo_contratto?.toLocaleString('it-IT')}
+                    €{selectedSubappalto.importo_contratto?.toLocaleString('sq-AL')}
                   </p>
                 </div>
                 <div className="p-3 bg-green-50 dark:bg-green-900/20 rounded-lg text-center">
                   <p className="text-xs text-green-600 uppercase">Totali SAL</p>
                   <p className="text-xl font-bold text-green-700">
-                    €{selectedSubappalto.totale_sal?.toLocaleString('it-IT')}
+                    €{selectedSubappalto.totale_sal?.toLocaleString('sq-AL')}
                   </p>
                 </div>
                 <div className="p-3 bg-amber-50 dark:bg-amber-900/20 rounded-lg text-center">
                   <p className="text-xs text-amber-600 uppercase">Mbetur</p>
                   <p className="text-xl font-bold text-amber-700">
-                    €{((selectedSubappalto.importo_contratto || 0) - (selectedSubappalto.totale_sal || 0)).toLocaleString('it-IT')}
+                    €{((selectedSubappalto.importo_contratto || 0) - (selectedSubappalto.totale_sal || 0)).toLocaleString('sq-AL')}
                   </p>
                 </div>
               </div>
@@ -633,7 +633,7 @@ const SubappaltiPage = () => {
                         </div>
                         <div className="flex items-center gap-3">
                           <p className="font-bold text-green-600">
-                            €{sal.importo?.toLocaleString('it-IT')}
+                            €{sal.importo?.toLocaleString('sq-AL')}
                           </p>
                           {getSALStatusBadge(sal.status)}
                         </div>

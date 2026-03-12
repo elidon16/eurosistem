@@ -172,7 +172,7 @@ const CassaPage = () => {
       });
       fetchBankAccounts();
     } catch (err) {
-      toast.error(err.response?.data?.detail || 'Gabim');
+      toast.error(err.response?.data?.detail);
     }
   };
 
@@ -189,12 +189,12 @@ const CassaPage = () => {
 
   const openEditBank = (bank) => {
     setBankForm({
-      nome_banca: bank.nome_banca || '',
-      titolare: bank.titolare || 'Euro Sistem shpk',
-      iban: bank.iban || '',
-      swift_bic: bank.swift_bic || '',
-      valuta: bank.valuta || 'EUR',
-      nr_conto: bank.nr_conto || ''
+      nome_banca: bank.nome_banca,
+      titolare: bank.titolare,
+      iban: bank.iban,
+      swift_bic: bank.swift_bic,
+      valuta: bank.valuta,
+      nr_conto: bank.nr_conto
     });
     setEditingBank(bank);
     setShowBankDialog(true);
@@ -296,8 +296,8 @@ const CassaPage = () => {
     const nextMonth = new Date();
     nextMonth.setMonth(nextMonth.getMonth() + 1);
     setVenditaForm({
-      nome_acquirente: permuta.cliente_nome || '',
-      prezzo_vendita: prop.totale?.toString() || '',
+      nome_acquirente: permuta.cliente_nome,
+      prezzo_vendita: prop.totale?.toString(),
       valuta: 'EUR',
       acconto_importo: '',
       acconto_data: format(new Date(), 'yyyy-MM-dd'),
@@ -482,7 +482,7 @@ const CassaPage = () => {
               <div>
                 <p className="text-xs text-slate-500 uppercase">{t('cassa_eur')} - {t('contanti')}</p>
                 <p className="font-barlow text-2xl font-bold text-green-600">
-                  €{saldo.EUR.contanti.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                  €{saldo.EUR.contanti.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                 </p>
               </div>
               <div className="w-12 h-12 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center">
@@ -499,7 +499,7 @@ const CassaPage = () => {
               <div>
                 <p className="text-xs text-slate-500 uppercase">{t('cassa_eur')} - {t('banca')} (Totale)</p>
                 <p className="font-barlow text-2xl font-bold text-blue-600">
-                  €{saldo.EUR.banca.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                  €{saldo.EUR.banca.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                 </p>
               </div>
               <div className="w-12 h-12 bg-blue-100 dark:bg-blue-900/30 rounded-full flex items-center justify-center">
@@ -516,7 +516,7 @@ const CassaPage = () => {
               <div>
                 <p className="text-xs text-slate-500 uppercase">{t('cassa_lek')} - {t('contanti')}</p>
                 <p className="font-barlow text-2xl font-bold text-amber-600">
-                  L{saldo.LEK.contanti.toLocaleString('it-IT', { minimumFractionDigits: 0 })}
+                  L{saldo.LEK.contanti.toLocaleString('sq-AL', { minimumFractionDigits: 0 })}
                 </p>
               </div>
               <div className="w-12 h-12 bg-amber-100 dark:bg-amber-900/30 rounded-full flex items-center justify-center">
@@ -533,7 +533,7 @@ const CassaPage = () => {
               <div>
                 <p className="text-xs text-slate-500 uppercase">{t('cassa_lek')} - {t('banca')} (Totale)</p>
                 <p className="font-barlow text-2xl font-bold text-purple-600">
-                  L{saldo.LEK.banca.toLocaleString('it-IT', { minimumFractionDigits: 0 })}
+                  L{saldo.LEK.banca.toLocaleString('sq-AL', { minimumFractionDigits: 0 })}
                 </p>
               </div>
               <div className="w-12 h-12 bg-purple-100 dark:bg-purple-900/30 rounded-full flex items-center justify-center">
@@ -563,7 +563,7 @@ const CassaPage = () => {
                     <div key={banca} className="flex justify-between items-center p-2 bg-slate-50 dark:bg-slate-800 rounded">
                       <span className="text-sm">{banca}</span>
                       <span className={`font-barlow font-bold ${balance >= 0 ? 'text-blue-600' : 'text-red-600'}`}>
-                        €{balance.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                        €{balance.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                       </span>
                     </div>
                   );
@@ -588,7 +588,7 @@ const CassaPage = () => {
                     <div key={banca} className="flex justify-between items-center p-2 bg-slate-50 dark:bg-slate-800 rounded">
                       <span className="text-sm">{banca}</span>
                       <span className={`font-barlow font-bold ${balance >= 0 ? 'text-purple-600' : 'text-red-600'}`}>
-                        L{balance.toLocaleString('it-IT', { minimumFractionDigits: 0 })}
+                        L{balance.toLocaleString('sq-AL', { minimumFractionDigits: 0 })}
                       </span>
                     </div>
                   );
@@ -763,7 +763,7 @@ const CassaPage = () => {
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
                             <div>
                               <span className="text-slate-500">Titullari: </span>
-                              <span className="font-medium">{bank.titolare || 'Euro Sistem shpk'}</span>
+                              <span className="font-medium">{bank.titolare}</span>
                             </div>
                             {bank.iban && (
                               <div>
@@ -885,9 +885,9 @@ const CassaPage = () => {
                     </div>
                     {movimentoForm.metodo === 'banca' && (
                       <div>
-                        <Label>{t('select_bank') || 'Seleziona Banca'}</Label>
+                        <Label>{t('select_bank')}</Label>
                         <Select value={movimentoForm.banca_nome} onValueChange={(v) => setMovimentoForm(prev => ({ ...prev, banca_nome: v }))}>
-                          <SelectTrigger><SelectValue placeholder={t('select_bank') || 'Zgjidh bankën...'} /></SelectTrigger>
+                          <SelectTrigger><SelectValue placeholder={t('select_bank')} /></SelectTrigger>
                           <SelectContent>
                             {BANCHE.map(banca => (
                               <SelectItem key={banca} value={banca}>{banca}</SelectItem>
@@ -963,7 +963,7 @@ const CassaPage = () => {
                           mov.tipo === 'entrata' ? 'text-green-600' : 'text-red-600'
                         }`}>
                           {mov.tipo === 'entrata' ? '+' : '-'}
-                          {mov.valuta === 'EUR' ? '€' : 'L'}{mov.importo.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                          {mov.valuta === 'EUR' ? '€' : 'L'}{mov.importo.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                         </p>
                         <Button
                           size="sm"
@@ -989,7 +989,7 @@ const CassaPage = () => {
             <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 rounded-sm">
               <CardContent className="p-4">
                 <p className="text-xs text-slate-500 uppercase">{t('valore_totale')}</p>
-                <p className="font-barlow text-2xl font-bold">€{permuteStats.totale.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</p>
+                <p className="font-barlow text-2xl font-bold">€{permuteStats.totale.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}</p>
               </CardContent>
             </Card>
             <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 rounded-sm">
@@ -998,7 +998,7 @@ const CassaPage = () => {
                 <p className="font-barlow text-2xl font-bold text-green-600">
                   {permuteStats.vendute} ({t('proprieta')})
                 </p>
-                <p className="text-sm text-slate-500">€{permuteStats.valoreVenduto.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</p>
+                <p className="text-sm text-slate-500">€{permuteStats.valoreVenduto.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}</p>
               </CardContent>
             </Card>
             <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 rounded-sm">
@@ -1007,7 +1007,7 @@ const CassaPage = () => {
                 <p className="font-barlow text-2xl font-bold text-amber-600">
                   {permuteStats.nonVendute} ({t('proprieta')})
                 </p>
-                <p className="text-sm text-slate-500">€{permuteStats.valoreNonVenduto.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</p>
+                <p className="text-sm text-slate-500">€{permuteStats.valoreNonVenduto.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}</p>
               </CardContent>
             </Card>
           </div>
@@ -1100,7 +1100,7 @@ const CassaPage = () => {
                               />
                               <Input
                                 placeholder={t('address')}
-                                value={prop.indirizzo || ''}
+                                value={prop.indirizzo}
                                 onChange={(e) => updateProprietaRow(idx, 'indirizzo', e.target.value)}
                               />
                             </div>
@@ -1205,7 +1205,7 @@ const CassaPage = () => {
             
             {/* Acquirente */}
             <div>
-              <Label>{t('buyer_name') || 'Emri i Blerësit'} *</Label>
+              <Label>{t('buyer_name')} *</Label>
               <Input
                 value={venditaForm.nome_acquirente}
                 onChange={(e) => setVenditaForm(prev => ({ ...prev, nome_acquirente: e.target.value }))}
@@ -1217,7 +1217,7 @@ const CassaPage = () => {
             {/* Prezzo e Valuta */}
             <div className="grid grid-cols-3 gap-3">
               <div className="col-span-2">
-                <Label>{t('total_sale_price') || 'Çmimi Total i Shitjes'} *</Label>
+                <Label>{t('total_sale_price')} *</Label>
                 <Input
                   type="number"
                   step="0.01"
@@ -1227,7 +1227,7 @@ const CassaPage = () => {
                 />
               </div>
               <div>
-                <Label>{t('currency') || 'Valuta'}</Label>
+                <Label>{t('currency')}</Label>
                 <Select value={venditaForm.valuta} onValueChange={(v) => setVenditaForm(prev => ({ ...prev, valuta: v }))}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -1240,10 +1240,10 @@ const CassaPage = () => {
             
             {/* Acconto */}
             <div className="p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-sm">
-              <p className="text-sm font-medium text-green-700 dark:text-green-400 mb-2">{t('initial_deposit') || 'Akonti Fillestar'}</p>
+              <p className="text-sm font-medium text-green-700 dark:text-green-400 mb-2">{t('initial_deposit')}</p>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <Label>{t('deposit_amount') || 'Shuma e Akontit'}</Label>
+                  <Label>{t('deposit_amount')}</Label>
                   <Input
                     type="number"
                     step="0.01"
@@ -1253,7 +1253,7 @@ const CassaPage = () => {
                   />
                 </div>
                 <div>
-                  <Label>{t('deposit_date') || 'Data e Akontit'}</Label>
+                  <Label>{t('deposit_date')}</Label>
                   <Input
                     type="date"
                     value={venditaForm.acconto_data}
@@ -1303,7 +1303,7 @@ const CassaPage = () => {
                   />
                 </div>
                 <div>
-                  <Label>{t('installment_amount') || 'Shuma e Këstit'}</Label>
+                  <Label>{t('installment_amount')}</Label>
                   <Input
                     type="number"
                     step="0.01"
@@ -1315,21 +1315,21 @@ const CassaPage = () => {
               </div>
               {parseInt(venditaForm.numero_rate) > 0 && (
                 <p className="text-xs text-blue-600 mt-2">
-                  {parseInt(venditaForm.numero_rate)} {t('installments') || 'këste'} {t('of') || 'nga'} {venditaForm.valuta} {calculateImportoRata()} {t('each') || 'secila'}
+                  {parseInt(venditaForm.numero_rate)} {t('installments')} {t('of')} {venditaForm.valuta} {calculateImportoRata()} {t('each')}
                 </p>
               )}
             </div>
             
             {/* Summary */}
             <div className="p-3 bg-slate-100 dark:bg-slate-800 rounded-sm">
-              <p className="text-sm font-medium mb-2">{t('summary') || 'Përmbledhja'}</p>
+              <p className="text-sm font-medium mb-2">{t('summary')}</p>
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <span>Prezzo Totale:</span>
-                <span className="text-right font-medium">{venditaForm.valuta} {parseFloat(venditaForm.prezzo_vendita || 0).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                <span className="text-right font-medium">{venditaForm.valuta} {parseFloat(venditaForm.prezzo_vendita || 0).toLocaleString('sq-AL', { minimumFractionDigits: 2 })}</span>
                 <span>Acconto:</span>
-                <span className="text-right text-green-600">- {venditaForm.valuta} {parseFloat(venditaForm.acconto_importo || 0).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                <span className="text-right text-green-600">- {venditaForm.valuta} {parseFloat(venditaForm.acconto_importo || 0).toLocaleString('sq-AL', { minimumFractionDigits: 2 })}</span>
                 <span className="font-medium">Da rateizzare:</span>
-                <span className="text-right font-medium">{venditaForm.valuta} {((parseFloat(venditaForm.prezzo_vendita) || 0) - (parseFloat(venditaForm.acconto_importo) || 0)).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                <span className="text-right font-medium">{venditaForm.valuta} {((parseFloat(venditaForm.prezzo_vendita) || 0) - (parseFloat(venditaForm.acconto_importo) || 0)).toLocaleString('sq-AL', { minimumFractionDigits: 2 })}</span>
               </div>
             </div>
             
@@ -1339,7 +1339,7 @@ const CassaPage = () => {
               <Input
                 value={venditaForm.notes}
                 onChange={(e) => setVenditaForm(prev => ({ ...prev, notes: e.target.value }))}
-                placeholder="Note opzionali..."
+                placeholder="Shënime opsionale..."
               />
             </div>
             
@@ -1424,12 +1424,12 @@ const CassaPage = () => {
               <div className="p-3 bg-slate-100 dark:bg-slate-800 rounded-sm">
                 <div className="flex justify-between items-center">
                   <span className="text-sm">Rata {selectedRata.numero_rata} di {selectedProprieta.numero_rate}</span>
-                  <span className="font-bold">{selectedProprieta.valuta || 'EUR'} {selectedRata.importo?.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                  <span className="font-bold">{selectedProprieta.valuta} {selectedRata.importo?.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}</span>
                 </div>
                 <p className="text-sm text-slate-500 mt-1">
                   {selectedProprieta.indirizzo || selectedProprieta.descrizione} - {selectedProprieta.nome_acquirente}
                 </p>
-                <p className="text-xs text-slate-400">Scadenza: {selectedRata.data_scadenza}</p>
+                <p className="text-xs text-slate-400">Skadon: {selectedRata.data_scadenza}</p>
               </div>
               
               <div>
@@ -1457,7 +1457,7 @@ const CassaPage = () => {
                 <div>
                   <Label>Banca</Label>
                   <Select value={pagaRataForm.banca_nome} onValueChange={(v) => setPagaRataForm(prev => ({ ...prev, banca_nome: v }))}>
-                    <SelectTrigger><SelectValue placeholder={t('select_bank') || 'Zgjidh bankën'} /></SelectTrigger>
+                    <SelectTrigger><SelectValue placeholder={t('select_bank')} /></SelectTrigger>
                     <SelectContent>
                       {BANCHE.map(b => (
                         <SelectItem key={b} value={b}>{b}</SelectItem>
@@ -1472,7 +1472,7 @@ const CassaPage = () => {
                 <Input
                   value={pagaRataForm.notes}
                   onChange={(e) => setPagaRataForm(prev => ({ ...prev, notes: e.target.value }))}
-                  placeholder="Note opzionali..."
+                  placeholder="Shënime opsionale..."
                 />
               </div>
               
@@ -1485,7 +1485,7 @@ const CassaPage = () => {
               
               <div className="flex justify-end gap-3 pt-4">
                 <Button type="button" variant="outline" onClick={() => setShowPagaRataDialog(false)}>
-                  Annulla
+                  {t('cancel')}
                 </Button>
                 <Button type="submit" className="bg-green-600 hover:bg-green-700">
                   <Check className="w-4 h-4 mr-2" />
@@ -1524,7 +1524,7 @@ const PermutaCard = ({ permuta, t, onDelete, onVendita, onPagamento, onPagaRata,
       case 'in_ritardo':
         return <Badge className="bg-red-500 text-white">In Ritardo</Badge>;
       case 'in_scadenza':
-        return <Badge className="bg-amber-500 text-white">In Scadenza</Badge>;
+        return <Badge className="bg-amber-500 text-white">Në Skadim</Badge>;
       default:
         return <Badge variant="outline">Da Pagare</Badge>;
     }
@@ -1548,7 +1548,7 @@ const PermutaCard = ({ permuta, t, onDelete, onVendita, onPagamento, onPagaRata,
         </div>
         <div className="flex items-center gap-4">
           <div className="text-right">
-            <p className="font-barlow text-lg font-bold">€{permuta.valore_totale.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</p>
+            <p className="font-barlow text-lg font-bold">€{permuta.valore_totale.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}</p>
             <p className="text-xs text-slate-500">{permuta.proprieta.length} {t('proprieta')}</p>
           </div>
           {expanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
@@ -1579,7 +1579,7 @@ const PermutaCard = ({ permuta, t, onDelete, onVendita, onPagamento, onPagaRata,
                     <p className="font-medium mt-1">{prop.descrizione}</p>
                     {prop.indirizzo && <p className="text-sm text-slate-500">{prop.indirizzo}</p>}
                   </div>
-                  <p className="font-barlow font-bold">€{prop.totale.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</p>
+                  <p className="font-barlow font-bold">€{prop.totale.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}</p>
                 </div>
                 
                 {prop.mq && (
@@ -1599,12 +1599,12 @@ const PermutaCard = ({ permuta, t, onDelete, onVendita, onPagamento, onPagaRata,
                     )}
                     <div className="flex items-center justify-between text-sm">
                       <span>{t('prezzo_vendita')}:</span>
-                      <span className="font-bold">{prop.valuta || '€'}{prop.prezzo_vendita?.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                      <span className="font-bold">{prop.valuta}{prop.prezzo_vendita?.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}</span>
                     </div>
                     {prop.acconto_importo > 0 && (
                       <div className="flex items-center justify-between text-sm text-green-600">
                         <span>Acconto:</span>
-                        <span>{prop.valuta || '€'}{prop.acconto_importo?.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                        <span>{prop.valuta}{prop.acconto_importo?.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}</span>
                       </div>
                     )}
                     <div className="flex items-center justify-between text-sm">
@@ -1613,12 +1613,12 @@ const PermutaCard = ({ permuta, t, onDelete, onVendita, onPagamento, onPagaRata,
                     </div>
                     <div className="flex items-center justify-between text-sm text-green-600">
                       <span>Totale Incassato:</span>
-                      <span>{prop.valuta || '€'}{totalePagato.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                      <span>{prop.valuta}{totalePagato.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}</span>
                     </div>
                     {rimanente > 0 && (
                       <div className="flex items-center justify-between text-sm text-amber-600 font-medium">
                         <span>Da Incassare:</span>
-                        <span>{prop.valuta || '€'}{rimanente.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                        <span>{prop.valuta}{rimanente.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}</span>
                       </div>
                     )}
                     
@@ -1643,7 +1643,7 @@ const PermutaCard = ({ permuta, t, onDelete, onVendita, onPagamento, onPagaRata,
                                 <span className="text-slate-500">{rata.data_scadenza}</span>
                               </div>
                               <div className="flex items-center gap-2">
-                                <span className="font-medium">{prop.valuta || '€'}{rata.importo?.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                                <span className="font-medium">{prop.valuta}{rata.importo?.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}</span>
                                 {getRataStatusBadge(status)}
                                 {status !== 'pagata' && onPagaRata && (
                                   <Button
@@ -1806,7 +1806,7 @@ const CassaReportTab = ({ t }) => {
                 <XAxis dataKey="name" stroke="#64748b" />
                 <YAxis stroke="#64748b" tickFormatter={(v) => `€${(v/1000).toFixed(0)}k`} />
                 <Tooltip 
-                  formatter={(value, name) => [`€${value.toLocaleString('it-IT', { minimumFractionDigits: 2 })}`, 
+                  formatter={(value, name) => [`€${value.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}`, 
                     name === 'entrate' ? 'Entrate' : name === 'uscite' ? 'Uscite' : 'Saldo Cumulativo']}
                   contentStyle={{ backgroundColor: '#1e293b', border: 'none', borderRadius: '8px' }}
                   labelStyle={{ color: '#fff' }}
@@ -1843,13 +1843,13 @@ const CassaReportTab = ({ t }) => {
                       outerRadius={80}
                       paddingAngle={5}
                       dataKey="value"
-                      label={({ name, value }) => `${name}: €${value.toLocaleString('it-IT')}`}
+                      label={({ name, value }) => `${name}: €${value.toLocaleString('sq-AL')}`}
                     >
                       {report.metodo_distribution.EUR.map((entry, index) => (
                         <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                       ))}
                     </Pie>
-                    <Tooltip formatter={(v) => `€${v.toLocaleString('it-IT', { minimumFractionDigits: 2 })}`} />
+                    <Tooltip formatter={(v) => `€${v.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}`} />
                   </RechartsPieChart>
                 </ResponsiveContainer>
               </div>
@@ -1875,13 +1875,13 @@ const CassaReportTab = ({ t }) => {
                 <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-lg">
                   <p className="text-xs text-slate-500 uppercase">Valore Totale Permute</p>
                   <p className="font-barlow text-2xl font-bold">
-                    €{permute_stats.totale_permute.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                    €{permute_stats.totale_permute.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                   </p>
                 </div>
                 <div className="p-4 bg-green-50 dark:bg-green-900/20 rounded-lg">
                   <p className="text-xs text-green-600 uppercase">Già Venduto</p>
                   <p className="font-barlow text-2xl font-bold text-green-600">
-                    €{permute_stats.totale_venduto.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                    €{permute_stats.totale_venduto.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                   </p>
                   <p className="text-xs text-slate-500">{permute_stats.proprieta_vendute} proprietà</p>
                 </div>
@@ -1891,13 +1891,13 @@ const CassaReportTab = ({ t }) => {
                 <div className="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
                   <p className="text-xs text-blue-600 uppercase">Incassato</p>
                   <p className="font-barlow text-2xl font-bold text-blue-600">
-                    €{permute_stats.totale_incassato.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                    €{permute_stats.totale_incassato.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                   </p>
                 </div>
                 <div className="p-4 bg-amber-50 dark:bg-amber-900/20 rounded-lg">
                   <p className="text-xs text-amber-600 uppercase">Da Incassare</p>
                   <p className="font-barlow text-2xl font-bold text-amber-600">
-                    €{permute_stats.totale_da_incassare.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                    €{permute_stats.totale_da_incassare.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                   </p>
                 </div>
               </div>
@@ -1927,7 +1927,7 @@ const CassaReportTab = ({ t }) => {
                     {permute_stats.dettaglio_non_vendute.map((p, idx) => (
                       <div key={idx} className="flex justify-between text-sm">
                         <span className="truncate">{p.descrizione}</span>
-                        <span className="font-medium">€{p.totale.toLocaleString('it-IT')}</span>
+                        <span className="font-medium">€{p.totale.toLocaleString('sq-AL')}</span>
                       </div>
                     ))}
                   </div>
@@ -1955,12 +1955,12 @@ const CassaReportTab = ({ t }) => {
                   {Object.entries(report.categories_eur.entrate).map(([cat, value]) => (
                     <div key={cat} className="flex justify-between items-center p-2 bg-green-50 dark:bg-green-900/20 rounded">
                       <span className="capitalize">{cat}</span>
-                      <span className="font-bold text-green-600">€{value.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                      <span className="font-bold text-green-600">€{value.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}</span>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="text-slate-500 text-sm">Nessuna entrata registrata</p>
+                <p className="text-slate-500 text-sm">Asnjë hyrje e regjistruar</p>
               )}
             </div>
             
@@ -1974,12 +1974,12 @@ const CassaReportTab = ({ t }) => {
                   {Object.entries(report.categories_eur.uscite).map(([cat, value]) => (
                     <div key={cat} className="flex justify-between items-center p-2 bg-red-50 dark:bg-red-900/20 rounded">
                       <span className="capitalize">{cat}</span>
-                      <span className="font-bold text-red-600">€{value.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</span>
+                      <span className="font-bold text-red-600">€{value.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}</span>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="text-slate-500 text-sm">Nessuna uscita registrata</p>
+                <p className="text-slate-500 text-sm">Asnjë dalje e regjistruar</p>
               )}
             </div>
           </div>

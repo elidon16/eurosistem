@@ -166,7 +166,7 @@ const PurchaseInvoicesPage = () => {
       toast.success('Fatura Blerje PDF scaricata');
     } catch (err) {
       console.error('PDF Albanian export error:', err);
-      toast.error(t('error_export_pdf') || 'Gabim në eksportimin PDF');
+      toast.error(t('error_export_pdf'));
     }
   };
 
@@ -191,7 +191,7 @@ const PurchaseInvoicesPage = () => {
     const remaining = item.original_quantity - usedQty;
     
     if (remaining <= 0) {
-      toast.error(t('no_quantity_remaining') || 'Nessuna quantità rimanente da assegnare');
+      toast.error(t('no_quantity_remaining'));
       return;
     }
     
@@ -229,7 +229,7 @@ const PurchaseInvoicesPage = () => {
   // Send all items to a single destination
   const handleSendAll = () => {
     if (!sendAllDestination) {
-      toast.error(t('select_destination') || 'Seleziona una destinazione');
+      toast.error(t('select_destination'));
       return;
     }
     
@@ -240,7 +240,7 @@ const PurchaseInvoicesPage = () => {
     
     setFormData({ ...formData, items: newItems });
     setShowSendAllDialog(false);
-    toast.success(t('all_items_assigned') || 'Tutti gli articoli assegnati');
+    toast.success(t('all_items_assigned'));
   };
 
   const calculateTotal = () => {
@@ -281,7 +281,7 @@ const PurchaseInvoicesPage = () => {
     e.preventDefault();
     
     if (!formData.fornitore_id) {
-      toast.error(t('select_supplier') || 'Seleziona un fornitore');
+      toast.error(t('select_supplier'));
       return;
     }
     
@@ -289,21 +289,21 @@ const PurchaseInvoicesPage = () => {
     let hasError = false;
     formData.items.forEach((item, idx) => {
       if (!item.description) {
-        toast.error(`${t('item') || 'Articolo'} ${idx + 1}: ${t('description_required') || 'Descrizione richiesta'}`);
+        toast.error(`${t('item')} ${idx + 1}: ${t('description_required')}`);
         hasError = true;
         return;
       }
       
       const totalAssigned = item.destinations.reduce((sum, d) => sum + (d.quantity || 0), 0);
       if (Math.abs(totalAssigned - item.original_quantity) > 0.01) {
-        toast.error(`${item.description}: ${t('quantity_mismatch') || 'La quantità assegnata non corrisponde al totale'}`);
+        toast.error(`${item.description}: ${t('quantity_mismatch')}`);
         hasError = true;
         return;
       }
       
       item.destinations.forEach((dest, dIdx) => {
         if (!dest.id) {
-          toast.error(`${item.description}: ${t('select_destination') || 'Seleziona destinazione'} ${dIdx + 1}`);
+          toast.error(`${item.description}: ${t('select_destination')} ${dIdx + 1}`);
           hasError = true;
         }
       });
@@ -318,7 +318,7 @@ const PurchaseInvoicesPage = () => {
       };
       
       await axios.post(`${API}/fatture-acquisto`, submitData);
-      toast.success(t('invoice_created') || 'Fattura acquisto creata');
+      toast.success(t('invoice_created'));
       fetchData();
       setShowNewDialog(false);
       resetForm();
@@ -346,7 +346,7 @@ const PurchaseInvoicesPage = () => {
     
     try {
       await axios.put(`${API}/fatture-acquisto/${fattura.id}/status?status=${newStatus}`);
-      toast.success(t('status_updated') || 'Stato aggiornato');
+      toast.success(t('status_updated'));
       fetchData();
     } catch (err) {
       toast.error(err.response?.data?.detail || t('error'));
@@ -357,7 +357,7 @@ const PurchaseInvoicesPage = () => {
     setSelectedFattura(fattura);
     setPaymentForm({
       metodo_pagamento: 'contanti',
-      valuta: fattura.currency || 'EUR',
+      valuta: fattura.currency,
       importo_pagato: (fattura.total || fattura.totale || 0).toString(),
       banca_nome: '',
       data_pagamento: new Date().toISOString().split('T')[0],
@@ -371,7 +371,7 @@ const PurchaseInvoicesPage = () => {
     if (!selectedFattura) return;
     
     if (paymentForm.metodo_pagamento === 'banca' && !paymentForm.banca_nome) {
-      toast.error('Seleziona una banca');
+      toast.error('Zgjidh një bankë');
       return;
     }
     
@@ -394,11 +394,11 @@ const PurchaseInvoicesPage = () => {
   };
 
   const handleDelete = async (fattura) => {
-    if (!window.confirm(t('confirm_delete') || 'Confermi l\'eliminazione?')) return;
+    if (!window.confirm(t('confirm_delete'))) return;
     
     try {
       await axios.delete(`${API}/fatture-acquisto/${fattura.id}`);
-      toast.success(t('invoice_deleted') || 'Fattura eliminata');
+      toast.success(t('invoice_deleted'));
       fetchData();
     } catch (err) {
       toast.error(err.response?.data?.detail || t('error'));
@@ -410,7 +410,7 @@ const PurchaseInvoicesPage = () => {
     if (!file) return;
     
     if (!uploadFornitoreId) {
-      toast.error(t('select_supplier_first') || 'Seleziona prima un fornitore');
+      toast.error(t('select_supplier_first'));
       return;
     }
     
@@ -431,15 +431,15 @@ const PurchaseInvoicesPage = () => {
         setFormData({
           ...formData,
           fornitore_id: uploadFornitoreId,
-          invoice_number: res.data.invoice_number || '',
-          invoice_date: res.data.invoice_date || '',
+          invoice_number: res.data.invoice_number,
+          invoice_date: res.data.invoice_date,
           vat_rate: res.data.vat_rate || 20,
           items: res.data.parsed_items.map(item => ({
-            code: item.code || '',
+            code: item.code,
             description: item.description,
             quantity: item.quantity,
             unit_price: item.unit_price,
-            unit: item.unit || 'pz',
+            unit: item.unit,
             original_quantity: item.quantity,
             destinations: [{ type: 'cantiere', id: '', quantity: item.quantity }]
           }))
@@ -448,7 +448,7 @@ const PurchaseInvoicesPage = () => {
         setShowNewDialog(true);
       }
     } catch (err) {
-      toast.error(err.response?.data?.detail || t('upload_error') || 'Gabim në ngarkim');
+      toast.error(err.response?.data?.detail || t('upload_error'));
     }
     
     // Reset file input
@@ -461,7 +461,7 @@ const PurchaseInvoicesPage = () => {
     const config = {
       pending: { color: 'bg-yellow-100 text-yellow-800', icon: Clock, label: 'In Attesa' },
       paid: { color: 'bg-green-100 text-green-800', icon: CheckCircle, label: 'Pagata' },
-      cancelled: { color: 'bg-red-100 text-red-800', icon: XCircle, label: 'Annullata' }
+      cancelled: { color: 'bg-red-100 text-red-800', icon: XCircle, label: 'E Anuluar' }
     };
     const c = config[status] || config.pending;
     return (
@@ -497,10 +497,10 @@ const PurchaseInvoicesPage = () => {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
-            {t('purchase_invoices') || 'Fatture Acquisto'}
+            {t('purchase_invoices')}
           </h1>
           <p className="text-slate-600 dark:text-slate-400">
-            {t('manage_purchase_invoices') || 'Gestisci le fatture di acquisto dai fornitori'}
+            {t('manage_purchase_invoices')}
           </p>
         </div>
         
@@ -510,27 +510,27 @@ const PurchaseInvoicesPage = () => {
             <DialogTrigger asChild>
               <Button variant="outline" data-testid="upload-invoice-btn">
                 <Upload className="w-4 h-4 mr-2" />
-                {t('upload') || 'Upload'}
+                {t('upload')}
               </Button>
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>{t('upload_invoice') || 'Carica Fattura'}</DialogTitle>
+                <DialogTitle>{t('upload_invoice')}</DialogTitle>
               </DialogHeader>
               <div className="space-y-4">
                 <div>
-                  <Label>{t('supplier') || 'Fornitore'} *</Label>
+                  <Label>{t('supplier')} *</Label>
                   <ReactSelect
                     options={fornitoreOptions}
                     value={fornitoreOptions.find(o => o.value === uploadFornitoreId)}
-                    onChange={(selected) => setUploadFornitoreId(selected?.value || '')}
-                    placeholder={t('select_supplier') || 'Seleziona fornitore...'}
+                    onChange={(selected) => setUploadFornitoreId(selected?.value)}
+                    placeholder={t('select_supplier')}
                     className="react-select-container"
                     classNamePrefix="react-select"
                   />
                 </div>
                 <div>
-                  <Label>{t('file') || 'File'} (PDF/XML)</Label>
+                  <Label>{t('file')} (PDF/XML)</Label>
                   <Input
                     ref={fileInputRef}
                     type="file"
@@ -540,7 +540,7 @@ const PurchaseInvoicesPage = () => {
                   />
                 </div>
                 <p className="text-sm text-slate-500">
-                  {t('upload_hint') || 'Carica un file PDF o XML. Il sistema estrarrà automaticamente gli articoli.'}
+                  {t('upload_hint')}
                 </p>
               </div>
             </DialogContent>
@@ -551,23 +551,23 @@ const PurchaseInvoicesPage = () => {
             <DialogTrigger asChild>
               <Button onClick={() => { resetForm(); }} data-testid="add-purchase-invoice-btn">
                 <Plus className="w-4 h-4 mr-2" />
-                {t('new_invoice') || 'Faturë e Re'}
+                {t('new_invoice')}
               </Button>
             </DialogTrigger>
             <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
-                <DialogTitle>{t('new_purchase_invoice') || 'Faturë e Re Blerjeje'}</DialogTitle>
+                <DialogTitle>{t('new_purchase_invoice')}</DialogTitle>
               </DialogHeader>
               <form onSubmit={handleSubmit} className="space-y-4">
                 {/* Header Fields */}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   <div className="col-span-2">
-                    <Label>{t('supplier') || 'Furnitori'} *</Label>
+                    <Label>{t('supplier')} *</Label>
                     <ReactSelect
                       options={fornitoreOptions}
                       value={fornitoreOptions.find(o => o.value === formData.fornitore_id)}
-                      onChange={(selected) => setFormData({...formData, fornitore_id: selected?.value || ''})}
-                      placeholder={t('select_supplier') || 'Zgjidh...'}
+                      onChange={(selected) => setFormData({...formData, fornitore_id: selected?.value})}
+                      placeholder={t('select_supplier')}
                       className="react-select-container"
                       classNamePrefix="react-select"
                     />
@@ -589,7 +589,7 @@ const PurchaseInvoicesPage = () => {
                     />
                   </div>
                   <div>
-                    <Label>{t('currency') || 'Monedha'}</Label>
+                    <Label>{t('currency')}</Label>
                     <ShadcnSelect 
                       value={formData.currency} 
                       onValueChange={(v) => setFormData({...formData, currency: v})}
@@ -604,7 +604,7 @@ const PurchaseInvoicesPage = () => {
                     </ShadcnSelect>
                   </div>
                   <div>
-                    <Label>{t('invoice_date') || 'Data e Faturës'}</Label>
+                    <Label>{t('invoice_date')}</Label>
                     <Input
                       type="date"
                       value={formData.invoice_date}
@@ -612,7 +612,7 @@ const PurchaseInvoicesPage = () => {
                     />
                   </div>
                   <div>
-                    <Label>{t('due_date') || 'Data e Pagesës'}</Label>
+                    <Label>{t('due_date')}</Label>
                     <Input
                       type="date"
                       value={formData.due_date}
@@ -624,7 +624,7 @@ const PurchaseInvoicesPage = () => {
                 {/* Items */}
                 <div>
                   <div className="flex justify-between items-center mb-2">
-                    <Label className="text-base font-semibold">{t('items') || 'Artikujt'} ({formData.items.length})</Label>
+                    <Label className="text-base font-semibold">{t('items')} ({formData.items.length})</Label>
                     <div className="flex gap-2">
                       {/* Send All Button */}
                       <Button 
@@ -635,11 +635,11 @@ const PurchaseInvoicesPage = () => {
                         className="bg-green-50 border-green-200 text-green-700 hover:bg-green-100"
                       >
                         <Send className="w-4 h-4 mr-1" />
-                        {t('send_all_to') || 'Invia tutto a...'}
+                        {t('send_all_to')}
                       </Button>
                       <Button type="button" variant="outline" size="sm" onClick={addItem}>
                         <Plus className="w-4 h-4 mr-1" />
-                        {t('add_item') || 'Shto Artikull'}
+                        {t('add_item')}
                       </Button>
                     </div>
                   </div>
@@ -653,20 +653,20 @@ const PurchaseInvoicesPage = () => {
                           {/* Row 1: Code + Description + Delete */}
                           <div className="flex gap-2 items-end">
                             <div className="w-20 flex-shrink-0">
-                              <Label className="text-xs">{t('code') || 'Kodi'}</Label>
+                              <Label className="text-xs">{t('code')}</Label>
                               <Input
-                                value={item.code || ''}
+                                value={item.code}
                                 onChange={(e) => updateItem(index, 'code', e.target.value)}
                                 placeholder="COD"
                                 className="text-xs"
                               />
                             </div>
                             <div className="flex-1 min-w-0">
-                              <Label className="text-xs">{t('description') || 'Përshkrimi'}</Label>
+                              <Label className="text-xs">{t('description')}</Label>
                               <Input
                                 value={item.description}
                                 onChange={(e) => updateItem(index, 'description', e.target.value)}
-                                placeholder="Nome articolo"
+                                placeholder="Emri i artikullit"
                               />
                             </div>
                             <Button
@@ -684,7 +684,7 @@ const PurchaseInvoicesPage = () => {
                           {/* Row 2: Qty, Unit, Price, Total */}
                           <div className="grid grid-cols-4 gap-2">
                             <div>
-                              <Label className="text-xs">{t('quantity') || 'Sasia'}</Label>
+                              <Label className="text-xs">{t('quantity')}</Label>
                               <Input
                                 type="text"
                                 inputMode="decimal"
@@ -697,16 +697,16 @@ const PurchaseInvoicesPage = () => {
                               />
                             </div>
                             <div>
-                              <Label className="text-xs">{t('unit') || 'Njësia'}</Label>
+                              <Label className="text-xs">{t('unit')}</Label>
                               <Input
-                                value={item.unit || 'pz'}
+                                value={item.unit}
                                 onChange={(e) => updateItem(index, 'unit', e.target.value)}
                                 placeholder="pz"
                                 className="text-center text-xs"
                               />
                             </div>
                             <div>
-                              <Label className="text-xs">{t('unit_price') || 'Çmimi'}</Label>
+                              <Label className="text-xs">{t('unit_price')}</Label>
                               <Input
                                 type="text"
                                 inputMode="decimal"
@@ -719,7 +719,7 @@ const PurchaseInvoicesPage = () => {
                               />
                             </div>
                             <div>
-                              <Label className="text-xs">{t('total') || 'Totali'}</Label>
+                              <Label className="text-xs">{t('total')}</Label>
                               <div className="h-9 px-2 flex items-center justify-center bg-slate-100 dark:bg-slate-700 rounded-md text-sm font-semibold text-emerald-600">
                                 {formData.currency === 'EUR' ? '€' : 'L'}{(item.original_quantity * item.unit_price).toFixed(2)}
                               </div>
@@ -731,7 +731,7 @@ const PurchaseInvoicesPage = () => {
                         <div className="border-t pt-2 mt-2">
                           <div className="flex justify-between items-center mb-2">
                             <Label className="text-xs font-medium text-slate-600">
-                              {t('destinations') || 'Destinacionet'} 
+                              {t('destinations')} 
                               {getRemainingQuantity(item) !== 0 && (
                                 <span className={`ml-2 ${getRemainingQuantity(item) > 0 ? 'text-orange-500' : 'text-red-500'}`}>
                                   ({getRemainingQuantity(item) > 0 ? '+' : ''}{getRemainingQuantity(item).toFixed(2)})
@@ -746,7 +746,7 @@ const PurchaseInvoicesPage = () => {
                               className="text-blue-600 h-6 px-2"
                             >
                               <Split className="w-3 h-3 mr-1" />
-                              {t('split') || 'Ndaj'}
+                              {t('split')}
                             </Button>
                           </div>
                           
@@ -793,7 +793,7 @@ const PurchaseInvoicesPage = () => {
                                   options={dest.type === 'cantiere' ? cantiereOptions : magazzinoOptions}
                                   value={(dest.type === 'cantiere' ? cantiereOptions : magazzinoOptions)
                                     .find(o => o.value === dest.id)}
-                                  onChange={(selected) => updateDestination(index, destIndex, 'id', selected?.value || '')}
+                                  onChange={(selected) => updateDestination(index, destIndex, 'id', selected?.value)}
                                   placeholder={dest.type === 'cantiere' ? 'Zgjidh Kantierin' : 'Zgjidh Magazinën'}
                                   className="react-select-container text-sm"
                                   classNamePrefix="react-select"
@@ -825,7 +825,7 @@ const PurchaseInvoicesPage = () => {
                 <div className="p-4 bg-slate-100 dark:bg-slate-800 rounded-lg space-y-3">
                   {/* VAT Rate Selector */}
                   <div className="flex items-center justify-between">
-                    <Label className="text-sm">{t('vat_rate') || 'Norma TVSH'} (%)</Label>
+                    <Label className="text-sm">{t('vat_rate')} (%)</Label>
                     <div className="w-24">
                       <Input
                         type="text"
@@ -842,7 +842,7 @@ const PurchaseInvoicesPage = () => {
                   
                   {/* Subtotal */}
                   <div className="flex justify-between items-center text-sm">
-                    <span className="text-slate-600 dark:text-slate-400">{t('subtotal') || 'Nëntotali'}</span>
+                    <span className="text-slate-600 dark:text-slate-400">{t('subtotal')}</span>
                     <span className="font-medium">
                       {formData.currency === 'EUR' ? '€' : 'L'} {calculateTotal().toFixed(2)}
                     </span>
@@ -863,7 +863,7 @@ const PurchaseInvoicesPage = () => {
                   
                   {/* Total with VAT */}
                   <div className="flex justify-between items-center">
-                    <span className="font-semibold">{t('total_with_vat') || 'Totali me TVSH'}</span>
+                    <span className="font-semibold">{t('total_with_vat')}</span>
                     <span className="font-bold text-xl text-emerald-600">
                       {formData.currency === 'EUR' ? '€' : 'L'} {calculateTotalWithVat().toFixed(2)}
                     </span>
@@ -872,7 +872,7 @@ const PurchaseInvoicesPage = () => {
                 
                 {/* Notes */}
                 <div>
-                  <Label>{t('notes') || 'Note'}</Label>
+                  <Label>{t('notes')}</Label>
                   <Textarea
                     value={formData.notes}
                     onChange={(e) => setFormData({...formData, notes: e.target.value})}
@@ -882,10 +882,10 @@ const PurchaseInvoicesPage = () => {
                 
                 <div className="flex justify-end gap-2 pt-4">
                   <Button type="button" variant="outline" onClick={() => setShowNewDialog(false)}>
-                    {t('cancel') || 'Annulla'}
+                    {t('cancel')}
                   </Button>
                   <Button type="submit" data-testid="save-purchase-invoice-btn">
-                    {t('save') || 'Salva'}
+                    {t('save')}
                   </Button>
                 </div>
               </form>
@@ -900,16 +900,16 @@ const PurchaseInvoicesPage = () => {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Send className="w-5 h-5 text-green-600" />
-              {t('send_all_to') || 'Invia tutto a...'}
+              {t('send_all_to')}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 pt-2">
             <p className="text-sm text-slate-500">
-              {t('send_all_description') || 'Assegna tutti gli articoli a un\'unica destinazione'}
+              {t('send_all_description')}
             </p>
             
             <div>
-              <Label>{t('destination_type') || 'Tipo Destinazione'}</Label>
+              <Label>{t('destination_type')}</Label>
               <div className="flex gap-2 mt-2">
                 <Button
                   type="button"
@@ -918,7 +918,7 @@ const PurchaseInvoicesPage = () => {
                   onClick={() => { setSendAllType('cantiere'); setSendAllDestination(''); }}
                 >
                   <Building2 className="w-4 h-4 mr-2" />
-                  {t('site') || 'Cantiere'}
+                  {t('site')}
                 </Button>
                 <Button
                   type="button"
@@ -927,18 +927,18 @@ const PurchaseInvoicesPage = () => {
                   onClick={() => { setSendAllType('magazzino'); setSendAllDestination(''); }}
                 >
                   <Warehouse className="w-4 h-4 mr-2" />
-                  {t('warehouse') || 'Magazzino'}
+                  {t('warehouse')}
                 </Button>
               </div>
             </div>
             
             <div>
-              <Label>{sendAllType === 'cantiere' ? (t('select_site') || 'Seleziona Cantiere') : (t('select_warehouse') || 'Seleziona Magazzino')}</Label>
+              <Label>{sendAllType === 'cantiere' ? (t('select_site')) : (t('select_warehouse'))}</Label>
               <ReactSelect
                 options={sendAllType === 'cantiere' ? cantiereOptions : magazzinoOptions}
                 value={(sendAllType === 'cantiere' ? cantiereOptions : magazzinoOptions).find(o => o.value === sendAllDestination)}
-                onChange={(selected) => setSendAllDestination(selected?.value || '')}
-                placeholder={t('select') || 'Seleziona...'}
+                onChange={(selected) => setSendAllDestination(selected?.value)}
+                placeholder={t('select')}
                 className="react-select-container mt-1"
                 classNamePrefix="react-select"
               />
@@ -946,7 +946,7 @@ const PurchaseInvoicesPage = () => {
             
             <div className="flex justify-end gap-2 pt-4">
               <Button type="button" variant="outline" onClick={() => setShowSendAllDialog(false)}>
-                {t('cancel') || 'Annulla'}
+                {t('cancel')}
               </Button>
               <Button 
                 type="button" 
@@ -954,7 +954,7 @@ const PurchaseInvoicesPage = () => {
                 className="bg-green-600 hover:bg-green-700"
               >
                 <Send className="w-4 h-4 mr-2" />
-                {t('confirm') || 'Conferma'}
+                {t('confirm')}
               </Button>
             </div>
           </div>
@@ -966,7 +966,7 @@ const PurchaseInvoicesPage = () => {
         <div className="relative flex-1 max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <Input
-            placeholder={t('search') || 'Cerca...'}
+            placeholder={t('search')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-10"
@@ -977,10 +977,10 @@ const PurchaseInvoicesPage = () => {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">{t('all') || 'Tutti'}</SelectItem>
-            <SelectItem value="pending">{t('pending') || 'In Attesa'}</SelectItem>
-            <SelectItem value="paid">{t('paid') || 'Pagata'}</SelectItem>
-            <SelectItem value="cancelled">{t('cancelled') || 'Annullata'}</SelectItem>
+            <SelectItem value="all">{t('all')}</SelectItem>
+            <SelectItem value="pending">{t('pending')}</SelectItem>
+            <SelectItem value="paid">{t('paid')}</SelectItem>
+            <SelectItem value="cancelled">{t('cancelled')}</SelectItem>
           </SelectContent>
         </ShadcnSelect>
       </div>
@@ -990,7 +990,7 @@ const PurchaseInvoicesPage = () => {
         <Card>
           <CardContent className="py-12 text-center">
             <FileText className="w-12 h-12 mx-auto text-slate-300 mb-4" />
-            <p className="text-slate-500">{t('no_invoices') || 'Nessuna fattura trovata'}</p>
+            <p className="text-slate-500">{t('no_invoices')}</p>
           </CardContent>
         </Card>
       ) : (
@@ -1034,7 +1034,7 @@ const PurchaseInvoicesPage = () => {
                         onClick={() => handleStatusChange(fattura, 'paid')}
                       >
                         <CheckCircle className="w-4 h-4 mr-1" />
-                        {t('mark_paid') || 'Segna Pagata'}
+                        {t('mark_paid')}
                       </Button>
                     )}
                     <Button
@@ -1075,7 +1075,7 @@ const PurchaseInvoicesPage = () => {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <FileText className="w-5 h-5" />
-              {t('invoice_details') || 'Dettagli Fattura'}
+              {t('invoice_details')}
             </DialogTitle>
           </DialogHeader>
           {selectedFattura && (
@@ -1083,15 +1083,15 @@ const PurchaseInvoicesPage = () => {
               {/* Header */}
               <div className="grid grid-cols-2 gap-4 p-4 bg-slate-50 dark:bg-slate-800 rounded-lg">
                 <div>
-                  <p className="text-sm text-slate-500">{t('supplier') || 'Fornitore'}</p>
+                  <p className="text-sm text-slate-500">{t('supplier')}</p>
                   <p className="font-semibold">{selectedFattura.fornitore?.name}</p>
                   {selectedFattura.fornitore?.nipt && (
                     <p className="text-sm">NIPT: {selectedFattura.fornitore.nipt}</p>
                   )}
                 </div>
                 <div className="text-right">
-                  <p className="text-sm text-slate-500">{t('invoice_number') || 'N. Fattura'}</p>
-                  <p className="font-semibold">{selectedFattura.invoice_number || '-'}</p>
+                  <p className="text-sm text-slate-500">{t('invoice_number')}</p>
+                  <p className="font-semibold">{selectedFattura.invoice_number}</p>
                   <p className="text-sm">
                     {selectedFattura.invoice_date 
                       ? new Date(selectedFattura.invoice_date).toLocaleDateString() 
@@ -1136,22 +1136,22 @@ const PurchaseInvoicesPage = () => {
               {/* Totals Summary */}
               <div className="p-4 bg-slate-100 dark:bg-slate-800 rounded-lg space-y-2">
                 <div className="flex justify-between items-center text-sm">
-                  <span className="text-slate-600 dark:text-slate-400">{t('subtotal') || 'Totale senza IVA'}</span>
+                  <span className="text-slate-600 dark:text-slate-400">{t('subtotal')}</span>
                   <span className="font-medium">
                     {selectedFattura.currency} {selectedFattura.subtotal?.toFixed(2)}
                   </span>
                 </div>
                 <div className="flex justify-between items-center text-sm">
                   <span className="text-slate-600 dark:text-slate-400">
-                    {t('vat') || 'IVA'} ({selectedFattura.vat_rate || 20}%)
+                    {t('vat')} ({selectedFattura.vat_rate || 20}%)
                   </span>
                   <span className="font-medium">
-                    {selectedFattura.currency} {selectedFattura.vat_amount?.toFixed(2) || '0.00'}
+                    {selectedFattura.currency} {selectedFattura.vat_amount?.toFixed(2)}
                   </span>
                 </div>
                 <div className="border-t border-slate-300 dark:border-slate-600 pt-2 mt-2"></div>
                 <div className="flex justify-between items-center">
-                  <span className="font-semibold">{t('total_with_vat') || 'Totale con IVA'}</span>
+                  <span className="font-semibold">{t('total_with_vat')}</span>
                   <span className="font-bold text-xl text-brand-blue">
                     {selectedFattura.currency} {selectedFattura.total_with_vat?.toFixed(2) || selectedFattura.subtotal?.toFixed(2)}
                   </span>
@@ -1174,14 +1174,14 @@ const PurchaseInvoicesPage = () => {
                 <p className="font-semibold">{selectedFattura.invoice_number || selectedFattura.numero}</p>
                 <p className="text-sm text-slate-500">{selectedFattura.supplier_name || selectedFattura.fornitore}</p>
                 <p className="font-barlow text-xl font-bold text-red-600">
-                  €{(selectedFattura.total || selectedFattura.totale || 0).toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                  €{(selectedFattura.total || selectedFattura.totale || 0).toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                 </p>
                 <p className="text-xs text-red-500 mt-1">Questo pagamento creerà un'USCITA in Cassa</p>
               </div>
             )}
 
             <div>
-              <Label>{t('metodo_pagamento') || 'Metodo Pagamento'}</Label>
+              <Label>{t('metodo_pagamento')}</Label>
               <ShadcnSelect 
                 value={paymentForm.metodo_pagamento} 
                 onValueChange={(v) => setPaymentForm(prev => ({ ...prev, metodo_pagamento: v, banca_nome: '' }))}
@@ -1190,21 +1190,21 @@ const PurchaseInvoicesPage = () => {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="contanti">{t('contanti') || 'Contanti'}</SelectItem>
-                  <SelectItem value="banca">{t('banca') || 'Banca'}</SelectItem>
+                  <SelectItem value="contanti">{t('contanti')}</SelectItem>
+                  <SelectItem value="banca">{t('banca')}</SelectItem>
                 </SelectContent>
               </ShadcnSelect>
             </div>
 
             {paymentForm.metodo_pagamento === 'banca' && (
               <div>
-                <Label>Seleziona Banca *</Label>
+                <Label>Zgjidh Bankën *</Label>
                 <ShadcnSelect 
                   value={paymentForm.banca_nome} 
                   onValueChange={(v) => setPaymentForm(prev => ({ ...prev, banca_nome: v }))}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Seleziona banca..." />
+                    <SelectValue placeholder="Zgjidh bankën..." />
                   </SelectTrigger>
                   <SelectContent>
                     {BANCHE.map(banca => (
@@ -1217,7 +1217,7 @@ const PurchaseInvoicesPage = () => {
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label>{t('currency') || 'Valuta'}</Label>
+                <Label>{t('currency')}</Label>
                 <ShadcnSelect 
                   value={paymentForm.valuta} 
                   onValueChange={(v) => setPaymentForm(prev => ({ ...prev, valuta: v }))}
@@ -1232,7 +1232,7 @@ const PurchaseInvoicesPage = () => {
                 </ShadcnSelect>
               </div>
               <div>
-                <Label>{t('importo') || 'Importo'} *</Label>
+                <Label>{t('importo')} *</Label>
                 <Input
                   type="number"
                   step="0.01"
@@ -1244,7 +1244,7 @@ const PurchaseInvoicesPage = () => {
             </div>
 
             <div>
-              <Label>{t('data_pagamento') || 'Data Pagamento'}</Label>
+              <Label>{t('data_pagamento')}</Label>
               <Input
                 type="date"
                 value={paymentForm.data_pagamento}
@@ -1253,11 +1253,11 @@ const PurchaseInvoicesPage = () => {
             </div>
 
             <div>
-              <Label>{t('notes') || 'Note'}</Label>
+              <Label>{t('notes')}</Label>
               <Input
                 value={paymentForm.notes}
                 onChange={(e) => setPaymentForm(prev => ({ ...prev, notes: e.target.value }))}
-                placeholder="Note opzionali..."
+                placeholder="Shënime opsionale..."
               />
             </div>
 
@@ -1273,7 +1273,7 @@ const PurchaseInvoicesPage = () => {
 
             <div className="flex justify-end gap-3 pt-4">
               <Button type="button" variant="outline" onClick={() => setShowPaymentDialog(false)}>
-                {t('cancel') || 'Annulla'}
+                {t('cancel')}
               </Button>
               <Button type="submit" className="bg-red-600 hover:bg-red-700">
                 Registra Pagamento

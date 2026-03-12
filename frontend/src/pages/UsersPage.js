@@ -10,10 +10,20 @@ import { Label } from '../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Badge } from '../components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
-import { Users, Plus, Search, Mail, Phone, Edit, Trash2, Shield, ChevronRight, Download, FileText, Briefcase, HardHat, Euro } from 'lucide-react';
+import { Users, Plus, Search, Mail, Phone, Edit, Trash2, Shield, ChevronRight, Download, FileText, Briefcase, HardHat, Euro, Settings, Building2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+// Default roles with colors
+const DEFAULT_ROLES = [
+  { value: 'dirigente', label: 'Drejtori', color: 'purple', icon: 'crown', isDefault: true },
+  { value: 'supervisor', label: 'Mbikëqyrësi', color: 'yellow', icon: 'shield', isDefault: true },
+  { value: 'capo_cantiere', label: 'Shefi i Kantierit', color: 'orange', icon: 'hardhat', isDefault: true },
+  { value: 'operaio', label: 'Punëtor', color: 'green', icon: 'user', isDefault: true },
+  { value: 'administrativ', label: 'Administrativ', color: 'blue', icon: 'briefcase', isDefault: true },
+  { value: 'finanze', label: 'Financier', color: 'emerald', icon: 'euro', isDefault: true }
+];
 
 const SPECIALIZZAZIONI_TEKNIK = [
   { value: 'elektricist', label: 'Elektricist' },
@@ -38,6 +48,10 @@ const UsersPage = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
   const [showNewDialog, setShowNewDialog] = useState(false);
+  const [showRolesDialog, setShowRolesDialog] = useState(false);
+  const [customRoles, setCustomRoles] = useState([]);
+  const [newRoleName, setNewRoleName] = useState('');
+  const [newRoleColor, setNewRoleColor] = useState('gray');
   
   const [formData, setFormData] = useState({
     username: '',
@@ -53,9 +67,92 @@ const UsersPage = () => {
     ruolo_admin: ''
   });
 
+  // All available roles (default + custom)
+  const allRoles = [...DEFAULT_ROLES, ...customRoles];
+  
+  // Role badge colors
+  const getRoleBadgeColor = (role) => {
+    const roleConfig = allRoles.find(r => r.value === role);
+    if (roleConfig) {
+      switch (roleConfig.color) {
+        case 'purple': return 'bg-purple-500/10 text-purple-500 border-purple-500/30';
+        case 'yellow': return 'bg-yellow-500/10 text-yellow-600 border-yellow-500/30';
+        case 'orange': return 'bg-brand-orange/10 text-brand-orange border-brand-orange/30';
+        case 'green': return 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30';
+        case 'blue': return 'bg-blue-500/10 text-blue-500 border-blue-500/30';
+        case 'emerald': return 'bg-teal-500/10 text-teal-500 border-teal-500/30';
+        case 'red': return 'bg-red-500/10 text-red-500 border-red-500/30';
+        case 'pink': return 'bg-pink-500/10 text-pink-500 border-pink-500/30';
+        default: return 'bg-slate-500/10 text-slate-500 border-slate-500/30';
+      }
+    }
+    return 'bg-slate-500/10 text-slate-500 border-slate-500/30';
+  };
+  
+  // Get role icon
+  const getRoleIcon = (role) => {
+    const roleConfig = allRoles.find(r => r.value === role);
+    if (roleConfig) {
+      switch (roleConfig.icon || roleConfig.color) {
+        case 'purple':
+        case 'crown': return <Shield className="w-6 h-6 text-purple-500" />;
+        case 'yellow':
+        case 'shield': return <Shield className="w-6 h-6 text-yellow-600" />;
+        case 'orange':
+        case 'hardhat': return <HardHat className="w-6 h-6 text-brand-orange" />;
+        case 'blue':
+        case 'briefcase': return <Briefcase className="w-6 h-6 text-blue-500" />;
+        case 'emerald':
+        case 'euro': return <Euro className="w-6 h-6 text-teal-500" />;
+        default: return <Users className="w-6 h-6 text-emerald-500" />;
+      }
+    }
+    return <Users className="w-6 h-6 text-slate-500" />;
+  };
+  
+  // Get role label
+  const getRoleLabel = (role) => {
+    const roleConfig = allRoles.find(r => r.value === role);
+    return roleConfig ? roleConfig.label : role;
+  };
+
   useEffect(() => {
     fetchUsers();
+    loadCustomRoles();
   }, []);
+  
+  const loadCustomRoles = () => {
+    const saved = localStorage.getItem('custom_roles');
+    if (saved) {
+      setCustomRoles(JSON.parse(saved));
+    }
+  };
+  
+  const saveCustomRoles = (roles) => {
+    localStorage.setItem('custom_roles', JSON.stringify(roles));
+    setCustomRoles(roles);
+  };
+  
+  const addCustomRole = () => {
+    if (!newRoleName.trim()) return;
+    const newRole = {
+      value: newRoleName.toLowerCase().replace(/\s+/g, '_'),
+      label: newRoleName,
+      color: newRoleColor,
+      isDefault: false
+    };
+    const updated = [...customRoles, newRole];
+    saveCustomRoles(updated);
+    setNewRoleName('');
+    setNewRoleColor('gray');
+    toast.success('Roli u shtua');
+  };
+  
+  const deleteCustomRole = (roleValue) => {
+    const updated = customRoles.filter(r => r.value !== roleValue);
+    saveCustomRoles(updated);
+    toast.success('Roli u fshi');
+  };
 
   const fetchUsers = async () => {
     try {
@@ -87,7 +184,7 @@ const UsersPage = () => {
       });
       fetchUsers();
     } catch (err) {
-      toast.error(err.response?.data?.detail || 'Gabim');
+      toast.error(err.response?.data?.detail);
     }
   };
 
@@ -99,14 +196,6 @@ const UsersPage = () => {
       fetchUsers();
     } catch (err) {
       toast.error(t('error'));
-    }
-  };
-
-  const getRoleBadgeColor = (role) => {
-    switch (role) {
-      case 'supervisor': return 'bg-purple-500/10 text-purple-500 border-purple-500/30';
-      case 'capo_cantiere': return 'bg-brand-blue/10 text-brand-blue border-brand-blue/30';
-      default: return 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30';
     }
   };
 
@@ -136,7 +225,16 @@ const UsersPage = () => {
           <p className="font-manrope text-slate-500">{users.length} {t('total_users')}</p>
         </div>
         
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
+          <Button 
+            variant="outline"
+            onClick={() => setShowRolesDialog(true)}
+            data-testid="manage-roles-btn"
+          >
+            <Settings className="w-4 h-4 mr-2" />
+            Menaxho Rolet
+          </Button>
+          
           <Button 
             variant="outline"
             onClick={async () => {
@@ -148,19 +246,19 @@ const UsersPage = () => {
                 const url = window.URL.createObjectURL(blob);
                 const link = document.createElement('a');
                 link.href = url;
-                link.download = `Dossier_Aziendale_${new Date().toISOString().split('T')[0]}.pdf`;
+                link.download = `Dosja_Kompanise_${new Date().toISOString().split('T')[0]}.pdf`;
                 document.body.appendChild(link);
                 link.click();
                 document.body.removeChild(link);
-                toast.success('Dossier aziendale scaricato');
+                toast.success('Dosja e kompanisë u shkarkua');
               } catch (err) {
-                toast.error('Errore nel download');
+                toast.error(t('error'));
               }
             }}
             data-testid="download-dossier-azienda-btn"
           >
             <FileText className="w-4 h-4 mr-2" />
-            Dossier Aziendale
+            Dosja e Kompanisë
           </Button>
           
           <Dialog open={showNewDialog} onOpenChange={setShowNewDialog}>
@@ -213,9 +311,24 @@ const UsersPage = () => {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="supervisor">{t('supervisor')}</SelectItem>
-                    <SelectItem value="capo_cantiere">{t('capo_cantiere')}</SelectItem>
-                    <SelectItem value="operaio">{t('operaio')}</SelectItem>
+                    {allRoles.map(role => (
+                      <SelectItem key={role.value} value={role.value}>
+                        <span className="flex items-center gap-2">
+                          <span className={`w-2 h-2 rounded-full ${
+                            role.color === 'purple' ? 'bg-purple-500' :
+                            role.color === 'yellow' ? 'bg-yellow-500' :
+                            role.color === 'orange' ? 'bg-brand-orange' :
+                            role.color === 'green' ? 'bg-emerald-500' :
+                            role.color === 'blue' ? 'bg-blue-500' :
+                            role.color === 'emerald' ? 'bg-teal-500' :
+                            role.color === 'red' ? 'bg-red-500' :
+                            role.color === 'pink' ? 'bg-pink-500' :
+                            'bg-slate-500'
+                          }`} />
+                          {role.label}
+                        </span>
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -286,7 +399,7 @@ const UsersPage = () => {
                   </div>
                   <div>
                     <Label>Specializimi</Label>
-                    <Select value={formData.specializzazione || 'none'} onValueChange={(v) => setFormData({...formData, specializzazione: v === 'none' ? '' : v})}>
+                    <Select value={formData.specializzazione} onValueChange={(v) => setFormData({...formData, specializzazione: v === 'none' ? '' : v})}>
                       <SelectTrigger>
                         <SelectValue placeholder="Zgjidh..." />
                       </SelectTrigger>
@@ -316,7 +429,7 @@ const UsersPage = () => {
                   </div>
                   <div>
                     <Label>Roli Administrativ</Label>
-                    <Select value={formData.ruolo_admin || 'none'} onValueChange={(v) => setFormData({...formData, ruolo_admin: v === 'none' ? '' : v})}>
+                    <Select value={formData.ruolo_admin} onValueChange={(v) => setFormData({...formData, ruolo_admin: v === 'none' ? '' : v})}>
                       <SelectTrigger>
                         <SelectValue placeholder="Zgjidh..." />
                       </SelectTrigger>
@@ -363,9 +476,9 @@ const UsersPage = () => {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">{t('all_roles')}</SelectItem>
-            <SelectItem value="supervisor">{t('supervisor')}</SelectItem>
-            <SelectItem value="capo_cantiere">{t('capo_cantiere')}</SelectItem>
-            <SelectItem value="operaio">{t('operaio')}</SelectItem>
+            {allRoles.map(role => (
+              <SelectItem key={role.value} value={role.value}>{role.label}</SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>
@@ -382,12 +495,8 @@ const UsersPage = () => {
             <CardContent className="p-4">
               <div className="flex items-start justify-between mb-3">
                 <div className="flex items-center gap-3">
-                  <div className={`w-12 h-12 rounded-sm flex items-center justify-center ${user.role === 'supervisor' ? 'bg-purple-500/10' : user.role === 'capo_cantiere' ? 'bg-brand-blue/10' : 'bg-emerald-500/10'}`}>
-                    {user.role === 'supervisor' ? (
-                      <Shield className="w-6 h-6 text-purple-500" />
-                    ) : (
-                      <Users className={`w-6 h-6 ${user.role === 'capo_cantiere' ? 'text-brand-blue' : 'text-emerald-500'}`} />
-                    )}
+                  <div className={`w-12 h-12 rounded-sm flex items-center justify-center ${getRoleBadgeColor(user.role).split(' ')[0]}`}>
+                    {getRoleIcon(user.role)}
                   </div>
                   <div>
                     <p className="font-barlow font-bold text-slate-800 dark:text-white uppercase">
@@ -403,9 +512,19 @@ const UsersPage = () => {
               </div>
               
               <div className="space-y-2 text-sm">
-                <Badge className={getRoleBadgeColor(user.role)}>
-                  {t(user.role)}
-                </Badge>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Badge className={getRoleBadgeColor(user.role)}>
+                    {getRoleLabel(user.role)}
+                  </Badge>
+                  {user.tipo_dipendente && (
+                    <Badge className={user.tipo_dipendente === 'teknik' 
+                      ? 'bg-amber-500/10 text-amber-600 border-amber-500/30' 
+                      : 'bg-indigo-500/10 text-indigo-500 border-indigo-500/30'
+                    }>
+                      {user.tipo_dipendente === 'teknik' ? '👷 Teknik' : '🏢 Admin'}
+                    </Badge>
+                  )}
+                </div>
                 {user.email && (
                   <p className="flex items-center gap-2 text-slate-500">
                     <Mail className="w-4 h-4" />
@@ -420,7 +539,7 @@ const UsersPage = () => {
                 )}
               </div>
               
-              {user.active && user.role !== 'supervisor' && (
+              {user.active && user.role !== 'dirigente' && (
                 <div className="flex justify-end gap-2 mt-4 pt-4 border-t border-slate-200 dark:border-slate-700">
                   <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); deleteUser(user.id); }}>
                     <Trash2 className="w-4 h-4 text-red-500" />
@@ -440,6 +559,143 @@ const UsersPage = () => {
           </CardContent>
         </Card>
       )}
+      
+      {/* Roles Management Dialog */}
+      <Dialog open={showRolesDialog} onOpenChange={setShowRolesDialog}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="font-barlow uppercase flex items-center gap-2">
+              <Settings className="w-5 h-5" />
+              Menaxho Rolet
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="space-y-4 pt-4">
+            {/* Default Roles */}
+            <div>
+              <Label className="text-sm font-semibold text-slate-500 uppercase tracking-wide">
+                Rolet e Sistemit (të palëvizshme)
+              </Label>
+              <div className="mt-2 space-y-2">
+                {DEFAULT_ROLES.map(role => (
+                  <div 
+                    key={role.value}
+                    className={`flex items-center justify-between p-3 rounded-ios ${isDark ? 'bg-ios-dark-secondary-bg' : 'bg-ios-bg'}`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className={`w-3 h-3 rounded-full ${
+                        role.color === 'purple' ? 'bg-purple-500' :
+                        role.color === 'yellow' ? 'bg-yellow-500' :
+                        role.color === 'orange' ? 'bg-brand-orange' :
+                        role.color === 'green' ? 'bg-emerald-500' :
+                        role.color === 'blue' ? 'bg-blue-500' :
+                        role.color === 'emerald' ? 'bg-teal-500' :
+                        'bg-slate-500'
+                      }`} />
+                      <span className="font-medium">{role.label}</span>
+                    </div>
+                    <Badge variant="secondary" className="text-xs">Default</Badge>
+                  </div>
+                ))}
+              </div>
+            </div>
+            
+            {/* Custom Roles */}
+            <div>
+              <Label className="text-sm font-semibold text-slate-500 uppercase tracking-wide">
+                Rolet e Personalizuara
+              </Label>
+              <div className="mt-2 space-y-2">
+                {customRoles.length === 0 ? (
+                  <p className="text-sm text-slate-500 italic py-2">Asnjë rol i personalizuar</p>
+                ) : (
+                  customRoles.map(role => (
+                    <div 
+                      key={role.value}
+                      className={`flex items-center justify-between p-3 rounded-ios ${isDark ? 'bg-ios-dark-secondary-bg' : 'bg-ios-bg'}`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <span className={`w-3 h-3 rounded-full ${
+                          role.color === 'purple' ? 'bg-purple-500' :
+                          role.color === 'yellow' ? 'bg-yellow-500' :
+                          role.color === 'orange' ? 'bg-brand-orange' :
+                          role.color === 'green' ? 'bg-emerald-500' :
+                          role.color === 'blue' ? 'bg-blue-500' :
+                          role.color === 'red' ? 'bg-red-500' :
+                          role.color === 'pink' ? 'bg-pink-500' :
+                          'bg-slate-500'
+                        }`} />
+                        <span className="font-medium">{role.label}</span>
+                      </div>
+                      <Button 
+                        size="sm" 
+                        variant="ghost" 
+                        onClick={() => deleteCustomRole(role.value)}
+                        className="text-red-500 hover:text-red-600"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+            
+            {/* Add New Role */}
+            <div className={`p-4 rounded-ios border-2 border-dashed ${isDark ? 'border-ios-dark-separator' : 'border-ios-separator'}`}>
+              <Label className="text-sm font-semibold">Shto Rol të Ri</Label>
+              <div className="flex gap-2 mt-2">
+                <Input
+                  value={newRoleName}
+                  onChange={(e) => setNewRoleName(e.target.value)}
+                  placeholder="Emri i rolit..."
+                  className="flex-1"
+                />
+                <Select value={newRoleColor} onValueChange={setNewRoleColor}>
+                  <SelectTrigger className="w-24">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="gray">
+                      <span className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-slate-500" />Gri</span>
+                    </SelectItem>
+                    <SelectItem value="red">
+                      <span className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-red-500" />Kuq</span>
+                    </SelectItem>
+                    <SelectItem value="pink">
+                      <span className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-pink-500" />Rozë</span>
+                    </SelectItem>
+                    <SelectItem value="purple">
+                      <span className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-purple-500" />Vjollcë</span>
+                    </SelectItem>
+                    <SelectItem value="blue">
+                      <span className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-blue-500" />Blu</span>
+                    </SelectItem>
+                    <SelectItem value="green">
+                      <span className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-emerald-500" />Gjelbër</span>
+                    </SelectItem>
+                    <SelectItem value="yellow">
+                      <span className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-yellow-500" />Verdhë</span>
+                    </SelectItem>
+                    <SelectItem value="orange">
+                      <span className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-brand-orange" />Portokall</span>
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+                <Button onClick={addCustomRole} className="bg-brand-blue hover:bg-brand-blue/90">
+                  <Plus className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+            
+            <div className="flex justify-end pt-2">
+              <Button variant="outline" onClick={() => setShowRolesDialog(false)}>
+                Mbyll
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

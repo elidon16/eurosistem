@@ -1512,7 +1512,11 @@ def can_manage_users(role: str) -> bool:
 @api_router.post("/auth/login", response_model=TokenResponse)
 async def login(data: UserLogin):
     user = await db.users.find_one({"username": data.username}, {"_id": 0})
-    if not user or not verify_password(data.password, user["password_hash"]):
+    if not user:
+        raise HTTPException(status_code=401, detail="Credenziali non valide")
+    
+    stored_hash = user.get("password_hash")
+    if not stored_hash or not verify_password(data.password, stored_hash):
         raise HTTPException(status_code=401, detail="Credenziali non valide")
     if not user.get("active", True):
         raise HTTPException(status_code=401, detail="Account disattivato")

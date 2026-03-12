@@ -275,7 +275,7 @@ const CantieriPage = () => {
                     className="flex-1"
                   >
                     <MapPin className="w-4 h-4 mr-2" />
-                    {showMapPicker ? 'Nascondi mappa' : 'Scegli dalla mappa'}
+                    {showMapPicker ? 'Fshih hartën' : 'Zgjidh nga harta'}
                   </Button>
                 </div>
                 

@@ -56,7 +56,7 @@ const AttendanceReportPage = () => {
       link.remove();
       toast.success('PDF scaricato');
     } catch (err) {
-      toast.error(t('error_export_pdf') || 'Gabim në eksportimin PDF');
+      toast.error(t('error_export_pdf'));
     }
   };
 
@@ -170,7 +170,7 @@ const AttendanceReportPage = () => {
                 <div>
                   <p className="text-xs text-slate-500 uppercase">{t('total_salary')}</p>
                   <p className="font-mono text-2xl font-bold text-brand-orange">
-                    €{report.total_salary_all?.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                    €{report.total_salary_all?.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                   </p>
                 </div>
                 <Euro className="w-8 h-8 text-brand-orange/20" />
@@ -221,7 +221,7 @@ const AttendanceReportPage = () => {
                       <div className="text-center">
                         <p className="text-xs text-slate-500">{t('gross_salary')}</p>
                         <p className="font-mono font-bold text-lg text-brand-orange">
-                          €{emp.gross_salary?.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                          €{emp.gross_salary?.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
@@ -263,7 +263,7 @@ const AttendanceReportPage = () => {
                           {emp.salary_type === 'monthly' && (
                             <div className="flex justify-between">
                               <span className="text-slate-500">{t('monthly_salary')}:</span>
-                              <span className="font-mono">€{emp.monthly_salary?.toLocaleString('it-IT')}</span>
+                              <span className="font-mono">€{emp.monthly_salary?.toLocaleString('sq-AL')}</span>
                             </div>
                           )}
                         </div>
@@ -355,7 +355,7 @@ const AttendanceReportPage = () => {
                 <div>
                   <p className="text-sm text-slate-500">{t('gross_salary')}</p>
                   <p className="font-mono text-xl font-bold text-brand-orange">
-                    €{selectedEmployee.gross_salary?.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                    €{selectedEmployee.gross_salary?.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                   </p>
                 </div>
               </div>

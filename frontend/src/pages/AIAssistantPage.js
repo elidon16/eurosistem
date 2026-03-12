@@ -94,10 +94,10 @@ const AIAssistantPage = () => {
       }
     } catch (err) {
       console.error('Error:', err);
-      toast.error(err.response?.data?.detail || 'Errore nella comunicazione con l\'IA');
+      toast.error(err.response?.data?.detail || t('error'));
       setMessages(prev => [...prev, {
         role: 'assistant',
-        content: '❌ Mi dispiace, si è verificato un errore. Riprova tra poco.',
+        content: '❌ Na vjen keq, ndodhi një gabim. Provo përsëri.',
         timestamp: new Date().toISOString()
       }]);
     } finally {
@@ -107,7 +107,7 @@ const AIAssistantPage = () => {
   };
 
   const clearHistory = async () => {
-    if (!window.confirm(t('confirm_clear_history') || 'Vuoi eliminare la cronologia della chat?')) return;
+    if (!window.confirm(t('confirm_clear_history'))) return;
     
     try {
       await axios.delete(`${API}/ai/chat-history/${sessionId}`);
@@ -116,7 +116,7 @@ const AIAssistantPage = () => {
         content: 'Cronologia eliminata. Come posso aiutarti?',
         timestamp: new Date().toISOString()
       }]);
-      toast.success(t('history_cleared') || 'Cronologia eliminata');
+      toast.success(t('history_cleared'));
     } catch (err) {
       toast.error(t('error'));
     }
@@ -146,14 +146,14 @@ const AIAssistantPage = () => {
           </div>
           <div>
             <h1 className="text-xl font-bold text-slate-900 dark:text-white">
-              {t('ai_assistant') || 'Assistente IA'}
+              {t('ai_assistant')}
             </h1>
             <p className="text-sm text-slate-500">GPT-5.2 • EURO SISTEM</p>
           </div>
         </div>
         <Button variant="outline" size="sm" onClick={clearHistory}>
           <Trash2 className="w-4 h-4 mr-2" />
-          {t('clear_history') || 'Cancella'}
+          {t('clear_history')}
         </Button>
       </div>
 
@@ -213,7 +213,7 @@ const AIAssistantPage = () => {
                     })}
                   </div>
                   <p className={`text-xs mt-1 ${msg.role === 'user' ? 'text-blue-100' : 'text-slate-400'}`}>
-                    {new Date(msg.timestamp).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}
+                    {new Date(msg.timestamp).toLocaleTimeString('sq-AL', { hour: '2-digit', minute: '2-digit' })}
                   </p>
                 </div>
                 {msg.role === 'user' && (
@@ -232,7 +232,7 @@ const AIAssistantPage = () => {
                 <div className="bg-slate-100 dark:bg-slate-800 p-3 rounded-2xl rounded-bl-md">
                   <div className="flex items-center gap-2 text-slate-500">
                     <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span className="text-sm">{t('thinking') || 'Sto pensando...'}</span>
+                    <span className="text-sm">{t('thinking')}</span>
                   </div>
                 </div>
               </div>
@@ -250,7 +250,7 @@ const AIAssistantPage = () => {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyPress={handleKeyPress}
-              placeholder={t('type_message') || 'Scrivi un messaggio...'}
+              placeholder={t('type_message')}
               disabled={loading}
               className="flex-1"
               data-testid="ai-chat-input"
@@ -265,7 +265,7 @@ const AIAssistantPage = () => {
             </Button>
           </div>
           <p className="text-xs text-slate-400 mt-2 text-center">
-            {t('ai_disclaimer') || 'L\'IA analizza i dati aziendali per fornirti consigli personalizzati'}
+            {t('ai_disclaimer')}
           </p>
         </div>
       </Card>

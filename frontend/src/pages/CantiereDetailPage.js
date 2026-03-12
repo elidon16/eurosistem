@@ -183,16 +183,16 @@ const CantiereDetailPage = () => {
     
     // Populate form with current values
     setEditForm({
-      name: cantiere.name || '',
-      address: cantiere.address || '',
-      client_name: cantiere.client_name || '',
-      client_phone: cantiere.client_phone || '',
-      capo_cantiere_id: cantiere.capo_cantiere_id || '',
+      name: cantiere.name,
+      address: cantiere.address,
+      client_name: cantiere.client_name,
+      client_phone: cantiere.client_phone,
+      capo_cantiere_id: cantiere.capo_cantiere_id,
       start_date: cantiere.start_date ? cantiere.start_date.split('T')[0] : '',
       estimated_end_date: cantiere.estimated_end_date ? cantiere.estimated_end_date.split('T')[0] : '',
-      budget: cantiere.budget || '',
-      description: cantiere.description || '',
-      status: cantiere.status || 'attivo'
+      budget: cantiere.budget,
+      description: cantiere.description,
+      status: cantiere.status
     });
     setShowEditCantiereDialog(true);
   };
@@ -214,7 +214,7 @@ const CantiereDetailPage = () => {
       setShowEditCantiereDialog(false);
       fetchData();
     } catch (err) {
-      toast.error((t('error_saving') || 'Gabim në ruajtje'));
+      toast.error((t('error_saving')));
     } finally {
       setSavingCantiere(false);
     }
@@ -257,7 +257,7 @@ const CantiereDetailPage = () => {
       setAvanzamentoPhotos([]);
       fetchData();
     } catch (err) {
-      toast.error(t('error_generic') || 'Gabim');
+      toast.error(t('error_generic'));
     }
   };
 
@@ -283,7 +283,7 @@ const CantiereDetailPage = () => {
       setMaterialeNotes('');
       fetchData();
     } catch (err) {
-      toast.error(t('error_generic') || 'Gabim');
+      toast.error(t('error_generic'));
     }
   };
 
@@ -305,7 +305,7 @@ const CantiereDetailPage = () => {
       setPresenzaHours('8');
       fetchData();
     } catch (err) {
-      toast.error(t('error_generic') || 'Gabim');
+      toast.error(t('error_generic'));
     }
   };
 
@@ -315,7 +315,7 @@ const CantiereDetailPage = () => {
       toast.success(t('status_updated'));
       fetchData();
     } catch (err) {
-      toast.error(t('error_generic') || 'Gabim');
+      toast.error(t('error_generic'));
     }
   };
 
@@ -356,21 +356,21 @@ const CantiereDetailPage = () => {
     const materialiDaFatturare = materialiRicevuti.filter(m => !m.invoiced);
     
     if (materialiDaFatturare.length === 0) {
-      toast.error(t('no_materials_to_invoice') || 'Nessun materiale da fatturare');
+      toast.error(t('no_materials_to_invoice'));
       return;
     }
     
     setGeneratingBozza(true);
     try {
       const res = await axios.post(`${API}/cantieri/${id}/genera-bozza-fattura`, {
-        client_name: bozzaClientName || cantiere?.client_name || '',
-        client_address: bozzaClientAddress || '',
-        client_vat: bozzaClientVat || '',
+        client_name: bozzaClientName || cantiere?.client_name,
+        client_address: bozzaClientAddress,
+        client_vat: bozzaClientVat,
         is_situazione: bozzaIsSituazione,
-        notes: bozzaNotes || ''
+        notes: bozzaNotes
       });
       
-      toast.success(`${t('draft_created') || 'Bozza creata'}: ${res.data.number}${bozzaIsSituazione ? ` (SAL ${res.data.situazione_number})` : ''}`);
+      toast.success(`${t('draft_created')}: ${res.data.number}${bozzaIsSituazione ? ` (SAL ${res.data.situazione_number})` : ''}`);
       setShowGeneraBozzaDialog(false);
       
       // Reset form
@@ -471,7 +471,7 @@ const CantiereDetailPage = () => {
   const confirmPresenza = async (presenzaId) => {
     try {
       await axios.put(`${API}/presenze/${presenzaId}/confirm`);
-      toast.success(t('hours_confirmed') || 'Ore confermate');
+      toast.success(t('hours_confirmed'));
       fetchData();
     } catch (err) {
       toast.error(err.response?.data?.detail || t('error'));
@@ -488,7 +488,7 @@ const CantiereDetailPage = () => {
         was_present: operaioWasPresent,
         notes: operaioPresenzaNotes
       });
-      toast.success(t('hours_registered') || 'Ore registrate');
+      toast.success(t('hours_registered'));
       setShowOperaioPresenzaDialog(false);
       setOperaioPresenzaHours('8');
       setOperaioPresenzaNotes('');
@@ -507,7 +507,7 @@ const CantiereDetailPage = () => {
       toast.success(t('status_updated'));
       fetchData();
     } catch (err) {
-      toast.error(t('error_generic') || 'Gabim');
+      toast.error(t('error_generic'));
     }
   };
 
@@ -561,13 +561,13 @@ const CantiereDetailPage = () => {
               const url = window.URL.createObjectURL(blob);
               const link = document.createElement('a');
               link.href = url;
-              link.download = `Dossier_Cantiere_${cantiere?.name?.replace(/\s/g, '_') || 'Cantiere'}.pdf`;
+              link.download = `Dossier_Cantiere_${cantiere?.name?.replace(/\s/g, '_')}.pdf`;
               document.body.appendChild(link);
               link.click();
               document.body.removeChild(link);
-              toast.success('Dossier scaricato');
+              toast.success('Dosieri u shkarkua');
             } catch (err) {
-              toast.error((t('error_generic') || 'Gabim'));
+              toast.error((t('error_generic')));
             }
           }}
           data-testid="download-dossier-cantiere-btn"
@@ -641,7 +641,7 @@ const CantiereDetailPage = () => {
                   data-testid="edit-cantiere-btn"
                 >
                   <Edit className="w-4 h-4 mr-2" />
-                  {t('edit') || 'Modifica'}
+                  {t('edit')}
                 </Button>
               )}
               
@@ -661,12 +661,12 @@ const CantiereDetailPage = () => {
       <Dialog open={showEditCantiereDialog} onOpenChange={setShowEditCantiereDialog}>
         <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="font-barlow uppercase">Modifica Cantiere</DialogTitle>
+            <DialogTitle className="font-barlow uppercase">Ndrysho Kantierin</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 pt-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <Label>{t('cantiere_name') || 'Emri i Kantierit'} *</Label>
+                <Label>{t('cantiere_name')} *</Label>
                 <Input
                   value={editForm.name}
                   onChange={(e) => setEditForm({...editForm, name: e.target.value})}
@@ -674,23 +674,23 @@ const CantiereDetailPage = () => {
                 />
               </div>
               <div>
-                <Label>{t('status') || 'Statusi'}</Label>
+                <Label>{t('status')}</Label>
                 <Select value={editForm.status} onValueChange={(v) => setEditForm({...editForm, status: v})}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="attivo">{t('active') || 'Aktiv'}</SelectItem>
-                    <SelectItem value="in_pausa">{t('paused') || 'Në Pushim'}</SelectItem>
-                    <SelectItem value="completato">{t('completed') || 'Përfunduar'}</SelectItem>
-                    <SelectItem value="chiuso">{t('closed') || 'Mbyllur'}</SelectItem>
+                    <SelectItem value="attivo">{t('active')}</SelectItem>
+                    <SelectItem value="in_pausa">{t('paused')}</SelectItem>
+                    <SelectItem value="completato">{t('completed')}</SelectItem>
+                    <SelectItem value="chiuso">{t('closed')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
             </div>
             
             <div>
-              <Label>{t('address') || 'Adresa'} *</Label>
+              <Label>{t('address')} *</Label>
               <Input
                 value={editForm.address}
                 onChange={(e) => setEditForm({...editForm, address: e.target.value})}
@@ -699,14 +699,14 @@ const CantiereDetailPage = () => {
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <Label>{t('client_name') || 'Emri i Klientit'} *</Label>
+                <Label>{t('client_name')} *</Label>
                 <Input
                   value={editForm.client_name}
                   onChange={(e) => setEditForm({...editForm, client_name: e.target.value})}
                 />
               </div>
               <div>
-                <Label>{t('client_phone') || 'Telefoni i Klientit'}</Label>
+                <Label>{t('client_phone')}</Label>
                 <Input
                   value={editForm.client_phone}
                   onChange={(e) => setEditForm({...editForm, client_phone: e.target.value})}
@@ -715,10 +715,10 @@ const CantiereDetailPage = () => {
             </div>
             
             <div>
-              <Label>{t('capo_cantiere') || 'Shefi i Kantierit'}</Label>
+              <Label>{t('capo_cantiere')}</Label>
               <Select value={editForm.capo_cantiere_id} onValueChange={(v) => setEditForm({...editForm, capo_cantiere_id: v})}>
                 <SelectTrigger>
-                  <SelectValue placeholder={t('select') || 'Zgjidh...'} />
+                  <SelectValue placeholder={t('select')} />
                 </SelectTrigger>
                 <SelectContent>
                   {capiCantiere.map((u) => (
@@ -730,7 +730,7 @@ const CantiereDetailPage = () => {
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <Label>{t('start_date') || 'Data e Fillimit'}</Label>
+                <Label>{t('start_date')}</Label>
                 <Input
                   type="date"
                   value={editForm.start_date}
@@ -738,7 +738,7 @@ const CantiereDetailPage = () => {
                 />
               </div>
               <div>
-                <Label>{t('end_date') || 'Data e Përfundimit të Parashikuar'}</Label>
+                <Label>{t('end_date')}</Label>
                 <Input
                   type="date"
                   value={editForm.estimated_end_date}
@@ -748,7 +748,7 @@ const CantiereDetailPage = () => {
             </div>
             
             <div>
-              <Label>{t('budget') || 'Buxheti'} (€)</Label>
+              <Label>{t('budget')} (€)</Label>
               <Input
                 type="number"
                 value={editForm.budget}
@@ -757,7 +757,7 @@ const CantiereDetailPage = () => {
             </div>
             
             <div>
-              <Label>{t('description') || 'Përshkrimi'}</Label>
+              <Label>{t('description')}</Label>
               <Textarea
                 value={editForm.description}
                 onChange={(e) => setEditForm({...editForm, description: e.target.value})}
@@ -767,10 +767,10 @@ const CantiereDetailPage = () => {
             
             <div className="flex justify-end gap-2 pt-4">
               <Button variant="outline" onClick={() => setShowEditCantiereDialog(false)}>
-                {t('cancel') || 'Anulo'}
+                {t('cancel')}
               </Button>
               <Button onClick={saveCantiereChanges} disabled={savingCantiere}>
-                {savingCantiere ? (t('saving') || 'Duke ruajtur...') : (t('save') || 'Ruaj')}
+                {savingCantiere ? (t('saving')) : (t('save'))}
               </Button>
             </div>
           </div>
@@ -797,7 +797,7 @@ const CantiereDetailPage = () => {
                 <div className="text-right">
                   <p className="text-sm text-slate-500">{t('estimated_total')}</p>
                   <p className="font-mono text-2xl font-bold text-emerald-500">
-                    €{preventivoTotal.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                    €{preventivoTotal.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                   </p>
                 </div>
                 {canEditPreventivo && (
@@ -861,12 +861,12 @@ const CantiereDetailPage = () => {
                                     ...newPreventivoItem,
                                     description: v,
                                     unit_price: product?.cost_price || 0,
-                                    unit: product?.unit || 'pz'
+                                    unit: product?.unit
                                   });
                                 }}
                               >
                                 <SelectTrigger>
-                                  <SelectValue placeholder={t('select_product') || 'Seleziona prodotto'} />
+                                  <SelectValue placeholder={t('select_product')} />
                                 </SelectTrigger>
                                 <SelectContent>
                                   {products.map((p) => (
@@ -933,7 +933,7 @@ const CantiereDetailPage = () => {
                           <div>
                             <p className="text-sm text-slate-500">{t('estimated_total')}</p>
                             <p className="font-mono text-xl font-bold text-emerald-500">
-                              €{preventivoTotal.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                              €{preventivoTotal.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                             </p>
                           </div>
                           <Button onClick={savePreventivoItems} className="bg-emerald-500 hover:bg-emerald-600">
@@ -1103,7 +1103,7 @@ const CantiereDetailPage = () => {
           <DialogTrigger asChild>
             <Button variant="outline" className="h-auto py-4 border-amber-500 text-amber-500 hover:bg-amber-500/10 font-barlow uppercase tracking-wide" data-testid="add-material-btn">
               <Package className="w-5 h-5 mr-2" />
-              {t('material_request') || 'Segnala Materiale'}
+              {t('material_request')}
             </Button>
           </DialogTrigger>
             <DialogContent>
@@ -1245,16 +1245,16 @@ const CantiereDetailPage = () => {
             <DialogTrigger asChild>
               <Button variant="outline" className="h-auto py-4 border-emerald-500 text-emerald-500 hover:bg-emerald-500/10 font-barlow uppercase tracking-wide" data-testid="register-hours-btn">
                 <Clock className="w-5 h-5 mr-2" />
-                {t('register_hours') || 'Registra Ore'}
+                {t('register_hours')}
               </Button>
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle className="font-barlow uppercase">{t('register_hours') || 'Registra le tue Ore'}</DialogTitle>
+                <DialogTitle className="font-barlow uppercase">{t('register_hours')}</DialogTitle>
               </DialogHeader>
               <div className="space-y-4 pt-4">
                 <div>
-                  <Label>{t('date') || 'Data'} *</Label>
+                  <Label>{t('date')} *</Label>
                   <Popover>
                     <PopoverTrigger asChild>
                       <Button variant="outline" className="w-full justify-start text-left font-normal">
@@ -1273,7 +1273,7 @@ const CantiereDetailPage = () => {
                   </Popover>
                 </div>
                 <div>
-                  <Label>{t('hours_worked') || 'Ore Lavorate'}</Label>
+                  <Label>{t('hours_worked')}</Label>
                   <Input
                     type="number"
                     min="0"
@@ -1285,16 +1285,16 @@ const CantiereDetailPage = () => {
                   />
                 </div>
                 <div>
-                  <Label>{t('notes') || 'Note'}</Label>
+                  <Label>{t('notes')}</Label>
                   <Textarea
                     value={operaioPresenzaNotes}
                     onChange={(e) => setOperaioPresenzaNotes(e.target.value)}
-                    placeholder={t('notes_placeholder') || 'Aggiungi note opzionali...'}
+                    placeholder={t('notes_placeholder')}
                     rows={2}
                   />
                 </div>
                 <Button onClick={submitOperaioPresenza} className="w-full bg-emerald-500 hover:bg-emerald-600" data-testid="submit-operaio-presenza-btn">
-                  {t('save') || 'Salva'}
+                  {t('save')}
                 </Button>
               </div>
             </DialogContent>
@@ -1309,7 +1309,7 @@ const CantiereDetailPage = () => {
             {!isOperaio && (
               <>
                 <TabsTrigger value="avanzamenti" className="font-barlow uppercase text-xs whitespace-nowrap px-3">{t('avanzamenti_tab')}</TabsTrigger>
-                <TabsTrigger value="ricevuti" className="font-barlow uppercase text-xs whitespace-nowrap px-3">{t('received_materials') || 'Ricevuti'}</TabsTrigger>
+                <TabsTrigger value="ricevuti" className="font-barlow uppercase text-xs whitespace-nowrap px-3">{t('received_materials')}</TabsTrigger>
                 <TabsTrigger value="varianti" className="font-barlow uppercase text-xs whitespace-nowrap px-3">
                   <FileSignature className="w-3 h-3 mr-1" />
                   Varianti
@@ -1321,7 +1321,7 @@ const CantiereDetailPage = () => {
               </>
             )}
             <TabsTrigger value="presenze" className="font-barlow uppercase text-xs whitespace-nowrap px-3">{t('presenze_tab')}</TabsTrigger>
-            <TabsTrigger value="materiali" className="font-barlow uppercase text-xs whitespace-nowrap px-3">{t('missing_materials') || 'Mancanti'}</TabsTrigger>
+            <TabsTrigger value="materiali" className="font-barlow uppercase text-xs whitespace-nowrap px-3">{t('missing_materials')}</TabsTrigger>
             <TabsTrigger value="documenti" className="font-barlow uppercase text-xs whitespace-nowrap px-3">{t('documents')}</TabsTrigger>
           </TabsList>
         </div>
@@ -1381,17 +1381,17 @@ const CantiereDetailPage = () => {
                       <Receipt className="w-6 h-6 text-green-600 dark:text-green-400" />
                     </div>
                     <div>
-                      <p className="text-sm text-green-700 dark:text-green-300">{t('received_from_purchases') || 'Materiali da fatture acquisto'}</p>
+                      <p className="text-sm text-green-700 dark:text-green-300">{t('received_from_purchases')}</p>
                       <p className="text-2xl font-bold text-green-800 dark:text-green-200">
-                        {materialiRicevuti.length} {t('items') || 'articoli'}
+                        {materialiRicevuti.length} {t('items')}
                         <span className="text-sm font-normal ml-2">
-                          ({materialiRicevuti.filter(m => !m.invoiced).length} {t('to_invoice') || 'da fatturare'})
+                          ({materialiRicevuti.filter(m => !m.invoiced).length} {t('to_invoice')})
                         </span>
                       </p>
                     </div>
                     {canViewPrices && (
                     <div className="ml-auto text-right">
-                      <p className="text-sm text-green-700 dark:text-green-300">{t('total_value') || 'Valore totale'}</p>
+                      <p className="text-sm text-green-700 dark:text-green-300">{t('total_value')}</p>
                       <p className="text-xl font-bold text-green-800 dark:text-green-200">
                         €{materialiRicevuti.reduce((sum, m) => sum + (m.quantity * m.unit_price), 0).toFixed(2)}
                       </p>
@@ -1404,14 +1404,14 @@ const CantiereDetailPage = () => {
                     <div className="mt-4 pt-4 border-t border-green-200 dark:border-green-700">
                       <Button 
                         onClick={() => {
-                          setBozzaClientName(cantiere?.client_name || '');
+                          setBozzaClientName(cantiere?.client_name);
                           setShowGeneraBozzaDialog(true);
                         }}
                         className="w-full bg-amber-500 hover:bg-amber-600 text-white"
                         data-testid="generate-draft-invoice-btn"
                       >
                         <FileText className="w-4 h-4 mr-2" />
-                        {t('generate_draft_invoice') || 'Genera Bozza Fattura'}
+                        {t('generate_draft_invoice')}
                         <Badge className="ml-2 bg-amber-600">{materialiRicevuti.filter(m => !m.invoiced).length}</Badge>
                       </Button>
                     </div>
@@ -1433,7 +1433,7 @@ const CantiereDetailPage = () => {
                             {m.invoiced && (
                               <Badge className="bg-green-500 text-white text-xs">
                                 <Check className="w-3 h-3 mr-1" />
-                                {t('invoiced') || 'Fatturato'}
+                                {t('invoiced')}
                               </Badge>
                             )}
                             {m.code && (
@@ -1453,7 +1453,7 @@ const CantiereDetailPage = () => {
                             )}
                             {m.fornitore_name && (
                               <span className="text-slate-400">
-                                {t('from') || 'da'}: {m.fornitore_name}
+                                {t('from')}: {m.fornitore_name}
                               </span>
                             )}
                           </div>
@@ -1483,8 +1483,8 @@ const CantiereDetailPage = () => {
               <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
                 <CardContent className="p-8 text-center">
                   <Receipt className="w-12 h-12 mx-auto text-slate-300 mb-2" />
-                  <p className="text-slate-500">{t('no_received_materials') || 'Nessun materiale ricevuto da fatture acquisto'}</p>
-                  <p className="text-sm text-slate-400 mt-1">{t('add_from_purchase_invoices') || 'Aggiungi materiali dalle fatture di acquisto'}</p>
+                  <p className="text-slate-500">{t('no_received_materials')}</p>
+                  <p className="text-sm text-slate-400 mt-1">{t('add_from_purchase_invoices')}</p>
                 </CardContent>
               </Card>
             )}
@@ -1527,11 +1527,11 @@ const CantiereDetailPage = () => {
                           {m.urgency === 'urgente' && (
                             <Badge variant="destructive" className="text-xs">
                               <AlertTriangle className="w-3 h-3 mr-1" />
-                              {t('urgent') || 'URGENTE'}
+                              {t('urgent')}
                             </Badge>
                           )}
                           {m.urgency === 'alta' && (
-                            <Badge className="bg-orange-500 text-xs">{t('high') || 'ALTA'}</Badge>
+                            <Badge className="bg-orange-500 text-xs">{t('high')}</Badge>
                           )}
                         </div>
                         <p className="text-sm text-slate-500">
@@ -1543,14 +1543,14 @@ const CantiereDetailPage = () => {
                       </div>
                       <div className="flex items-center gap-2">
                         <Badge variant={m.status === 'delivered' ? 'default' : m.status === 'ordered' ? 'outline' : 'secondary'}>
-                          {m.status === 'pending' ? t('in_waiting') || 'In Attesa' : 
-                           m.status === 'ordered' ? t('ordered') || 'Ordinato' :
-                           m.status === 'delivered' ? t('consegnato') || 'Consegnato' : m.status}
+                          {m.status === 'pending' ? t('in_waiting') : 
+                           m.status === 'ordered' ? t('ordered') :
+                           m.status === 'delivered' ? t('consegnato') : m.status}
                         </Badge>
                         {(isDirigente || isSupervisor || isFinanze) && m.status === 'pending' && (
                           <Button size="sm" variant="outline" onClick={() => updateMaterialeStatus(m.id, 'ordered')}>
                             <Package className="w-4 h-4 mr-1" />
-                            {t('mark_ordered') || 'Ordinato'}
+                            {t('mark_ordered')}
                           </Button>
                         )}
                         {(isDirigente || isSupervisor || isFinanze) && m.status === 'ordered' && (
@@ -1567,7 +1567,7 @@ const CantiereDetailPage = () => {
               <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
                 <CardContent className="p-8 text-center">
                   <Package className="w-12 h-12 mx-auto text-slate-300 mb-2" />
-                  <p className="text-slate-500">{t('no_missing_materials') || 'Nessun materiale mancante segnalato'}</p>
+                  <p className="text-slate-500">{t('no_missing_materials')}</p>
                 </CardContent>
               </Card>
             )}
@@ -1587,7 +1587,7 @@ const CantiereDetailPage = () => {
                         <p className="text-sm text-slate-500">{new Date(p.date).toLocaleDateString()}</p>
                         {p.needs_confirmation && !p.confirmed && p.assigned_hours && (
                           <p className="text-xs text-amber-600 mt-1">
-                            {t('assigned_hours') || 'Ore assegnate'}: {p.assigned_hours}h
+                            {t('assigned_hours')}: {p.assigned_hours}h
                           </p>
                         )}
                       </div>
@@ -1596,20 +1596,20 @@ const CantiereDetailPage = () => {
                           <Badge className={p.needs_confirmation && !p.confirmed ? 'bg-amber-500' : 'bg-brand-blue'}>{p.hours_worked}h</Badge>
                           <p className="text-xs text-slate-400 mt-1">
                             {p.confirmed ? (
-                              <span className="text-green-600">{t('confirmed') || 'Confermato'}</span>
+                              <span className="text-green-600">{t('confirmed')}</span>
                             ) : p.needs_confirmation ? (
-                              <span className="text-amber-600">{t('to_confirm') || 'Da confermare'}</span>
+                              <span className="text-amber-600">{t('to_confirm')}</span>
                             ) : (
                               t('pending')
                             )}
                           </p>
                           {p.confirmed && p.confirmed_by_name && (
                             <p className="text-xs text-slate-400">
-                              {t('by') || 'da'} {p.confirmed_by_name}
+                              {t('by')} {p.confirmed_by_name}
                             </p>
                           )}
                         </div>
-                        {/* Pulsante Conferma - solo per chi può confermare */}
+                        {/* Butoni Konfirmo - vetëm për ata që mund të konfirmojnë */}
                         {p.needs_confirmation && !p.confirmed && (isDirigente || isSupervisor || isFinanze || isCapoCantiere) && (
                           <Button
                             size="sm"
@@ -1776,7 +1776,7 @@ const CantiereDetailPage = () => {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <FileText className="w-5 h-5 text-amber-500" />
-              {t('generate_draft_invoice') || 'Genera Bozza Fattura'}
+              {t('generate_draft_invoice')}
             </DialogTitle>
           </DialogHeader>
           
@@ -1784,9 +1784,9 @@ const CantiereDetailPage = () => {
             {/* Riepilogo materiali */}
             <div className="p-3 bg-amber-50 dark:bg-amber-900/20 rounded-lg border border-amber-200 dark:border-amber-800">
               <p className="text-sm text-amber-700 dark:text-amber-300">
-                {t('materials_to_invoice') || 'Materiali da includere'}:
+                {t('materials_to_invoice')}:
                 <span className="font-bold ml-2">
-                  {materialiRicevuti.filter(m => !m.invoiced).length} {t('items') || 'articoli'}
+                  {materialiRicevuti.filter(m => !m.invoiced).length} {t('items')}
                 </span>
               </p>
               <p className="text-lg font-bold text-amber-800 dark:text-amber-200">
@@ -1797,29 +1797,29 @@ const CantiereDetailPage = () => {
             {/* Client Info */}
             <div className="space-y-3">
               <div>
-                <Label>{t('client_name') || 'Nome Cliente'}</Label>
+                <Label>{t('client_name')}</Label>
                 <Input 
                   value={bozzaClientName}
                   onChange={(e) => setBozzaClientName(e.target.value)}
-                  placeholder={t('client_name_placeholder') || 'Nome del cliente'}
+                  placeholder={t('client_name_placeholder')}
                 />
               </div>
               
               <div>
-                <Label>{t('client_address') || 'Indirizzo'}</Label>
+                <Label>{t('client_address')}</Label>
                 <Input 
                   value={bozzaClientAddress}
                   onChange={(e) => setBozzaClientAddress(e.target.value)}
-                  placeholder={t('client_address_placeholder') || 'Indirizzo del cliente'}
+                  placeholder={t('client_address_placeholder')}
                 />
               </div>
               
               <div>
-                <Label>{t('client_vat') || 'P.IVA / NIPT'}</Label>
+                <Label>{t('client_vat')}</Label>
                 <Input 
                   value={bozzaClientVat}
                   onChange={(e) => setBozzaClientVat(e.target.value)}
-                  placeholder={t('client_vat_placeholder') || 'Partita IVA'}
+                  placeholder={t('client_vat_placeholder')}
                 />
               </div>
             </div>
@@ -1835,21 +1835,21 @@ const CantiereDetailPage = () => {
               />
               <div>
                 <Label htmlFor="bozza_situazione" className="font-semibold text-blue-700 dark:text-blue-400 cursor-pointer">
-                  {t('situazione_sal') || 'Situazione (SAL)'}
+                  {t('situazione_sal')}
                 </Label>
                 <p className="text-sm text-blue-600 dark:text-blue-500">
-                  {t('situazione_description') || 'Genera numero progressivo SAL'}
+                  {t('situazione_description')}
                 </p>
               </div>
             </div>
 
             {/* Notes */}
             <div>
-              <Label>{t('notes') || 'Note'}</Label>
+              <Label>{t('notes')}</Label>
               <Textarea 
                 value={bozzaNotes}
                 onChange={(e) => setBozzaNotes(e.target.value)}
-                placeholder={t('invoice_notes_placeholder') || 'Note aggiuntive...'}
+                placeholder={t('invoice_notes_placeholder')}
                 rows={2}
               />
             </div>
@@ -1861,7 +1861,7 @@ const CantiereDetailPage = () => {
                 onClick={() => setShowGeneraBozzaDialog(false)}
                 className="flex-1"
               >
-                {t('cancel') || 'Annulla'}
+                {t('cancel')}
               </Button>
               <Button 
                 onClick={generaBozzaFattura}
@@ -1873,7 +1873,7 @@ const CantiereDetailPage = () => {
                 ) : (
                   <FileText className="w-4 h-4 mr-2" />
                 )}
-                {t('generate') || 'Genera'}
+                {t('generate')}
               </Button>
             </div>
           </div>

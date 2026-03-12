@@ -174,7 +174,7 @@ const NotificationsPage = () => {
         {unreadCount > 0 && (
           <Button onClick={markAllAsRead} variant="outline" className="font-barlow uppercase tracking-wide">
             <CheckCircle className="w-4 h-4 mr-2" />
-            {t('mark_all_read') || 'Shëno të gjitha si të lexuara'}
+            {t('mark_all_read')}
           </Button>
         )}
       </div>
@@ -256,7 +256,7 @@ const NotificationsPage = () => {
           ) : (
             <div className="p-12 text-center">
               <Bell className="w-16 h-16 mx-auto text-slate-300 dark:text-slate-600 mb-4" />
-              <p className="text-slate-500">Nessuna notifica</p>
+              <p className="text-slate-500">Asnjë njoftim</p>
             </div>
           )}
         </CardContent>

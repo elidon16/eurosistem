@@ -181,7 +181,7 @@ const OperaioDashboard = () => {
         <CardHeader className="pb-2">
           <CardTitle className="font-barlow text-lg font-bold text-slate-800 dark:text-white uppercase tracking-tight flex items-center gap-2">
             <Calendar className="w-5 h-5 text-brand-blue" />
-            {t('today_date')} - {new Date().toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })}
+            {t('today_date')} - {new Date().toLocaleDateString('sq-AL', { weekday: 'long', day: 'numeric', month: 'long' })}
           </CardTitle>
         </CardHeader>
         <CardContent>

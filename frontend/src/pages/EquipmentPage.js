@@ -121,13 +121,13 @@ const EquipmentPage = () => {
     setEditingEquipment(eq);
     setForm({
       nome: eq.nome,
-      tipo: eq.tipo || '',
-      marca: eq.marca || '',
-      modello: eq.modello || '',
-      numero_seriale: eq.numero_seriale || '',
-      anno_acquisto: eq.anno_acquisto || '',
-      valore_acquisto: eq.valore_acquisto || '',
-      note: eq.note || ''
+      tipo: eq.tipo,
+      marca: eq.marca,
+      modello: eq.modello,
+      numero_seriale: eq.numero_seriale,
+      anno_acquisto: eq.anno_acquisto,
+      valore_acquisto: eq.valore_acquisto,
+      note: eq.note
     });
     setShowDialog(true);
   };
@@ -204,7 +204,7 @@ const EquipmentPage = () => {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <Label>Lloji *</Label>
-                  <Select value={form.tipo || 'none'} onValueChange={(v) => setForm(prev => ({ ...prev, tipo: v === 'none' ? '' : v }))}>
+                  <Select value={form.tipo} onValueChange={(v) => setForm(prev => ({ ...prev, tipo: v === 'none' ? '' : v }))}>
                     <SelectTrigger>
                       <SelectValue placeholder="Zgjidh llojin..." />
                     </SelectTrigger>
@@ -432,7 +432,7 @@ const EquipmentPage = () => {
         <Card className="p-12 text-center">
           <Package className="w-16 h-16 mx-auto text-slate-300 mb-4" />
           <p className="text-slate-500">
-            {searchTerm || filterCategory !== 'all' || filterStatus !== 'all' 
+            {searchTerm || filterType !== 'all' || filterStatus !== 'all' 
               ? 'Asnjë pajisje nuk u gjet me këto filtra' 
               : 'Asnjë pajisje e regjistruar'}
           </p>

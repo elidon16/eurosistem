@@ -82,12 +82,12 @@ const DDASectionComponent = ({ cantiereId, canEdit = true }) => {
       resetForm();
       fetchDDA();
     } catch (err) {
-      toast.error(err.response?.data?.detail || 'Errore nella creazione');
+      toast.error(err.response?.data?.detail || 'Gabim në krijim');
     }
   };
 
   const handleDeleteDDA = async (ddaId) => {
-    if (!window.confirm('Eliminare questo rapporto giornaliero?')) return;
+    if (!window.confirm('Fshi këtë raport ditor?')) return;
     try {
       await axios.delete(`${API}/dda/${ddaId}`);
       toast.success('Rapporto eliminato');
@@ -195,7 +195,7 @@ const DDASectionComponent = ({ cantiereId, canEdit = true }) => {
         <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
           <CardContent className="p-8 text-center">
             <Calendar className="w-12 h-12 mx-auto mb-3 text-slate-400" />
-            <p className="text-slate-500">Nessun rapporto giornaliero registrato</p>
+            <p className="text-slate-500">Asnjë raport ditor i regjistruar</p>
             {canEdit && (
               <Button onClick={() => setShowDialog(true)} variant="outline" className="mt-4">
                 <Plus className="w-4 h-4 mr-2" />
@@ -389,7 +389,7 @@ const DDASectionComponent = ({ cantiereId, canEdit = true }) => {
               <Textarea 
                 value={formData.note_giornata}
                 onChange={(e) => setFormData({...formData, note_giornata: e.target.value})}
-                placeholder="Descrivi le attività svolte oggi..."
+                placeholder="Përshkruaj aktivitetet e kryera sot..."
                 rows={3}
                 data-testid="dda-note-input"
               />
@@ -426,7 +426,7 @@ const DDASectionComponent = ({ cantiereId, canEdit = true }) => {
               <div className="p-3 bg-amber-50 dark:bg-amber-900/20 rounded space-y-2">
                 <div className="grid grid-cols-2 gap-2">
                   <Input 
-                    placeholder="Nome mezzo (es. Escavatore)"
+                    placeholder="Emri i mjetit (p.sh. Ekskavator)"
                     value={newMezzo.mezzo_nome}
                     onChange={(e) => setNewMezzo({...newMezzo, mezzo_nome: e.target.value})}
                     data-testid="dda-mezzo-nome-input"
@@ -434,7 +434,7 @@ const DDASectionComponent = ({ cantiereId, canEdit = true }) => {
                   <Input 
                     type="number"
                     step="0.5"
-                    placeholder="Ore lavoro"
+                    placeholder="Orë pune"
                     value={newMezzo.ore_lavoro}
                     onChange={(e) => setNewMezzo({...newMezzo, ore_lavoro: e.target.value})}
                     data-testid="dda-mezzo-ore-input"
@@ -444,12 +444,12 @@ const DDASectionComponent = ({ cantiereId, canEdit = true }) => {
                   <Input 
                     type="number"
                     step="0.1"
-                    placeholder="Carburante (litri)"
+                    placeholder="Karburant (litra)"
                     value={newMezzo.carburante_litri}
                     onChange={(e) => setNewMezzo({...newMezzo, carburante_litri: e.target.value})}
                   />
                   <Input 
-                    placeholder="Note mezzo"
+                    placeholder="Shënime mjeti"
                     value={newMezzo.note}
                     onChange={(e) => setNewMezzo({...newMezzo, note: e.target.value})}
                   />
@@ -477,7 +477,7 @@ const DDASectionComponent = ({ cantiereId, canEdit = true }) => {
               <Textarea 
                 value={formData.problemi_segnalati}
                 onChange={(e) => setFormData({...formData, problemi_segnalati: e.target.value})}
-                placeholder="Segnala eventuali problemi riscontrati..."
+                placeholder="Raporto problemet e hasura..."
                 rows={2}
                 className="border-red-200 focus:border-red-400"
               />
@@ -485,9 +485,9 @@ const DDASectionComponent = ({ cantiereId, canEdit = true }) => {
             
             {/* Actions */}
             <div className="flex justify-end gap-3 pt-4 border-t">
-              <Button variant="outline" onClick={() => setShowDialog(false)}>Annulla</Button>
+              <Button variant="outline" onClick={() => setShowDialog(false)}>Anulo</Button>
               <Button onClick={handleCreateDDA} className="bg-brand-blue hover:bg-brand-blue/90" data-testid="save-dda-btn">
-                Salva Rapporto
+                Ruaj Raportin
               </Button>
             </div>
           </div>

@@ -50,7 +50,7 @@ const ScadenzarioPage = () => {
       {/* Header */}
       <div>
         <h1 className="font-barlow text-2xl font-bold text-slate-800 dark:text-white uppercase tracking-tight">
-          {t('scadenzario') || 'Scadenzario Pagamenti'}
+          {t('scadenzario')}
         </h1>
         <p className="font-manrope text-slate-500">Crediti, Debiti e Scadenze</p>
       </div>
@@ -63,7 +63,7 @@ const ScadenzarioPage = () => {
               <div>
                 <p className="text-xs text-slate-500 uppercase">Da Incassare</p>
                 <p className="font-barlow text-2xl font-bold text-green-600">
-                  €{summary.totale_crediti.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                  €{summary.totale_crediti.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                 </p>
                 <p className="text-xs text-slate-500">{summary.num_crediti} fatture</p>
               </div>
@@ -72,7 +72,7 @@ const ScadenzarioPage = () => {
             {summary.crediti_in_ritardo > 0 && (
               <div className="mt-2 p-2 bg-red-50 dark:bg-red-900/20 rounded text-xs text-red-600">
                 <AlertTriangle className="w-3 h-3 inline mr-1" />
-                €{summary.crediti_in_ritardo.toLocaleString('it-IT')} in ritardo
+                €{summary.crediti_in_ritardo.toLocaleString('sq-AL')} me vonesë
               </div>
             )}
           </CardContent>
@@ -84,7 +84,7 @@ const ScadenzarioPage = () => {
               <div>
                 <p className="text-xs text-slate-500 uppercase">Da Pagare</p>
                 <p className="font-barlow text-2xl font-bold text-red-600">
-                  €{summary.totale_debiti.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                  €{summary.totale_debiti.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                 </p>
                 <p className="text-xs text-slate-500">{summary.num_debiti} fatture</p>
               </div>
@@ -93,7 +93,7 @@ const ScadenzarioPage = () => {
             {summary.debiti_in_ritardo > 0 && (
               <div className="mt-2 p-2 bg-red-50 dark:bg-red-900/20 rounded text-xs text-red-600">
                 <AlertTriangle className="w-3 h-3 inline mr-1" />
-                €{summary.debiti_in_ritardo.toLocaleString('it-IT')} in ritardo
+                €{summary.debiti_in_ritardo.toLocaleString('sq-AL')} me vonesë
               </div>
             )}
           </CardContent>
@@ -105,7 +105,7 @@ const ScadenzarioPage = () => {
               <div>
                 <p className="text-xs text-slate-500 uppercase">Stipendi</p>
                 <p className="font-barlow text-2xl font-bold text-amber-600">
-                  €{summary.totale_stipendi.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                  €{summary.totale_stipendi.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                 </p>
                 <p className="text-xs text-slate-500">{summary.num_stipendi} buste paga</p>
               </div>
@@ -120,7 +120,7 @@ const ScadenzarioPage = () => {
               <div>
                 <p className="text-xs text-slate-500 uppercase">Saldo Previsionale</p>
                 <p className={`font-barlow text-2xl font-bold ${summary.saldo_previsionale >= 0 ? 'text-blue-600' : 'text-red-600'}`}>
-                  €{summary.saldo_previsionale.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                  €{summary.saldo_previsionale.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                 </p>
                 <p className="text-xs text-slate-500">Crediti - Debiti - Stipendi</p>
               </div>
@@ -161,7 +161,7 @@ const ScadenzarioPage = () => {
             </CardHeader>
             <CardContent>
               {crediti.length === 0 ? (
-                <p className="text-center py-8 text-slate-500">Nessun credito in scadenza</p>
+                <p className="text-center py-8 text-slate-500">Asnjë kredi në skadim</p>
               ) : (
                 <div className="space-y-2">
                   {crediti.map((c) => (
@@ -186,7 +186,7 @@ const ScadenzarioPage = () => {
                       <div className="flex items-center gap-4">
                         <div className="text-right">
                           <p className="font-barlow font-bold text-green-600">
-                            €{c.importo.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                            €{c.importo.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                           </p>
                           {c.scadenza && (
                             <p className={`text-xs ${c.in_ritardo ? 'text-red-500 font-semibold' : 'text-slate-500'}`}>
@@ -218,7 +218,7 @@ const ScadenzarioPage = () => {
             </CardHeader>
             <CardContent>
               {debiti.length === 0 ? (
-                <p className="text-center py-8 text-slate-500">Nessun debito in scadenza</p>
+                <p className="text-center py-8 text-slate-500">Asnjë debi në skadim</p>
               ) : (
                 <div className="space-y-2">
                   {debiti.map((d) => (
@@ -243,7 +243,7 @@ const ScadenzarioPage = () => {
                       <div className="flex items-center gap-4">
                         <div className="text-right">
                           <p className="font-barlow font-bold text-red-600">
-                            €{d.importo.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                            €{d.importo.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                           </p>
                           {d.scadenza && (
                             <p className={`text-xs ${d.in_ritardo ? 'text-red-500 font-semibold' : 'text-slate-500'}`}>
@@ -272,7 +272,7 @@ const ScadenzarioPage = () => {
             </CardHeader>
             <CardContent>
               {stipendi.length === 0 ? (
-                <p className="text-center py-8 text-slate-500">Nessuno stipendio in attesa</p>
+                <p className="text-center py-8 text-slate-500">Asnjë pagë në pritje</p>
               ) : (
                 <div className="space-y-2">
                   {stipendi.map((s) => (
@@ -292,7 +292,7 @@ const ScadenzarioPage = () => {
                       </div>
                       <div className="flex items-center gap-4">
                         <p className="font-barlow font-bold text-amber-600">
-                          €{s.importo.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                          €{s.importo.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                         </p>
                         <Badge variant={s.status === 'approved' ? 'default' : 'secondary'}>
                           {s.status}
@@ -317,7 +317,7 @@ const ScadenzarioPage = () => {
             </CardHeader>
             <CardContent>
               {rate_permute.length === 0 ? (
-                <p className="text-center py-8 text-slate-500">Nessuna rata in scadenza</p>
+                <p className="text-center py-8 text-slate-500">Asnjë këst në skadim</p>
               ) : (
                 <div className="space-y-2">
                   {rate_permute.map((r, idx) => (
@@ -351,7 +351,7 @@ const ScadenzarioPage = () => {
                           <p className={`font-barlow font-bold ${
                             r.in_ritardo ? 'text-red-600' : 'text-purple-600'
                           }`}>
-                            {r.valuta || '€'}{(r.importo || 0).toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                            {r.valuta}{(r.importo || 0).toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                           </p>
                           {r.scadenza && (
                             <p className={`text-xs ${
@@ -373,7 +373,7 @@ const ScadenzarioPage = () => {
                           }
                         >
                           {r.in_ritardo ? 'In Ritardo' : 
-                           (r.giorni_scadenza && r.giorni_scadenza <= 7) ? 'In Scadenza' :
+                           (r.giorni_scadenza && r.giorni_scadenza <= 7) ? 'Në Skadim' :
                            'Da Pagare'}
                         </Badge>
                         <ChevronRight className="w-4 h-4 text-slate-400" />

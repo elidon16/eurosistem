@@ -21,31 +21,31 @@ import { toast } from 'sonner';
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const CATEGORIE_DOCUMENTI = [
-  { id: 'documento_identita', label: 'Documento d\'Identità', obbligatorio: true },
-  { id: 'passaporto', label: 'Passaporto', obbligatorio: false },
-  { id: 'permesso_soggiorno', label: 'Permesso di Soggiorno', obbligatorio: true },
-  { id: 'contratto_lavoro', label: 'Contratto di Lavoro', obbligatorio: true },
-  { id: 'visita_medica', label: 'Visita Medica Idoneità', obbligatorio: true },
-  { id: 'certificazione_sicurezza', label: 'Corso Sicurezza Lavoro', obbligatorio: true },
-  { id: 'patente_guida', label: 'Patente di Guida', obbligatorio: false },
-  { id: 'patente_escavatore', label: 'Patentino Escavatore', obbligatorio: false },
-  { id: 'patente_gru', label: 'Patentino Gru/Sollevamento', obbligatorio: false },
-  { id: 'patente_carrello', label: 'Patentino Carrello Elevatore', obbligatorio: false },
-  { id: 'attestato_primo_soccorso', label: 'Attestato Primo Soccorso', obbligatorio: false },
-  { id: 'attestato_antincendio', label: 'Attestato Antincendio', obbligatorio: false },
-  { id: 'tessera_sanitaria', label: 'Tessera Sanitaria', obbligatorio: true },
-  { id: 'codice_fiscale', label: 'Codice Fiscale/NID', obbligatorio: true },
-  { id: 'iban_banca', label: 'Coordinate Bancarie IBAN', obbligatorio: false },
-  { id: 'altro', label: 'Altro Documento', obbligatorio: false }
+  { id: 'documento_identita', label: 'Dokument Identiteti', obbligatorio: true },
+  { id: 'passaporto', label: 'Pasaportë', obbligatorio: false },
+  { id: 'permesso_soggiorno', label: 'Leje Qëndrimi', obbligatorio: true },
+  { id: 'contratto_lavoro', label: 'Kontratë Pune', obbligatorio: true },
+  { id: 'visita_medica', label: 'Vizitë Mjekësore', obbligatorio: true },
+  { id: 'certificazione_sicurezza', label: 'Kurs Sigurie në Punë', obbligatorio: true },
+  { id: 'patente_guida', label: 'Patentë Shoferi', obbligatorio: false },
+  { id: 'patente_escavatore', label: 'Patentë Ekskavatori', obbligatorio: false },
+  { id: 'patente_gru', label: 'Patentë Vinç', obbligatorio: false },
+  { id: 'patente_carrello', label: 'Patentë Ngritësi', obbligatorio: false },
+  { id: 'attestato_primo_soccorso', label: 'Çertifikatë Ndihma e Parë', obbligatorio: false },
+  { id: 'attestato_antincendio', label: 'Çertifikatë Antizjarr', obbligatorio: false },
+  { id: 'tessera_sanitaria', label: 'Kartë Shëndetësore', obbligatorio: true },
+  { id: 'codice_fiscale', label: 'NID/Kod Fiskal', obbligatorio: true },
+  { id: 'iban_banca', label: 'Koordinatat Bankare IBAN', obbligatorio: false },
+  { id: 'altro', label: 'Dokument Tjetër', obbligatorio: false }
 ];
 
 const TIPI_BONUS = [
-  { id: 'premio_produzione', label: 'Premio Produzione' },
-  { id: 'bonus_presenza', label: 'Bonus Presenza' },
-  { id: 'indennita_trasferta', label: 'Indennità Trasferta' },
-  { id: 'straordinario', label: 'Straordinario' },
-  { id: 'premio_fine_lavoro', label: 'Premio Fine Lavoro' },
-  { id: 'altro', label: 'Altro' }
+  { id: 'premio_produzione', label: 'Çmim Prodhimi' },
+  { id: 'bonus_presenza', label: 'Bonus Prezence' },
+  { id: 'indennita_trasferta', label: 'Dieta Udhëtimi' },
+  { id: 'straordinario', label: 'Orë Shtesë' },
+  { id: 'premio_fine_lavoro', label: 'Çmim Përfundimi Pune' },
+  { id: 'altro', label: 'Tjetër' }
 ];
 
 const BANCHE = [
@@ -123,7 +123,7 @@ const UserDetailPage = () => {
       }
     } catch (err) {
       console.error('Error:', err);
-      toast.error('Errore nel caricamento utente');
+      toast.error('Gabim në ngarkimin e përdoruesit');
     } finally {
       setLoading(false);
     }
@@ -184,18 +184,18 @@ const UserDetailPage = () => {
       setDocForm({ categoria: 'passaporto', nome_documento: '', file_url: '', data_scadenza: '', note: '' });
       fetchDocumenti();
     } catch (err) {
-      toast.error(err.response?.data?.detail || 'Errore');
+      toast.error(err.response?.data?.detail || t('error'));
     }
   };
 
   const handleDeleteDocument = async (docId) => {
-    if (!window.confirm('Eliminare questo documento?')) return;
+    if (!window.confirm('Fshi këtë dokument?')) return;
     try {
       await axios.delete(`${API}/documenti-dipendente/${docId}`);
-      toast.success('Documento eliminato');
+      toast.success('Dokumenti u fshi');
       fetchDocumenti();
     } catch (err) {
-      toast.error('Errore');
+      toast.error(t('error'));
     }
   };
 
@@ -219,7 +219,7 @@ const UserDetailPage = () => {
       setAnticipoForm({ importo: '', valuta: 'EUR', metodo_pagamento: 'contanti', banca_nome: '', note: '' });
       fetchAnticipi();
     } catch (err) {
-      toast.error(err.response?.data?.detail || 'Errore');
+      toast.error(err.response?.data?.detail || t('error'));
     }
   };
 
@@ -244,7 +244,7 @@ const UserDetailPage = () => {
       setSelectedCantiere('');
       fetchBonus();
     } catch (err) {
-      toast.error(err.response?.data?.detail || 'Errore');
+      toast.error(err.response?.data?.detail || t('error'));
     }
   };
 
@@ -311,13 +311,13 @@ const UserDetailPage = () => {
               const url = window.URL.createObjectURL(blob);
               const link = document.createElement('a');
               link.href = url;
-              link.download = `Dossier_${user?.full_name?.replace(/\s/g, '_') || 'Dipendente'}.pdf`;
+              link.download = `Dossier_${user?.full_name?.replace(/\s/g, '_')}.pdf`;
               document.body.appendChild(link);
               link.click();
               document.body.removeChild(link);
-              toast.success('Dossier scaricato');
+              toast.success('Dosieri u shkarkua');
             } catch (err) {
-              toast.error('Errore nel download');
+              toast.error(t('error'));
             }
           }}
           data-testid="download-dossier-btn"
@@ -389,7 +389,7 @@ const UserDetailPage = () => {
                   <Badge className="bg-red-500/10 text-red-500 text-xs">{documentiScaduti} scaduti</Badge>
                 )}
                 {documentiInScadenza > 0 && (
-                  <Badge className="bg-amber-500/10 text-amber-600 text-xs">{documentiInScadenza} in scadenza</Badge>
+                  <Badge className="bg-amber-500/10 text-amber-600 text-xs">{documentiInScadenza} në skadim</Badge>
                 )}
               </div>
             )}
@@ -409,7 +409,7 @@ const UserDetailPage = () => {
             </div>
             {totaleAnticipiNonRecuperati > 0 && (
               <p className="mt-2 text-sm text-amber-600">
-                Da recuperare: {totaleAnticipiNonRecuperati.toFixed(2)}
+                Da rikuperuar: {totaleAnticipiNonRecuperati.toFixed(2)}
               </p>
             )}
           </CardContent>
@@ -428,7 +428,7 @@ const UserDetailPage = () => {
             </div>
             {totaleBonusNonInclusi > 0 && (
               <p className="mt-2 text-sm text-emerald-600">
-                Da includere: {totaleBonusNonInclusi.toFixed(2)}
+                Për t'u përfshirë: {totaleBonusNonInclusi.toFixed(2)}
               </p>
             )}
           </CardContent>
@@ -519,7 +519,7 @@ const UserDetailPage = () => {
               <CardHeader className="pb-2">
                 <CardTitle className="text-base flex items-center gap-2 text-amber-700">
                   <AlertCircle className="w-5 h-5" />
-                  Documenti Obbligatori da Caricare
+                  Dokumentet e Detyrueshme për të Ngarkuar
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -550,7 +550,7 @@ const UserDetailPage = () => {
                   ))}
                 </div>
                 <p className="text-xs text-amber-600 mt-2">
-                  💡 Clicca su un documento per aggiungerlo rapidamente
+                  💡 Kliko mbi një dokument për ta shtuar shpejt
                 </p>
               </CardContent>
             </Card>
@@ -558,17 +558,17 @@ const UserDetailPage = () => {
 
           <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-lg">Documenti Caricati ({documenti.length})</CardTitle>
+              <CardTitle className="text-lg">Dokumentet e Ngarkuara ({documenti.length})</CardTitle>
               <Button size="sm" onClick={() => setShowDocDialog(true)} data-testid="add-document-btn">
                 <Plus className="w-4 h-4 mr-2" />
-                Aggiungi
+                {t('add')}
               </Button>
             </CardHeader>
             <CardContent>
               {documenti.length === 0 ? (
                 <div className="text-center py-8 text-slate-500">
                   <FileText className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                  <p>Nessun documento caricato</p>
+                  <p>Asnjë dokument i ngarkuar</p>
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -583,7 +583,7 @@ const UserDetailPage = () => {
                           <p className="font-medium text-slate-800 dark:text-white">{doc.nome_documento}</p>
                           <p className="text-sm text-slate-500">
                             {CATEGORIE_DOCUMENTI.find(c => c.id === doc.categoria)?.label || doc.categoria}
-                            {doc.data_scadenza && ` - Scadenza: ${new Date(doc.data_scadenza).toLocaleDateString('it-IT')}`}
+                            {doc.data_scadenza && ` - Skadon: ${new Date(doc.data_scadenza).toLocaleDateString('sq-AL')}`}
                           </p>
                         </div>
                       </div>
@@ -605,17 +605,17 @@ const UserDetailPage = () => {
         <TabsContent value="anticipi" className="mt-4">
           <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-lg">Anticipi Stipendio</CardTitle>
+              <CardTitle className="text-lg">Paradhëniet e Pagës</CardTitle>
               <Button size="sm" onClick={() => setShowAnticipoDialog(true)} data-testid="add-anticipo-btn">
                 <Plus className="w-4 h-4 mr-2" />
-                Eroga Anticipo
+                Jep Paradhënie
               </Button>
             </CardHeader>
             <CardContent>
               {anticipi.length === 0 ? (
                 <div className="text-center py-8 text-slate-500">
                   <Banknote className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                  <p>Nessun anticipo erogato</p>
+                  <p>Asnjë paradhënie e dhënë</p>
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -637,19 +637,19 @@ const UserDetailPage = () => {
                             {ant.importo.toFixed(2)} {ant.valuta}
                           </p>
                           <p className="text-sm text-slate-500">
-                            {new Date(ant.data_erogazione).toLocaleDateString('it-IT')} - {ant.metodo_pagamento === 'banca' ? `Banca: ${ant.banca_nome}` : 'Contanti'}
+                            {new Date(ant.data_erogazione).toLocaleDateString('sq-AL')} - {ant.metodo_pagamento === 'banca' ? `Bankë: ${ant.banca_nome}` : 'Cash'}
                           </p>
                           {ant.note && <p className="text-xs text-slate-400">{ant.note}</p>}
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
                         {ant.recuperato ? (
-                          <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/30">Recuperato</Badge>
+                          <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/30">I rikuperuar</Badge>
                         ) : (
-                          <Badge className="bg-amber-500/10 text-amber-600 border-amber-500/30">Da recuperare</Badge>
+                          <Badge className="bg-amber-500/10 text-amber-600 border-amber-500/30">Për t'u rikuperuar</Badge>
                         )}
                         {ant.confermato_dipendente && (
-                          <Badge className="bg-brand-blue/10 text-brand-blue border-brand-blue/30">Confermato</Badge>
+                          <Badge className="bg-brand-blue/10 text-brand-blue border-brand-blue/30">I konfirmuar</Badge>
                         )}
                       </div>
                     </div>
@@ -664,17 +664,17 @@ const UserDetailPage = () => {
         <TabsContent value="bonus" className="mt-4">
           <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-lg">Bonus e Premi</CardTitle>
+              <CardTitle className="text-lg">Bonuset dhe Çmimet</CardTitle>
               <Button size="sm" onClick={() => setShowBonusDialog(true)} data-testid="add-bonus-btn">
                 <Plus className="w-4 h-4 mr-2" />
-                Assegna Bonus
+                Cakto Bonus
               </Button>
             </CardHeader>
             <CardContent>
               {bonus.length === 0 ? (
                 <div className="text-center py-8 text-slate-500">
                   <Gift className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                  <p>Nessun bonus assegnato</p>
+                  <p>Asnjë bonus i caktuar</p>
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -699,11 +699,11 @@ const UserDetailPage = () => {
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="text-sm text-slate-500">{new Date(b.data).toLocaleDateString('it-IT')}</span>
+                        <span className="text-sm text-slate-500">{new Date(b.data).toLocaleDateString('sq-AL')}</span>
                         {b.incluso_in_payslip_id ? (
                           <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/30">In busta paga</Badge>
                         ) : (
-                          <Badge className="bg-purple-500/10 text-purple-500 border-purple-500/30">Da includere</Badge>
+                          <Badge className="bg-purple-500/10 text-purple-500 border-purple-500/30">Për t'u përfshirë</Badge>
                         )}
                       </div>
                     </div>
@@ -715,15 +715,15 @@ const UserDetailPage = () => {
         </TabsContent>
       </Tabs>
 
-      {/* Dialog: Nuovo Documento */}
+      {/* Dialog: Dokument i Ri */}
       <Dialog open={showDocDialog} onOpenChange={setShowDocDialog}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Aggiungi Documento</DialogTitle>
+            <DialogTitle>Shto Dokument</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label>Categoria *</Label>
+              <Label>Kategoria *</Label>
               <Select value={docForm.categoria} onValueChange={(v) => setDocForm({...docForm, categoria: v})}>
                 <SelectTrigger data-testid="doc-categoria-select">
                   <SelectValue />
@@ -736,16 +736,16 @@ const UserDetailPage = () => {
               </Select>
             </div>
             <div>
-              <Label>Nome Documento *</Label>
+              <Label>Emri i Dokumentit *</Label>
               <Input 
                 value={docForm.nome_documento}
                 onChange={(e) => setDocForm({...docForm, nome_documento: e.target.value})}
-                placeholder="es. Passaporto Mario Rossi"
+                placeholder="p.sh. Pasaportë Filan Fisteku"
                 data-testid="doc-nome-input"
               />
             </div>
             <div>
-              <Label>Data Scadenza</Label>
+              <Label>Data e Skadimit</Label>
               <Input 
                 type="date"
                 value={docForm.data_scadenza}
@@ -754,34 +754,34 @@ const UserDetailPage = () => {
               />
             </div>
             <div>
-              <Label>Note</Label>
+              <Label>{t('notes')}</Label>
               <Textarea 
                 value={docForm.note}
                 onChange={(e) => setDocForm({...docForm, note: e.target.value})}
-                placeholder="Note opzionali..."
+                placeholder={t('optional_notes')}
                 rows={2}
               />
             </div>
             <div className="flex justify-end gap-3 pt-2">
-              <Button variant="outline" onClick={() => setShowDocDialog(false)}>Annulla</Button>
+              <Button variant="outline" onClick={() => setShowDocDialog(false)}>{t('cancel')}</Button>
               <Button onClick={handleCreateDocument} className="bg-brand-blue hover:bg-brand-blue/90" data-testid="save-document-btn">
-                Salva
+                {t('save')}
               </Button>
             </div>
           </div>
         </DialogContent>
       </Dialog>
 
-      {/* Dialog: Nuovo Anticipo */}
+      {/* Dialog: Paradhënie e Re */}
       <Dialog open={showAnticipoDialog} onOpenChange={setShowAnticipoDialog}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Eroga Anticipo Stipendio</DialogTitle>
+            <DialogTitle>Jep Paradhënie Page</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label>Importo *</Label>
+                <Label>Shuma *</Label>
                 <Input 
                   type="number"
                   step="0.01"
@@ -805,23 +805,23 @@ const UserDetailPage = () => {
               </div>
             </div>
             <div>
-              <Label>Metodo Pagamento *</Label>
+              <Label>Metoda e Pagesës *</Label>
               <Select value={anticipoForm.metodo_pagamento} onValueChange={(v) => setAnticipoForm({...anticipoForm, metodo_pagamento: v})}>
                 <SelectTrigger data-testid="anticipo-metodo-select">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="contanti">Contanti</SelectItem>
-                  <SelectItem value="banca">Bonifico Bancario</SelectItem>
+                  <SelectItem value="contanti">Cash</SelectItem>
+                  <SelectItem value="banca">Transfertë Bankare</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             {anticipoForm.metodo_pagamento === 'banca' && (
               <div>
-                <Label>Banca *</Label>
+                <Label>Banka *</Label>
                 <Select value={anticipoForm.banca_nome} onValueChange={(v) => setAnticipoForm({...anticipoForm, banca_nome: v})}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Seleziona banca" />
+                    <SelectValue placeholder={t('select_bank')} />
                   </SelectTrigger>
                   <SelectContent>
                     {BANCHE.map(b => (
@@ -832,39 +832,39 @@ const UserDetailPage = () => {
               </div>
             )}
             <div>
-              <Label>Note</Label>
+              <Label>{t('notes')}</Label>
               <Textarea 
                 value={anticipoForm.note}
                 onChange={(e) => setAnticipoForm({...anticipoForm, note: e.target.value})}
-                placeholder="Note opzionali..."
+                placeholder={t('optional_notes')}
                 rows={2}
               />
             </div>
             <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-sm p-3">
               <p className="text-sm text-amber-700 dark:text-amber-400">
                 <AlertTriangle className="w-4 h-4 inline mr-1" />
-                L'anticipo verrà registrato automaticamente come uscita in Cassa e sarà recuperato nella prossima busta paga.
+                Paradhënia do të regjistrohet automatikisht si dalje në Arkë dhe do të rikuperohet në fletëpagën e ardhshme.
               </p>
             </div>
             <div className="flex justify-end gap-3 pt-2">
-              <Button variant="outline" onClick={() => setShowAnticipoDialog(false)}>Annulla</Button>
+              <Button variant="outline" onClick={() => setShowAnticipoDialog(false)}>{t('cancel')}</Button>
               <Button onClick={handleCreateAnticipo} className="bg-amber-600 hover:bg-amber-600/90" data-testid="save-anticipo-btn">
-                Eroga Anticipo
+                Jep Paradhënie
               </Button>
             </div>
           </div>
         </DialogContent>
       </Dialog>
 
-      {/* Dialog: Nuovo Bonus */}
+      {/* Dialog: Bonus i Ri */}
       <Dialog open={showBonusDialog} onOpenChange={setShowBonusDialog}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Assegna Bonus</DialogTitle>
+            <DialogTitle>Cakto Bonus</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label>Tipo Bonus *</Label>
+              <Label>Lloji i Bonusit *</Label>
               <Select value={bonusForm.tipo_bonus} onValueChange={(v) => setBonusForm({...bonusForm, tipo_bonus: v})}>
                 <SelectTrigger data-testid="bonus-tipo-select">
                   <SelectValue />
@@ -877,7 +877,7 @@ const UserDetailPage = () => {
               </Select>
             </div>
             <div>
-              <Label>Importo *</Label>
+              <Label>Shuma *</Label>
               <Input 
                 type="number"
                 step="0.01"
@@ -888,13 +888,13 @@ const UserDetailPage = () => {
               />
             </div>
             <div>
-              <Label>Cantiere (opzionale)</Label>
+              <Label>Kantieri (opsional)</Label>
               <Select value={selectedCantiere} onValueChange={setSelectedCantiere}>
                 <SelectTrigger data-testid="bonus-cantiere-select">
-                  <SelectValue placeholder="Nessun cantiere specifico" />
+                  <SelectValue placeholder="Asnjë kantier specifik" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">Nessuno</SelectItem>
+                  <SelectItem value="none">Asnjë</SelectItem>
                   {cantieri.map(c => (
                     <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
                   ))}
@@ -902,33 +902,33 @@ const UserDetailPage = () => {
               </Select>
             </div>
             <div>
-              <Label>Descrizione</Label>
+              <Label>{t('description')}</Label>
               <Textarea 
                 value={bonusForm.descrizione}
                 onChange={(e) => setBonusForm({...bonusForm, descrizione: e.target.value})}
-                placeholder="Descrizione del bonus..."
+                placeholder="Përshkrimi i bonusit..."
                 rows={2}
               />
             </div>
             <div>
-              <Label>Note</Label>
+              <Label>{t('notes')}</Label>
               <Textarea 
                 value={bonusForm.note}
                 onChange={(e) => setBonusForm({...bonusForm, note: e.target.value})}
-                placeholder="Note opzionali..."
+                placeholder={t('optional_notes')}
                 rows={2}
               />
             </div>
             <div className="bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 rounded-sm p-3">
               <p className="text-sm text-emerald-700 dark:text-emerald-400">
                 <Gift className="w-4 h-4 inline mr-1" />
-                Il bonus sarà incluso automaticamente nella prossima busta paga del dipendente.
+                Bonusi do të përfshihet automatikisht në fletëpagën e ardhshme të punonjësit.
               </p>
             </div>
             <div className="flex justify-end gap-3 pt-2">
-              <Button variant="outline" onClick={() => setShowBonusDialog(false)}>Annulla</Button>
+              <Button variant="outline" onClick={() => setShowBonusDialog(false)}>{t('cancel')}</Button>
               <Button onClick={handleCreateBonus} className="bg-emerald-600 hover:bg-emerald-600/90" data-testid="save-bonus-btn">
-                Assegna Bonus
+                Cakto Bonus
               </Button>
             </div>
           </div>

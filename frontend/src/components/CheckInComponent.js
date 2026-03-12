@@ -76,7 +76,7 @@ const CheckInComponent = ({ user }) => {
               reject(new Error('Timeout richiesta GPS'));
               break;
             default:
-              reject(new Error('Errore GPS sconosciuto'));
+              reject(new Error('Gabim GPS i panjohur'));
           }
         },
         {
@@ -105,7 +105,7 @@ const CheckInComponent = ({ user }) => {
       
       fetchStatus();
     } catch (err) {
-      const errorMsg = err.response?.data?.detail || err.message || 'Errore check-in';
+      const errorMsg = err.response?.data?.detail || err.message || 'Gabim check-in';
       setGpsError(errorMsg);
       toast.error(errorMsg);
     } finally {
@@ -130,7 +130,7 @@ const CheckInComponent = ({ user }) => {
       
       fetchStatus();
     } catch (err) {
-      const errorMsg = err.response?.data?.detail || err.message || 'Errore check-out';
+      const errorMsg = err.response?.data?.detail || err.message || 'Gabim check-out';
       setGpsError(errorMsg);
       toast.error(errorMsg);
     } finally {
@@ -162,7 +162,7 @@ const CheckInComponent = ({ user }) => {
         <CardContent className="p-8 text-center">
           <AlertTriangle className="w-16 h-16 mx-auto mb-4 text-amber-500" />
           <h2 className="text-xl font-bold text-amber-700 dark:text-amber-400 mb-2">
-            Nessuna Assegnazione
+            Asnjë Caktim
           </h2>
           <p className="text-amber-600 dark:text-amber-300">
             Non hai cantieri assegnati per oggi. Contatta il supervisore.

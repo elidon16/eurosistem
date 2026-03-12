@@ -61,7 +61,7 @@ const CostReportPage = () => {
   };
 
   const formatCurrency = (value) => {
-    return new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(value || 0);
+    return new Intl.NumberFormat('sq-AL', { style: 'currency', currency: 'EUR' }).format(value || 0);
   };
 
   const months = [
@@ -287,7 +287,7 @@ const CostReportPage = () => {
                 );
               })}
               {(!reportData?.cantieri_performance || reportData?.cantieri_performance.length === 0) && (
-                <p className="text-center text-slate-500 py-4">Nessun dato disponibile</p>
+                <p className="text-center text-slate-500 py-4">Asnjë e dhënë e disponueshme</p>
               )}
             </div>
           </CardContent>

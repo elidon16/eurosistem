@@ -74,11 +74,11 @@ const SettingsPage = () => {
     const handleMessage = (event) => {
       if (event.data?.type === 'GOOGLE_CALENDAR_CONNECTED') {
         setCalendarConnected(true);
-        setCalendarEmail(event.data.email || '');
+        setCalendarEmail(event.data.email);
         toast.success('Google Calendar connesso!');
         fetchCalendarStatus();
       } else if (event.data?.type === 'GOOGLE_CALENDAR_ERROR') {
-        toast.error('Errore connessione: ' + event.data.error);
+        toast.error('Gabim në lidhje: ' + event.data.error);
       }
     };
     window.addEventListener('message', handleMessage);
@@ -93,8 +93,8 @@ const SettingsPage = () => {
         axios.get(`${API}/config/exchange-rate`).catch(() => ({ data: { rate: 100 } }))
       ]);
       
-      setHourlyRate(costiRes.data.hourly_rate?.toString() || '15');
-      setTaxPercentage(costiRes.data.tax_percentage?.toString() || '30');
+      setHourlyRate(costiRes.data.hourly_rate?.toString());
+      setTaxPercentage(costiRes.data.tax_percentage?.toString());
       
       if (companyRes.data && Object.keys(companyRes.data).length > 0) {
         setCompanyData({ ...companyData, ...companyRes.data });
@@ -112,7 +112,7 @@ const SettingsPage = () => {
     try {
       const res = await axios.get(`${API}/oauth/calendar/status`);
       setCalendarConnected(res.data.connected);
-      setCalendarEmail(res.data.google_email || '');
+      setCalendarEmail(res.data.google_email);
     } catch (err) {
       console.error('Calendar status error:', err);
     }
@@ -133,7 +133,7 @@ const SettingsPage = () => {
         `width=${width},height=${height},left=${left},top=${top}`
       );
     } catch (err) {
-      toast.error('Errore avvio connessione Google');
+      toast.error('Gabim në nisjen e lidhjes Google');
     } finally {
       setCalendarLoading(false);
     }
@@ -148,7 +148,7 @@ const SettingsPage = () => {
       setSyncResult(null);
       toast.success('Google Calendar disconnesso');
     } catch (err) {
-      toast.error('Errore disconnessione');
+      toast.error('Gabim në shkëputje');
     } finally {
       setCalendarLoading(false);
     }
@@ -163,10 +163,10 @@ const SettingsPage = () => {
       if (res.data.synced_count > 0) {
         toast.success(`${res.data.synced_count} scadenze sincronizzate!`);
       } else {
-        toast.info('Nessuna nuova scadenza da sincronizzare');
+        toast.info('Asnjë skadencë e re për të sinkronizuar');
       }
     } catch (err) {
-      toast.error('Errore sincronizzazione');
+      toast.error('Gabim në sinkronizim');
     } finally {
       setSyncing(false);
     }
@@ -186,11 +186,11 @@ const SettingsPage = () => {
     if (bank) {
       setEditingBank(bank);
       setBankForm({
-        nome_banca: bank.nome_banca || '',
-        nr_conto_lek: bank.nr_conto_lek || '',
-        iban_lek: bank.iban_lek || '',
-        nr_conto_eur: bank.nr_conto_eur || '',
-        iban_eur: bank.iban_eur || ''
+        nome_banca: bank.nome_banca,
+        nr_conto_lek: bank.nr_conto_lek,
+        iban_lek: bank.iban_lek,
+        nr_conto_eur: bank.nr_conto_eur,
+        iban_eur: bank.iban_eur
       });
     } else {
       setEditingBank(null);
@@ -222,20 +222,20 @@ const SettingsPage = () => {
       setBankDialogOpen(false);
       fetchBanks();
     } catch (err) {
-      toast.error('Errore salvataggio banca');
+      toast.error('Gabim në ruajtjen e bankës');
     } finally {
       setSavingBank(false);
     }
   };
 
   const handleDeleteBank = async (bankId) => {
-    if (!window.confirm('Eliminare questa banca?')) return;
+    if (!window.confirm('Fshi këtë bankë?')) return;
     try {
       await axios.delete(`${API}/config/banks/${bankId}`);
-      toast.success('Banca eliminata');
+      toast.success('Banka u fshi');
       fetchBanks();
     } catch (err) {
-      toast.error('Errore eliminazione');
+      toast.error('Gabim në fshirje');
     }
   };
 
@@ -471,7 +471,7 @@ const SettingsPage = () => {
                 </div>
                 
                 <div className="space-y-2">
-                  <Label>{t('phone') || 'Telefono'}</Label>
+                  <Label>{t('phone')}</Label>
                   <Input
                     value={companyData.phone}
                     onChange={(e) => setCompanyData({...companyData, phone: e.target.value})}
@@ -538,7 +538,7 @@ const SettingsPage = () => {
                 {isDirigente && (
                   <Button onClick={() => openBankDialog()} className="bg-brand-orange hover:bg-brand-orange/90" data-testid="add-bank-btn">
                     <Plus className="w-4 h-4 mr-2" />
-                    Aggiungi Banca
+                    Shto Bankë
                   </Button>
                 )}
               </div>
@@ -551,8 +551,8 @@ const SettingsPage = () => {
               {banks.length === 0 ? (
                 <div className="text-center py-8 text-slate-400">
                   <Landmark className="w-12 h-12 mx-auto mb-2 opacity-50" />
-                  <p>Nessuna banca configurata</p>
-                  <p className="text-sm">Aggiungi i tuoi conti bancari per includerli nelle fatture</p>
+                  <p>Asnjë bankë e konfiguruar</p>
+                  <p className="text-sm">Shto llogaritë tuaja bankare për t'i përfshirë në fatura</p>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
@@ -571,10 +571,10 @@ const SettingsPage = () => {
                       {banks.map((bank) => (
                         <tr key={bank.id} className="border-b border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">
                           <td className="p-3 font-medium">{bank.nome_banca}</td>
-                          <td className="p-3 text-slate-600 dark:text-slate-400">{bank.nr_conto_lek || '-'}</td>
-                          <td className="p-3 text-slate-600 dark:text-slate-400 text-xs">{bank.iban_lek || '-'}</td>
-                          <td className="p-3 text-slate-600 dark:text-slate-400">{bank.nr_conto_eur || '-'}</td>
-                          <td className="p-3 text-slate-600 dark:text-slate-400 text-xs">{bank.iban_eur || '-'}</td>
+                          <td className="p-3 text-slate-600 dark:text-slate-400">{bank.nr_conto_lek}</td>
+                          <td className="p-3 text-slate-600 dark:text-slate-400 text-xs">{bank.iban_lek}</td>
+                          <td className="p-3 text-slate-600 dark:text-slate-400">{bank.nr_conto_eur}</td>
+                          <td className="p-3 text-slate-600 dark:text-slate-400 text-xs">{bank.iban_eur}</td>
                           {isDirigente && (
                             <td className="p-3 text-center">
                               <div className="flex items-center justify-center gap-1">
@@ -598,7 +598,7 @@ const SettingsPage = () => {
               <Dialog open={bankDialogOpen} onOpenChange={setBankDialogOpen}>
                 <DialogContent className="sm:max-w-lg">
                   <DialogHeader>
-                    <DialogTitle>{editingBank ? 'Modifica Banca' : 'Nuova Banca'}</DialogTitle>
+                    <DialogTitle>{editingBank ? 'Ndrysho Bankën' : 'Bankë e Re'}</DialogTitle>
                   </DialogHeader>
                   <div className="space-y-4 py-4">
                     <div className="space-y-2">
@@ -650,10 +650,10 @@ const SettingsPage = () => {
                     </div>
                     
                     <div className="flex justify-end gap-2 pt-4">
-                      <Button variant="outline" onClick={() => setBankDialogOpen(false)}>Annulla</Button>
+                      <Button variant="outline" onClick={() => setBankDialogOpen(false)}>{t('cancel')}</Button>
                       <Button onClick={handleSaveBank} disabled={savingBank} className="bg-brand-orange hover:bg-brand-orange/90" data-testid="save-bank-btn">
                         {savingBank ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
-                        Salva
+                        {t('save')}
                       </Button>
                     </div>
                   </div>
@@ -876,7 +876,7 @@ const SettingsPage = () => {
                   <div className="border-t border-slate-200 dark:border-slate-700 pt-4">
                     <h4 className="font-semibold mb-2">Sincronizza Scadenze</h4>
                     <p className="text-sm text-slate-500 mb-4">
-                      Crea eventi nel tuo calendario per tutte le scadenze future: fatture da incassare, pagamenti fornitori, rate appartamenti e documenti in scadenza.
+                      Crea eventi nel tuo calendario per tutte le scadenze future: fatture da incassare, pagamenti fornitori, rate appartamenti e documenti në skadim.
                     </p>
                     
                     <Button 
@@ -945,7 +945,7 @@ const SettingsPage = () => {
             </CardHeader>
             <CardContent className="space-y-6">
               <p className="text-sm text-slate-600 dark:text-slate-400">
-                Ricevi notifiche push sul tuo dispositivo per scadenze imminenti: fatture, rate, pagamenti fornitori e documenti in scadenza.
+                Ricevi notifiche push sul tuo dispositivo per scadenze imminenti: fatture, rate, pagamenti fornitori e documenti në skadim.
               </p>
 
               {/* Status */}
@@ -988,7 +988,7 @@ const SettingsPage = () => {
                       data-testid="test-push-btn"
                     >
                       <BellRing className="w-4 h-4 mr-2" />
-                      Invia Test
+                      Dërgo Test
                     </Button>
                   )}
                 </div>
@@ -1000,7 +1000,7 @@ const SettingsPage = () => {
                   🔔 Le notifiche push vengono inviate automaticamente ogni mattina alle 08:00 per le scadenze imminenti:
                 </p>
                 <ul className="text-sm text-purple-600 dark:text-purple-400 mt-2 space-y-1 ml-4">
-                  <li>• Fatture in scadenza domani</li>
+                  <li>• Fatture në skadim domani</li>
                   <li>• Pagamenti fornitori domani</li>
                   <li>• Rate appartamenti tra 3 giorni</li>
                   <li>• Documenti dipendenti tra 7 giorni</li>

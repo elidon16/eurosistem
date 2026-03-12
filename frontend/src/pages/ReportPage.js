@@ -170,7 +170,7 @@ const ReportPage = () => {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(url);
-      toast.success('Excel scaricato');
+      toast.success('Excel u shkarkua');
     } catch (err) {
       toast.error('Gabim në shkarkimin Excel');
     }
@@ -191,7 +191,7 @@ const ReportPage = () => {
       link.href = downloadUrl;
       
       const extension = format === 'excel' ? 'xlsx' : format;
-      link.download = `report_${selectedMonth || 'all'}.${extension}`;
+      link.download = `report_${selectedMonth}.${extension}`;
       
       document.body.appendChild(link);
       link.click();
@@ -208,7 +208,7 @@ const ReportPage = () => {
 
   const formatCurrency = (value) => {
     if (!canViewFinances || value === null || value === undefined) return '—';
-    return new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(value || 0);
+    return new Intl.NumberFormat('sq-AL', { style: 'currency', currency: 'EUR' }).format(value || 0);
   };
 
   const costBreakdownData = summaryReport && canViewFinances ? [
@@ -218,7 +218,7 @@ const ReportPage = () => {
   ] : [];
 
   const cantieriCostData = summaryReport?.cantieri?.map(c => ({
-    name: c.cantiere?.name?.substring(0, 12) || 'N/A',
+    name: c.cantiere?.name?.substring(0, 12),
     costo: canViewFinances ? (c.total_cost || 0) : 0,
     ore: c.total_hours || 0
   })) || [];
@@ -442,7 +442,7 @@ const ReportPage = () => {
                       </ResponsiveContainer>
                     ) : (
                       <div className="h-[250px] flex items-center justify-center text-slate-500">
-                        Nessun dato disponibile
+                        Asnjë e dhënë e disponueshme
                       </div>
                     )}
                   </CardContent>
@@ -622,7 +622,7 @@ const ReportPage = () => {
             <div className="flex items-center justify-center py-12">
               <div className="text-center">
                 <RefreshCw className="w-8 h-8 mx-auto mb-3 animate-spin text-purple-500" />
-                <p className="text-slate-500">{t('generating_report') || 'Duke gjeneruar raportin me analizë IA...'}</p>
+                <p className="text-slate-500">{t('generating_report')}</p>
               </div>
             </div>
           ) : monthlyReport ? (
@@ -633,8 +633,8 @@ const ReportPage = () => {
                   <CardContent className="p-6">
                     <div className="flex items-center justify-between">
                       <div>
-                        <p className="text-sm text-green-600 font-medium">{t('month_revenue') || 'Të ardhurat e Muajit'}</p>
-                        <p className="text-3xl font-bold text-green-700">€{monthlyReport.revenue?.current?.toLocaleString('it-IT', { minimumFractionDigits: 0 }) || 0}</p>
+                        <p className="text-sm text-green-600 font-medium">{t('month_revenue')}</p>
+                        <p className="text-3xl font-bold text-green-700">€{monthlyReport.revenue?.current?.toLocaleString('sq-AL', { minimumFractionDigits: 0 }) || 0}</p>
                       </div>
                       <Euro className="w-10 h-10 text-green-500 opacity-50" />
                     </div>
@@ -645,7 +645,7 @@ const ReportPage = () => {
                         <ArrowDown className="w-4 h-4 text-red-600" />
                       )}
                       <span className={`text-sm font-medium ${monthlyReport.revenue?.change >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                        {monthlyReport.revenue?.change_pct > 0 ? '+' : ''}{monthlyReport.revenue?.change_pct || 0}% {t('vs_previous') || 'vs muaji i kaluar'}
+                        {monthlyReport.revenue?.change_pct > 0 ? '+' : ''}{monthlyReport.revenue?.change_pct || 0}% {t('vs_previous')}
                       </span>
                     </div>
                   </CardContent>
@@ -656,7 +656,7 @@ const ReportPage = () => {
                     <div className="flex items-center justify-between">
                       <div>
                         <p className="text-sm text-blue-600 font-medium">Saldo Cassa EUR</p>
-                        <p className="text-3xl font-bold text-blue-700">€{monthlyReport.cash_balance?.eur?.toLocaleString('it-IT', { minimumFractionDigits: 0 }) || 0}</p>
+                        <p className="text-3xl font-bold text-blue-700">€{monthlyReport.cash_balance?.eur?.toLocaleString('sq-AL', { minimumFractionDigits: 0 }) || 0}</p>
                       </div>
                       <Wallet className="w-10 h-10 text-blue-500 opacity-50" />
                     </div>
@@ -668,7 +668,7 @@ const ReportPage = () => {
                     <div className="flex items-center justify-between">
                       <div>
                         <p className="text-sm text-amber-600 font-medium">Saldo Cassa LEK</p>
-                        <p className="text-3xl font-bold text-amber-700">{monthlyReport.cash_balance?.lek?.toLocaleString('it-IT', { minimumFractionDigits: 0 }) || 0} L</p>
+                        <p className="text-3xl font-bold text-amber-700">{monthlyReport.cash_balance?.lek?.toLocaleString('sq-AL', { minimumFractionDigits: 0 }) || 0} L</p>
                       </div>
                       <Wallet className="w-10 h-10 text-amber-500 opacity-50" />
                     </div>
@@ -692,15 +692,15 @@ const ReportPage = () => {
                         <div className="grid grid-cols-3 gap-2 text-sm">
                           <div>
                             <p className="text-slate-500">Të Ardhura</p>
-                            <p className="font-medium text-green-600">€{monthlyReport.most_profitable_cantiere.revenue?.toLocaleString('it-IT', { minimumFractionDigits: 0 })}</p>
+                            <p className="font-medium text-green-600">€{monthlyReport.most_profitable_cantiere.revenue?.toLocaleString('sq-AL', { minimumFractionDigits: 0 })}</p>
                           </div>
                           <div>
                             <p className="text-slate-500">Kosto</p>
-                            <p className="font-medium text-red-600">€{monthlyReport.most_profitable_cantiere.costs?.toLocaleString('it-IT', { minimumFractionDigits: 0 })}</p>
+                            <p className="font-medium text-red-600">€{monthlyReport.most_profitable_cantiere.costs?.toLocaleString('sq-AL', { minimumFractionDigits: 0 })}</p>
                           </div>
                           <div>
                             <p className="text-slate-500">Fitimi</p>
-                            <p className="font-bold text-green-700">€{monthlyReport.most_profitable_cantiere.profit?.toLocaleString('it-IT', { minimumFractionDigits: 0 })}</p>
+                            <p className="font-bold text-green-700">€{monthlyReport.most_profitable_cantiere.profit?.toLocaleString('sq-AL', { minimumFractionDigits: 0 })}</p>
                           </div>
                         </div>
                       </div>
@@ -724,22 +724,22 @@ const ReportPage = () => {
                         <div className="grid grid-cols-3 gap-2 text-sm">
                           <div>
                             <p className="text-slate-500">Të Ardhura</p>
-                            <p className="font-medium text-green-600">€{monthlyReport.least_profitable_cantiere.revenue?.toLocaleString('it-IT', { minimumFractionDigits: 0 })}</p>
+                            <p className="font-medium text-green-600">€{monthlyReport.least_profitable_cantiere.revenue?.toLocaleString('sq-AL', { minimumFractionDigits: 0 })}</p>
                           </div>
                           <div>
                             <p className="text-slate-500">Kosto</p>
-                            <p className="font-medium text-red-600">€{monthlyReport.least_profitable_cantiere.costs?.toLocaleString('it-IT', { minimumFractionDigits: 0 })}</p>
+                            <p className="font-medium text-red-600">€{monthlyReport.least_profitable_cantiere.costs?.toLocaleString('sq-AL', { minimumFractionDigits: 0 })}</p>
                           </div>
                           <div>
                             <p className="text-slate-500">Profitto</p>
                             <p className={`font-bold ${monthlyReport.least_profitable_cantiere.profit >= 0 ? 'text-green-700' : 'text-red-700'}`}>
-                              €{monthlyReport.least_profitable_cantiere.profit?.toLocaleString('it-IT', { minimumFractionDigits: 0 })}
+                              €{monthlyReport.least_profitable_cantiere.profit?.toLocaleString('sq-AL', { minimumFractionDigits: 0 })}
                             </p>
                           </div>
                         </div>
                       </div>
                     ) : (
-                      <p className="text-slate-500">Nessun dato disponibile</p>
+                      <p className="text-slate-500">Asnjë e dhënë e disponueshme</p>
                     )}
                   </CardContent>
                 </Card>
@@ -766,7 +766,7 @@ const ReportPage = () => {
                         </div>
                       </div>
                     ) : (
-                      <p className="text-slate-500">Nessun dato disponibile</p>
+                      <p className="text-slate-500">Asnjë e dhënë e disponueshme</p>
                     )}
                   </CardContent>
                 </Card>
@@ -782,7 +782,7 @@ const ReportPage = () => {
                     <div className="flex items-center justify-between mb-3">
                       <div>
                         <p className="text-2xl font-bold text-amber-600">
-                          €{monthlyReport.unpaid_invoices?.total?.toLocaleString('it-IT', { minimumFractionDigits: 0 }) || 0}
+                          €{monthlyReport.unpaid_invoices?.total?.toLocaleString('sq-AL', { minimumFractionDigits: 0 }) || 0}
                         </p>
                         <p className="text-sm text-slate-500">{monthlyReport.unpaid_invoices?.count || 0} fatture in sospeso</p>
                       </div>
@@ -807,7 +807,7 @@ const ReportPage = () => {
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
                       <Sparkles className="w-5 h-5 text-purple-500" />
-                      {t('ai_tips_title') || 'Këshilla IA'} për {monthlyReport.month_name}
+                      {t('ai_tips_title')} për {monthlyReport.month_name}
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
@@ -835,7 +835,7 @@ const ReportPage = () => {
                 <p className="text-slate-500 mb-4">{t('click_to_generate') || "Kliko 'Rifresko' për të gjeneruar raportin mujor me analizë IA"}</p>
                 <Button onClick={() => fetchMonthlyReport(true)} className="bg-purple-500 hover:bg-purple-600">
                   <Sparkles className="w-4 h-4 mr-2" />
-                  {t('generate_report') || 'Gjenero Raportin Mujor'}
+                  {t('generate_report')}
                 </Button>
               </CardContent>
             </Card>
@@ -859,7 +859,7 @@ const ReportPage = () => {
                     <SelectContent>
                       {[1,2,3,4,5,6,7,8,9,10,11,12].map(m => (
                         <SelectItem key={m} value={m.toString()}>
-                          {new Date(2000, m-1, 1).toLocaleString('it-IT', { month: 'long' })}
+                          {new Date(2000, m-1, 1).toLocaleString('sq-AL', { month: 'long' })}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -876,7 +876,7 @@ const ReportPage = () => {
                   </Select>
                   <Button onClick={fetchFiscalData} variant="outline" size="sm">
                     <RefreshCw className={`w-4 h-4 mr-1 ${fiscalLoading ? 'animate-spin' : ''}`} />
-                    Carica
+                    Ngarko
                   </Button>
                 </div>
               </div>
@@ -885,7 +885,7 @@ const ReportPage = () => {
               {fiscalLoading ? (
                 <div className="text-center py-8">
                   <RefreshCw className="w-8 h-8 mx-auto animate-spin text-blue-500" />
-                  <p className="mt-2 text-slate-500">Caricamento dati fiscali...</p>
+                  <p className="mt-2 text-slate-500">Duke ngarkuar të dhënat fiskale...</p>
                 </div>
               ) : fiscalData ? (
                 <div className="space-y-6">
@@ -904,12 +904,12 @@ const ReportPage = () => {
                       <CardContent className="p-4">
                         <p className="text-xs text-slate-500 uppercase mb-2">Shitjet (Vendite)</p>
                         <p className="text-2xl font-bold text-green-600">
-                          €{fiscalData.riepilogo?.vendite?.totale?.toLocaleString('it-IT')}
+                          €{fiscalData.riepilogo?.vendite?.totale?.toLocaleString('sq-AL')}
                         </p>
                         <div className="mt-2 text-sm space-y-1">
                           <p>Fatture: {fiscalData.riepilogo?.vendite?.numero_fatture}</p>
-                          <p>Imponibile: €{fiscalData.riepilogo?.vendite?.imponibile?.toLocaleString('it-IT')}</p>
-                          <p className="font-medium">TVSh: €{fiscalData.riepilogo?.vendite?.tvsh?.toLocaleString('it-IT')}</p>
+                          <p>Imponibile: €{fiscalData.riepilogo?.vendite?.imponibile?.toLocaleString('sq-AL')}</p>
+                          <p className="font-medium">TVSh: €{fiscalData.riepilogo?.vendite?.tvsh?.toLocaleString('sq-AL')}</p>
                         </div>
                       </CardContent>
                     </Card>
@@ -919,12 +919,12 @@ const ReportPage = () => {
                       <CardContent className="p-4">
                         <p className="text-xs text-slate-500 uppercase mb-2">Blerjet (Acquisti)</p>
                         <p className="text-2xl font-bold text-orange-600">
-                          €{fiscalData.riepilogo?.acquisti?.totale?.toLocaleString('it-IT')}
+                          €{fiscalData.riepilogo?.acquisti?.totale?.toLocaleString('sq-AL')}
                         </p>
                         <div className="mt-2 text-sm space-y-1">
                           <p>Fatture: {fiscalData.riepilogo?.acquisti?.numero_fatture}</p>
-                          <p>Imponibile: €{fiscalData.riepilogo?.acquisti?.imponibile?.toLocaleString('it-IT')}</p>
-                          <p className="font-medium">TVSh Credito: €{fiscalData.riepilogo?.acquisti?.tvsh_credito?.toLocaleString('it-IT')}</p>
+                          <p>Imponibile: €{fiscalData.riepilogo?.acquisti?.imponibile?.toLocaleString('sq-AL')}</p>
+                          <p className="font-medium">TVSh Credito: €{fiscalData.riepilogo?.acquisti?.tvsh_credito?.toLocaleString('sq-AL')}</p>
                         </div>
                       </CardContent>
                     </Card>
@@ -934,7 +934,7 @@ const ReportPage = () => {
                       <CardContent className="p-4">
                         <p className="text-xs text-slate-500 uppercase mb-2">TVSh da Versare</p>
                         <p className={`text-2xl font-bold ${fiscalData.riepilogo?.tvsh_dovuta >= 0 ? 'text-red-600' : 'text-blue-600'}`}>
-                          €{fiscalData.riepilogo?.tvsh_dovuta?.toLocaleString('it-IT')}
+                          €{fiscalData.riepilogo?.tvsh_dovuta?.toLocaleString('sq-AL')}
                         </p>
                         {fiscalData.riepilogo?.tvsh_dovuta < 0 && (
                           <p className="text-sm text-blue-600 mt-2">
@@ -954,7 +954,7 @@ const ReportPage = () => {
                       </CardHeader>
                       <CardContent className="max-h-64 overflow-y-auto">
                         {fiscalData.fatture_vendita?.length === 0 ? (
-                          <p className="text-center text-slate-500 py-4">Nessuna fattura</p>
+                          <p className="text-center text-slate-500 py-4">Asnjë faturë</p>
                         ) : (
                           <table className="w-full text-xs">
                             <thead>
@@ -969,7 +969,7 @@ const ReportPage = () => {
                                 <tr key={i} className="border-b border-slate-100">
                                   <td className="p-1">{f.numero}</td>
                                   <td className="p-1">{f.cliente?.substring(0, 20)}</td>
-                                  <td className="p-1 text-right">€{f.totale?.toLocaleString('it-IT')}</td>
+                                  <td className="p-1 text-right">€{f.totale?.toLocaleString('sq-AL')}</td>
                                 </tr>
                               ))}
                             </tbody>
@@ -985,7 +985,7 @@ const ReportPage = () => {
                       </CardHeader>
                       <CardContent className="max-h-64 overflow-y-auto">
                         {fiscalData.fatture_acquisto?.length === 0 ? (
-                          <p className="text-center text-slate-500 py-4">Nessuna fattura</p>
+                          <p className="text-center text-slate-500 py-4">Asnjë faturë</p>
                         ) : (
                           <table className="w-full text-xs">
                             <thead>
@@ -1000,7 +1000,7 @@ const ReportPage = () => {
                                 <tr key={i} className="border-b border-slate-100">
                                   <td className="p-1">{f.numero}</td>
                                   <td className="p-1">{f.fornitore?.substring(0, 20)}</td>
-                                  <td className="p-1 text-right">€{f.totale?.toLocaleString('it-IT')}</td>
+                                  <td className="p-1 text-right">€{f.totale?.toLocaleString('sq-AL')}</td>
                                 </tr>
                               ))}
                             </tbody>

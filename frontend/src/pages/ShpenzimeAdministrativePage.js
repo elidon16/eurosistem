@@ -28,7 +28,7 @@ const DEFAULT_CATEGORIES = [
   { value: 'other_costs', icon: MoreHorizontal, color: 'text-slate-500' }
 ];
 
-const FixedCostsPage = () => {
+const ShpenzimeAdministrativePage = () => {
   const { t } = useLanguage();
   const { canEditFinances } = useAuth();
   const [costs, setCosts] = useState([]);
@@ -119,16 +119,16 @@ const FixedCostsPage = () => {
   const openEditDialog = (cost) => {
     setEditingCost(cost);
     setFormData({
-      name: cost.name || '',
-      category: cost.category || '',
-      monthly_amount: cost.monthly_amount?.toString() || '',
-      currency: cost.currency || 'EUR',
-      supplier_name: cost.supplier_name || '',
-      supplier_vat: cost.supplier_vat || '',
-      invoice_number: cost.invoice_number || '',
-      invoice_date: cost.invoice_date || '',
-      invoice_due_date: cost.invoice_due_date || '',
-      notes: cost.notes || ''
+      name: cost.name,
+      category: cost.category,
+      monthly_amount: cost.monthly_amount?.toString(),
+      currency: cost.currency,
+      supplier_name: cost.supplier_name,
+      supplier_vat: cost.supplier_vat,
+      invoice_number: cost.invoice_number,
+      invoice_date: cost.invoice_date,
+      invoice_due_date: cost.invoice_due_date,
+      notes: cost.notes
     });
     setShowDialog(true);
   };
@@ -297,7 +297,7 @@ const FixedCostsPage = () => {
                       <Input
                         value={formData.name}
                         onChange={(e) => setFormData({...formData, name: e.target.value})}
-                        placeholder="Es: Affitto ufficio centrale"
+                        placeholder="p.sh. Qira zyrë qendrore"
                         required
                       />
                     </div>
@@ -358,15 +358,15 @@ const FixedCostsPage = () => {
                         <Input
                           value={formData.supplier_name}
                           onChange={(e) => setFormData({...formData, supplier_name: e.target.value})}
-                          placeholder="Nome fornitore"
+                          placeholder="Emri i furnitorit"
                         />
                       </div>
                       <div>
-                        <Label>P.IVA {t('supplier')}</Label>
+                        <Label>NIPT {t('supplier')}</Label>
                         <Input
                           value={formData.supplier_vat}
                           onChange={(e) => setFormData({...formData, supplier_vat: e.target.value})}
-                          placeholder="IT12345678901"
+                          placeholder="AL12345678X"
                         />
                       </div>
                     </div>
@@ -443,7 +443,7 @@ const FixedCostsPage = () => {
               <div>
                 <p className="text-sm text-slate-500 uppercase tracking-tight">{t('monthly_amount')}</p>
                 <p className="font-mono text-2xl font-bold text-brand-blue">
-                  €{totalMonthly.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                  €{totalMonthly.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                 </p>
               </div>
               <Euro className="w-10 h-10 text-brand-blue/20" />
@@ -457,7 +457,7 @@ const FixedCostsPage = () => {
               <div>
                 <p className="text-sm text-slate-500 uppercase tracking-tight">{t('total')} {t('yearly')}</p>
                 <p className="font-mono text-2xl font-bold text-slate-800 dark:text-white">
-                  €{totalYearly.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                  €{totalYearly.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                 </p>
               </div>
               <TrendingUp className="w-10 h-10 text-slate-300" />
@@ -475,7 +475,7 @@ const FixedCostsPage = () => {
                     {getCategoryIcon(cat.value)}
                     <span className="truncate">{getCategoryLabel(cat.value)}</span>
                   </div>
-                  <span className="font-mono">€{cat.total.toLocaleString('it-IT')}</span>
+                  <span className="font-mono">€{cat.total.toLocaleString('sq-AL')}</span>
                 </div>
               ))}
             </div>
@@ -517,7 +517,7 @@ const FixedCostsPage = () => {
                   <div className="flex items-center gap-4">
                     <div className="text-right">
                       <p className="font-mono text-lg font-bold text-brand-blue">
-                        {cost.currency === 'ALL' ? `${cost.monthly_amount.toLocaleString()} Lek` : `€${cost.monthly_amount.toLocaleString('it-IT', { minimumFractionDigits: 2 })}`}
+                        {cost.currency === 'ALL' ? `${cost.monthly_amount.toLocaleString()} Lek` : `€${cost.monthly_amount.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}`}
                       </p>
                       <p className="text-xs text-slate-400">/ {t('month').toLowerCase()}</p>
                     </div>
@@ -549,4 +549,4 @@ const FixedCostsPage = () => {
   );
 };
 
-export default FixedCostsPage;
+export default ShpenzimeAdministrativePage;

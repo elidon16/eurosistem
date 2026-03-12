@@ -226,7 +226,7 @@ const ProductsPage = () => {
                 <div className="flex gap-2">
                   <Select value={formData.category} onValueChange={(v) => setFormData({...formData, category: v})}>
                     <SelectTrigger className="flex-1">
-                      <SelectValue placeholder="Seleziona categoria" />
+                      <SelectValue placeholder="Zgjidh kategorinë" />
                     </SelectTrigger>
                     <SelectContent>
                       {categories.map((c) => (
@@ -239,7 +239,7 @@ const ProductsPage = () => {
                     variant="outline" 
                     size="icon"
                     onClick={() => setShowNewCategoryDialog(true)}
-                    title="Aggiungi categoria"
+                    title={t('add') + ' ' + t('category')}
                     data-testid="add-category-btn"
                   >
                     <Plus className="w-4 h-4" />
@@ -269,11 +269,11 @@ const ProductsPage = () => {
                     </div>
                     <div className="flex justify-end gap-2">
                       <Button variant="outline" onClick={() => setShowNewCategoryDialog(false)}>
-                        Annulla
+                        {t('cancel')}
                       </Button>
                       <Button onClick={handleAddCategory} className="bg-brand-orange hover:bg-brand-orange/90" data-testid="save-category-btn">
                         <Plus className="w-4 h-4 mr-1" />
-                        Aggiungi
+                        {t('add')}
                       </Button>
                     </div>
                   </div>
@@ -348,8 +348,8 @@ const ProductsPage = () => {
                           <span className="font-manrope font-medium">{product.name}</span>
                         </div>
                       </td>
-                      <td className="py-3 px-4 font-mono text-sm text-slate-500">{product.code || '-'}</td>
-                      <td className="py-3 px-4 text-sm text-slate-500">{product.category || '-'}</td>
+                      <td className="py-3 px-4 font-mono text-sm text-slate-500">{product.code}</td>
+                      <td className="py-3 px-4 text-sm text-slate-500">{product.category}</td>
                       <td className="py-3 px-4 text-sm text-slate-500">{product.unit}</td>
                       <td className="py-3 px-4 text-right font-mono">€{product.cost_price.toFixed(2)}</td>
                       <td className="py-3 px-4 text-right font-mono">
@@ -382,7 +382,7 @@ const ProductsPage = () => {
         <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
           <CardContent className="p-12 text-center">
             <Package className="w-16 h-16 mx-auto text-slate-300 dark:text-slate-600 mb-4" />
-            <p className="text-slate-500">Nessun prodotto trovato</p>
+            <p className="text-slate-500">Asnjë produkt i gjetur</p>
           </CardContent>
         </Card>
       )}

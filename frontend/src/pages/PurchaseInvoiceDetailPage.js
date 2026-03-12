@@ -38,13 +38,13 @@ const PurchaseInvoiceDetailPage = () => {
   };
 
   const handleDelete = async () => {
-    if (!window.confirm(t('confirm_delete_invoice') || 'Sei sicuro di voler eliminare questa fattura? I materiali verranno rimossi anche dai cantieri/magazzini.')) {
+    if (!window.confirm(t('confirm_delete_invoice'))) {
       return;
     }
     
     try {
       await axios.delete(`${API}/fatture-acquisto/${id}`);
-      toast.success(t('invoice_deleted') || 'Fattura eliminata');
+      toast.success(t('invoice_deleted'));
       navigate('/purchase-invoices');
     } catch (err) {
       toast.error(err.response?.data?.detail || t('error'));
@@ -63,7 +63,7 @@ const PurchaseInvoiceDetailPage = () => {
     fattura.items.forEach(item => {
       const destType = item.destination_type === 'cantiere' ? 'cantieri' : 'magazzini';
       const destId = item.destination_id;
-      const destName = item.destination_name || 'Sconosciuto';
+      const destName = item.destination_name;
       
       if (!grouped[destType][destId]) {
         grouped[destType][destId] = {
@@ -91,10 +91,10 @@ const PurchaseInvoiceDetailPage = () => {
   if (!fattura) {
     return (
       <div className="text-center py-12">
-        <p className="text-slate-500">{t('invoice_not_found') || 'Fattura non trovata'}</p>
+        <p className="text-slate-500">{t('invoice_not_found')}</p>
         <Button onClick={() => navigate('/purchase-invoices')} className="mt-4">
           <ArrowLeft className="w-4 h-4 mr-2" />
-          {t('back') || 'Indietro'}
+          {t('back')}
         </Button>
       </div>
     );
@@ -113,7 +113,7 @@ const PurchaseInvoiceDetailPage = () => {
           <div>
             <h1 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <FileText className="w-6 h-6" />
-              {t('invoice') || 'Fattura'} #{fattura.invoice_number || fattura.id.slice(0, 8)}
+              {t('invoice')} #{fattura.invoice_number || fattura.id.slice(0, 8)}
             </h1>
             <p className="text-slate-600 dark:text-slate-400">
               {fattura.fornitore_name}
@@ -122,7 +122,7 @@ const PurchaseInvoiceDetailPage = () => {
         </div>
         <Button variant="destructive" onClick={handleDelete}>
           <Trash2 className="w-4 h-4 mr-2" />
-          {t('delete') || 'Elimina'}
+          {t('delete')}
         </Button>
       </div>
 
@@ -130,14 +130,14 @@ const PurchaseInvoiceDetailPage = () => {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card>
           <CardContent className="p-4 text-center">
-            <p className="text-sm text-slate-500">{t('supplier') || 'Fornitore'}</p>
+            <p className="text-sm text-slate-500">{t('supplier')}</p>
             <p className="font-semibold text-lg">{fattura.fornitore_name}</p>
           </CardContent>
         </Card>
         
         <Card>
           <CardContent className="p-4 text-center">
-            <p className="text-sm text-slate-500">{t('date') || 'Data'}</p>
+            <p className="text-sm text-slate-500">{t('date')}</p>
             <p className="font-semibold text-lg flex items-center justify-center gap-2">
               <Calendar className="w-4 h-4" />
               {fattura.invoice_date ? new Date(fattura.invoice_date).toLocaleDateString() : '-'}
@@ -147,7 +147,7 @@ const PurchaseInvoiceDetailPage = () => {
         
         <Card>
           <CardContent className="p-4 text-center">
-            <p className="text-sm text-slate-500">{t('items') || 'Articoli'}</p>
+            <p className="text-sm text-slate-500">{t('items')}</p>
             <p className="font-semibold text-lg flex items-center justify-center gap-2">
               <Package className="w-4 h-4" />
               {fattura.items?.length || 0}
@@ -157,7 +157,7 @@ const PurchaseInvoiceDetailPage = () => {
         
         <Card className="bg-emerald-50 dark:bg-emerald-900/20 border-emerald-200">
           <CardContent className="p-4 text-center">
-            <p className="text-sm text-emerald-600">{t('total_with_vat') || 'Totale con IVA'}</p>
+            <p className="text-sm text-emerald-600">{t('total_with_vat')}</p>
             <p className="font-bold text-2xl text-emerald-700">
               {fattura.currency === 'EUR' ? '€' : 'L'}{(fattura.total_with_vat || fattura.subtotal || 0).toFixed(2)}
             </p>
@@ -175,13 +175,13 @@ const PurchaseInvoiceDetailPage = () => {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Building2 className="w-5 h-5 text-blue-500" />
-              {t('sent_to_sites') || 'Inviato ai Cantieri'}
+              {t('sent_to_sites')}
             </CardTitle>
           </CardHeader>
           <CardContent>
             {Object.keys(groupedItems.cantieri).length === 0 ? (
               <p className="text-center py-4 text-slate-500">
-                {t('no_items_to_sites') || 'Nessun articolo inviato ai cantieri'}
+                {t('no_items_to_sites')}
               </p>
             ) : (
               <ScrollArea className="h-[400px]">
@@ -224,13 +224,13 @@ const PurchaseInvoiceDetailPage = () => {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Warehouse className="w-5 h-5 text-purple-500" />
-              {t('sent_to_warehouses') || 'Inviato ai Magazzini'}
+              {t('sent_to_warehouses')}
             </CardTitle>
           </CardHeader>
           <CardContent>
             {Object.keys(groupedItems.magazzini).length === 0 ? (
               <p className="text-center py-4 text-slate-500">
-                {t('no_items_to_warehouses') || 'Nessun articolo inviato ai magazzini'}
+                {t('no_items_to_warehouses')}
               </p>
             ) : (
               <ScrollArea className="h-[400px]">
@@ -274,7 +274,7 @@ const PurchaseInvoiceDetailPage = () => {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Package className="w-5 h-5" />
-            {t('all_items') || 'Tutti gli Articoli'}
+            {t('all_items')}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -282,12 +282,12 @@ const PurchaseInvoiceDetailPage = () => {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b bg-slate-50 dark:bg-slate-800">
-                  <th className="text-left p-3">{t('code') || 'Codice'}</th>
-                  <th className="text-left p-3">{t('description') || 'Descrizione'}</th>
-                  <th className="text-right p-3">{t('quantity') || 'Qtà'}</th>
-                  <th className="text-right p-3">{t('unit_price') || 'Prezzo'}</th>
-                  <th className="text-right p-3">{t('total') || 'Totale'}</th>
-                  <th className="text-left p-3">{t('destination') || 'Destinazione'}</th>
+                  <th className="text-left p-3">{t('code')}</th>
+                  <th className="text-left p-3">{t('description')}</th>
+                  <th className="text-right p-3">{t('quantity')}</th>
+                  <th className="text-right p-3">{t('unit_price')}</th>
+                  <th className="text-right p-3">{t('total')}</th>
+                  <th className="text-left p-3">{t('destination')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -317,17 +317,17 @@ const PurchaseInvoiceDetailPage = () => {
               </tbody>
               <tfoot>
                 <tr className="bg-slate-100 dark:bg-slate-800 font-semibold">
-                  <td colSpan="4" className="p-3 text-right">{t('subtotal') || 'Imponibile'}:</td>
+                  <td colSpan="4" className="p-3 text-right">{t('subtotal')}:</td>
                   <td className="p-3 text-right">{fattura.currency === 'EUR' ? '€' : 'L'}{fattura.subtotal?.toFixed(2)}</td>
                   <td></td>
                 </tr>
                 <tr className="bg-slate-100 dark:bg-slate-800">
-                  <td colSpan="4" className="p-3 text-right">{t('vat') || 'IVA'} ({fattura.vat_rate || 20}%):</td>
+                  <td colSpan="4" className="p-3 text-right">{t('vat')} ({fattura.vat_rate || 20}%):</td>
                   <td className="p-3 text-right">{fattura.currency === 'EUR' ? '€' : 'L'}{fattura.vat_amount?.toFixed(2)}</td>
                   <td></td>
                 </tr>
                 <tr className="bg-emerald-100 dark:bg-emerald-900/30 font-bold text-emerald-700 dark:text-emerald-300">
-                  <td colSpan="4" className="p-3 text-right">{t('total_with_vat') || 'Totale con IVA'}:</td>
+                  <td colSpan="4" className="p-3 text-right">{t('total_with_vat')}:</td>
                   <td className="p-3 text-right">{fattura.currency === 'EUR' ? '€' : 'L'}{fattura.total_with_vat?.toFixed(2)}</td>
                   <td></td>
                 </tr>
@@ -341,7 +341,7 @@ const PurchaseInvoiceDetailPage = () => {
       {fattura.notes && (
         <Card>
           <CardHeader>
-            <CardTitle>{t('notes') || 'Note'}</CardTitle>
+            <CardTitle>{t('notes')}</CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-slate-600 dark:text-slate-400">{fattura.notes}</p>

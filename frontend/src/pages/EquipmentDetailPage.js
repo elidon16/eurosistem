@@ -71,13 +71,13 @@ const EquipmentDetailPage = () => {
       setEquipment(res.data);
       setInfoForm({
         nome: res.data.nome,
-        tipo: res.data.tipo || '',
-        marca: res.data.marca || '',
-        modello: res.data.modello || '',
-        numero_seriale: res.data.numero_seriale || '',
-        anno_acquisto: res.data.anno_acquisto || '',
-        valore_acquisto: res.data.valore_acquisto || '',
-        note: res.data.note || ''
+        tipo: res.data.tipo,
+        marca: res.data.marca,
+        modello: res.data.modello,
+        numero_seriale: res.data.numero_seriale,
+        anno_acquisto: res.data.anno_acquisto,
+        valore_acquisto: res.data.valore_acquisto,
+        note: res.data.note
       });
     } catch (err) {
       toast.error('Gabim në ngarkimin e pajisjes');
@@ -121,7 +121,7 @@ const EquipmentDetailPage = () => {
       toast.success('Pajisja u ruajt');
       fetchEquipment();
     } catch (err) {
-      toast.error(err.response?.data?.detail || 'Gabim në ruajtje');
+      toast.error(err.response?.data?.detail);
     } finally {
       setSaving(false);
     }
@@ -141,7 +141,7 @@ const EquipmentDetailPage = () => {
       setAssignForm({ cantiere_id: '', operatore_id: '', note: '' });
       fetchEquipment();
     } catch (err) {
-      toast.error(err.response?.data?.detail || 'Gabim');
+      toast.error(err.response?.data?.detail);
     }
   };
 
@@ -153,7 +153,7 @@ const EquipmentDetailPage = () => {
         data_inizio: riparazioneForm.data_inizio,
         descrizione: riparazioneForm.descrizione,
         costo: riparazioneForm.costo ? parseFloat(riparazioneForm.costo) : 0,
-        valuta: riparazioneForm.valuta || 'EUR',
+        valuta: riparazioneForm.valuta,
         fornitore: riparazioneForm.fornitore || null,
         data_fine: riparazioneForm.data_fine || null,
         note: riparazioneForm.note || null
@@ -291,7 +291,7 @@ const EquipmentDetailPage = () => {
                   <form onSubmit={assignEquipment} className="space-y-4 pt-4">
                     <div>
                       <Label>Kantieri</Label>
-                      <Select value={assignForm.cantiere_id || 'none'} onValueChange={(v) => setAssignForm(p => ({ ...p, cantiere_id: v === 'none' ? '' : v }))}>
+                      <Select value={assignForm.cantiere_id} onValueChange={(v) => setAssignForm(p => ({ ...p, cantiere_id: v === 'none' ? '' : v }))}>
                         <SelectTrigger><SelectValue placeholder="Zgjidh kantierin..." /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="none">Magazinë (pa kantier)</SelectItem>
@@ -303,7 +303,7 @@ const EquipmentDetailPage = () => {
                     </div>
                     <div>
                       <Label>Operatori Përgjegjës</Label>
-                      <Select value={assignForm.operatore_id || 'none'} onValueChange={(v) => setAssignForm(p => ({ ...p, operatore_id: v === 'none' ? '' : v }))}>
+                      <Select value={assignForm.operatore_id} onValueChange={(v) => setAssignForm(p => ({ ...p, operatore_id: v === 'none' ? '' : v }))}>
                         <SelectTrigger><SelectValue placeholder="Zgjidh..." /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="none">Pa caktuar</SelectItem>
@@ -366,14 +366,14 @@ const EquipmentDetailPage = () => {
                 <div>
                   <Label>Emri i Pajisjes *</Label>
                   <Input 
-                    value={infoForm.nome || ''} 
+                    value={infoForm.nome} 
                     onChange={(e) => setInfoForm(p => ({...p, nome: e.target.value}))} 
                     data-testid="eq-name-input"
                   />
                 </div>
                 <div>
                   <Label>Lloji *</Label>
-                  <Select value={infoForm.tipo || 'none'} onValueChange={(v) => setInfoForm(p => ({...p, tipo: v === 'none' ? '' : v}))}>
+                  <Select value={infoForm.tipo} onValueChange={(v) => setInfoForm(p => ({...p, tipo: v === 'none' ? '' : v}))}>
                     <SelectTrigger><SelectValue placeholder="Zgjidh..." /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="none">Zgjidh...</SelectItem>
@@ -385,28 +385,28 @@ const EquipmentDetailPage = () => {
                 </div>
                 <div>
                   <Label>Marka</Label>
-                  <Input value={infoForm.marca || ''} onChange={(e) => setInfoForm(p => ({...p, marca: e.target.value}))} />
+                  <Input value={infoForm.marca} onChange={(e) => setInfoForm(p => ({...p, marca: e.target.value}))} />
                 </div>
                 <div>
                   <Label>Modeli</Label>
-                  <Input value={infoForm.modello || ''} onChange={(e) => setInfoForm(p => ({...p, modello: e.target.value}))} />
+                  <Input value={infoForm.modello} onChange={(e) => setInfoForm(p => ({...p, modello: e.target.value}))} />
                 </div>
                 <div>
                   <Label>Nr. Serik</Label>
-                  <Input value={infoForm.numero_seriale || ''} onChange={(e) => setInfoForm(p => ({...p, numero_seriale: e.target.value}))} />
+                  <Input value={infoForm.numero_seriale} onChange={(e) => setInfoForm(p => ({...p, numero_seriale: e.target.value}))} />
                 </div>
                 <div>
                   <Label>Viti i Blerjes</Label>
-                  <Input type="number" min="1990" max="2030" value={infoForm.anno_acquisto || ''} onChange={(e) => setInfoForm(p => ({...p, anno_acquisto: e.target.value}))} />
+                  <Input type="number" min="1990" max="2030" value={infoForm.anno_acquisto} onChange={(e) => setInfoForm(p => ({...p, anno_acquisto: e.target.value}))} />
                 </div>
                 <div>
                   <Label>Vlera e Blerjes (€)</Label>
-                  <Input type="number" step="0.01" value={infoForm.valore_acquisto || ''} onChange={(e) => setInfoForm(p => ({...p, valore_acquisto: e.target.value}))} />
+                  <Input type="number" step="0.01" value={infoForm.valore_acquisto} onChange={(e) => setInfoForm(p => ({...p, valore_acquisto: e.target.value}))} />
                 </div>
               </div>
               <div>
                 <Label>Shënime</Label>
-                <Textarea value={infoForm.note || ''} onChange={(e) => setInfoForm(p => ({...p, note: e.target.value}))} rows={3} />
+                <Textarea value={infoForm.note} onChange={(e) => setInfoForm(p => ({...p, note: e.target.value}))} rows={3} />
               </div>
             </CardContent>
           </Card>
@@ -434,7 +434,7 @@ const EquipmentDetailPage = () => {
                             <MapPin className="w-4 h-4 text-green-500" />
                           )}
                           <p className="font-medium">
-                            {a.cantiere_nome || 'Magazinë'}
+                            {a.cantiere_nome}
                           </p>
                         </div>
                         <p className="text-sm text-slate-500 flex items-center gap-2 mt-1">
@@ -501,7 +501,7 @@ const EquipmentDetailPage = () => {
                       </div>
                       <div>
                         <Label>Valuta</Label>
-                        <Select value={riparazioneForm.valuta || 'EUR'} onValueChange={(v) => setRiparazioneForm(p => ({...p, valuta: v}))}>
+                        <Select value={riparazioneForm.valuta} onValueChange={(v) => setRiparazioneForm(p => ({...p, valuta: v}))}>
                           <SelectTrigger><SelectValue /></SelectTrigger>
                           <SelectContent>
                             <SelectItem value="EUR">EUR</SelectItem>

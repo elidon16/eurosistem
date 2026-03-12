@@ -530,7 +530,7 @@ const CheckInMapPage = () => {
                     <User className="w-5 h-5 text-red-500" />
                     <div>
                       <p className="font-semibold text-slate-800 dark:text-white">{w.user_name}</p>
-                      <p className="text-sm text-red-500">{w.warning_message || 'Check-in larg nga kantieri'}</p>
+                      <p className="text-sm text-red-500">{w.warning_message}</p>
                     </div>
                   </div>
                   <div className="text-right">
@@ -567,11 +567,11 @@ const CheckInMapPage = () => {
                   <div key={idx} className="flex items-center justify-between p-3 bg-emerald-50 dark:bg-emerald-900/20 rounded-md">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-full bg-emerald-500 flex items-center justify-center text-white font-bold">
-                        {w.user_name?.charAt(0) || '?'}
+                        {w.user_name?.charAt(0)}
                       </div>
                       <div>
                         <p className="font-semibold text-slate-800 dark:text-white">{w.user_name}</p>
-                        <p className="text-xs text-slate-500">{w.cantiere_name || 'Cantiere non specificato'}</p>
+                        <p className="text-xs text-slate-500">{w.cantiere_name}</p>
                       </div>
                     </div>
                     <div className="text-right">
@@ -595,18 +595,18 @@ const CheckInMapPage = () => {
           </CardHeader>
           <CardContent>
             {data?.completed?.length === 0 ? (
-              <p className="text-slate-500 text-center py-4">Nessun turno completato oggi</p>
+              <p className="text-slate-500 text-center py-4">Asnjë turn i përfunduar sot</p>
             ) : (
               <div className="space-y-2 max-h-[300px] overflow-y-auto">
                 {data?.completed?.map((w, idx) => (
                   <div key={idx} className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800 rounded-md">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-full bg-slate-400 flex items-center justify-center text-white font-bold">
-                        {w.user_name?.charAt(0) || '?'}
+                        {w.user_name?.charAt(0)}
                       </div>
                       <div>
                         <p className="font-semibold text-slate-800 dark:text-white">{w.user_name}</p>
-                        <p className="text-xs text-slate-500">{w.cantiere_name || 'Cantiere non specificato'}</p>
+                        <p className="text-xs text-slate-500">{w.cantiere_name}</p>
                       </div>
                     </div>
                     <div className="text-right">

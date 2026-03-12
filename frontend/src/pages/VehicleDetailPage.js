@@ -62,11 +62,11 @@ const VehicleDetailPage = () => {
         marka: res.data.marka,
         modello: res.data.modello,
         targa: res.data.targa,
-        anno: res.data.anno || '',
-        colore: res.data.colore || '',
-        conducente_id: res.data.conducente_id || '',
+        anno: res.data.anno,
+        colore: res.data.colore,
+        conducente_id: res.data.conducente_id,
         attivo: res.data.attivo,
-        note: res.data.note || ''
+        note: res.data.note
       });
       setTagliandoForm(res.data.tagliando || { ultima_data: '', km_attuali: '', ogni_km: 10000, costo: '', valuta: 'EUR', note: '' });
       setSigurimForm(res.data.sigurim || { data_inizio: '', data_scadenza: '', costo: '', valuta: 'EUR', compagnia: '', numero_polizza: '', note: '' });
@@ -113,7 +113,7 @@ const VehicleDetailPage = () => {
       toast.success('Automjeti u ruajt');
       fetchVehicle();
     } catch (err) {
-      toast.error(err.response?.data?.detail || 'Gabim në ruajtje');
+      toast.error(err.response?.data?.detail);
     } finally {
       setSaving(false);
     }
@@ -126,7 +126,7 @@ const VehicleDetailPage = () => {
       await axios.post(`${API}/vehicles/${id}/gjobat`, {
         ...gjobaForm,
         importo: parseFloat(gjobaForm.importo),
-        valuta: gjobaForm.valuta || 'EUR',
+        valuta: gjobaForm.valuta,
         conducente_id: gjobaForm.conducente_id || null
       });
       toast.success('Gjoba u shtua');
@@ -145,7 +145,7 @@ const VehicleDetailPage = () => {
       await axios.post(`${API}/vehicles/${id}/riparazioni`, {
         ...riparazioneForm,
         costo: parseFloat(riparazioneForm.costo),
-        valuta: riparazioneForm.valuta || 'EUR',
+        valuta: riparazioneForm.valuta,
         km_al_momento: riparazioneForm.km_al_momento ? parseInt(riparazioneForm.km_al_momento) : null
       });
       toast.success('Riparimi u shtua');
@@ -165,7 +165,7 @@ const VehicleDetailPage = () => {
         ...rifornimentoForm,
         litri: parseFloat(rifornimentoForm.litri),
         costo: parseFloat(rifornimentoForm.costo),
-        valuta: rifornimentoForm.valuta || 'EUR',
+        valuta: rifornimentoForm.valuta,
         km_al_momento: parseInt(rifornimentoForm.km_al_momento)
       });
       toast.success('Rifornimenti u shtua');
@@ -342,7 +342,7 @@ const VehicleDetailPage = () => {
                 </div>
                 <div>
                   <Label>Shoferi i Caktuar</Label>
-                  <Select value={infoForm.conducente_id || 'none'} onValueChange={(v) => setInfoForm(p => ({...p, conducente_id: v === 'none' ? '' : v}))}>
+                  <Select value={infoForm.conducente_id} onValueChange={(v) => setInfoForm(p => ({...p, conducente_id: v === 'none' ? '' : v}))}>
                     <SelectTrigger><SelectValue placeholder="Zgjidh..." /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="none">Pa caktuar</SelectItem>
@@ -372,11 +372,11 @@ const VehicleDetailPage = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div>
                   <Label>Data e Tagliandës së Fundit</Label>
-                  <Input type="date" value={tagliandoForm.ultima_data || ''} onChange={(e) => setTagliandoForm(p => ({...p, ultima_data: e.target.value}))} />
+                  <Input type="date" value={tagliandoForm.ultima_data} onChange={(e) => setTagliandoForm(p => ({...p, ultima_data: e.target.value}))} />
                 </div>
                 <div>
                   <Label>Km Aktuale</Label>
-                  <Input type="number" value={tagliandoForm.km_attuali || ''} onChange={(e) => setTagliandoForm(p => ({...p, km_attuali: e.target.value}))} />
+                  <Input type="number" value={tagliandoForm.km_attuali} onChange={(e) => setTagliandoForm(p => ({...p, km_attuali: e.target.value}))} />
                 </div>
                 <div>
                   <Label>Çdo sa Km</Label>
@@ -386,18 +386,18 @@ const VehicleDetailPage = () => {
                   <Label>Tagliandi i Ardhshëm (Km)</Label>
                   <Input 
                     type="number" 
-                    value={(parseInt(tagliandoForm.km_attuali || 0) + parseInt(tagliandoForm.ogni_km || 10000)) || ''} 
+                    value={(parseInt(tagliandoForm.km_attuali || 0) + parseInt(tagliandoForm.ogni_km || 10000))} 
                     disabled 
                     className="bg-slate-100"
                   />
                 </div>
                 <div>
                   <Label>Kosto</Label>
-                  <Input type="number" step="0.01" value={tagliandoForm.costo || ''} onChange={(e) => setTagliandoForm(p => ({...p, costo: e.target.value}))} />
+                  <Input type="number" step="0.01" value={tagliandoForm.costo} onChange={(e) => setTagliandoForm(p => ({...p, costo: e.target.value}))} />
                 </div>
                 <div>
                   <Label>Valuta</Label>
-                  <Select value={tagliandoForm.valuta || 'EUR'} onValueChange={(v) => setTagliandoForm(p => ({...p, valuta: v}))}>
+                  <Select value={tagliandoForm.valuta} onValueChange={(v) => setTagliandoForm(p => ({...p, valuta: v}))}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="EUR">EUR</SelectItem>
@@ -408,7 +408,7 @@ const VehicleDetailPage = () => {
               </div>
               <div>
                 <Label>Shënime</Label>
-                <Textarea value={tagliandoForm.note || ''} onChange={(e) => setTagliandoForm(p => ({...p, note: e.target.value}))} rows={2} />
+                <Textarea value={tagliandoForm.note} onChange={(e) => setTagliandoForm(p => ({...p, note: e.target.value}))} rows={2} />
               </div>
               
               {/* Alert Preview */}
@@ -444,27 +444,27 @@ const VehicleDetailPage = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div>
                   <Label>Kompania e Sigurimit</Label>
-                  <Input value={sigurimForm.compagnia || ''} onChange={(e) => setSigurimForm(p => ({...p, compagnia: e.target.value}))} placeholder="Sigal, Eurosig..." />
+                  <Input value={sigurimForm.compagnia} onChange={(e) => setSigurimForm(p => ({...p, compagnia: e.target.value}))} placeholder="Sigal, Eurosig..." />
                 </div>
                 <div>
                   <Label>Nr. Policës</Label>
-                  <Input value={sigurimForm.numero_polizza || ''} onChange={(e) => setSigurimForm(p => ({...p, numero_polizza: e.target.value}))} />
+                  <Input value={sigurimForm.numero_polizza} onChange={(e) => setSigurimForm(p => ({...p, numero_polizza: e.target.value}))} />
                 </div>
                 <div>
                   <Label>Data e Fillimit</Label>
-                  <Input type="date" value={sigurimForm.data_inizio || ''} onChange={(e) => setSigurimForm(p => ({...p, data_inizio: e.target.value}))} />
+                  <Input type="date" value={sigurimForm.data_inizio} onChange={(e) => setSigurimForm(p => ({...p, data_inizio: e.target.value}))} />
                 </div>
                 <div>
                   <Label>Data e Skadencës</Label>
-                  <Input type="date" value={sigurimForm.data_scadenza || ''} onChange={(e) => setSigurimForm(p => ({...p, data_scadenza: e.target.value}))} />
+                  <Input type="date" value={sigurimForm.data_scadenza} onChange={(e) => setSigurimForm(p => ({...p, data_scadenza: e.target.value}))} />
                 </div>
                 <div>
                   <Label>Kosto</Label>
-                  <Input type="number" step="0.01" value={sigurimForm.costo || ''} onChange={(e) => setSigurimForm(p => ({...p, costo: e.target.value}))} />
+                  <Input type="number" step="0.01" value={sigurimForm.costo} onChange={(e) => setSigurimForm(p => ({...p, costo: e.target.value}))} />
                 </div>
                 <div>
                   <Label>Valuta</Label>
-                  <Select value={sigurimForm.valuta || 'EUR'} onValueChange={(v) => setSigurimForm(p => ({...p, valuta: v}))}>
+                  <Select value={sigurimForm.valuta} onValueChange={(v) => setSigurimForm(p => ({...p, valuta: v}))}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="EUR">EUR</SelectItem>
@@ -475,7 +475,7 @@ const VehicleDetailPage = () => {
               </div>
               <div>
                 <Label>Shënime</Label>
-                <Textarea value={sigurimForm.note || ''} onChange={(e) => setSigurimForm(p => ({...p, note: e.target.value}))} rows={2} />
+                <Textarea value={sigurimForm.note} onChange={(e) => setSigurimForm(p => ({...p, note: e.target.value}))} rows={2} />
               </div>
               
               {/* Expiry Status */}
@@ -499,23 +499,23 @@ const VehicleDetailPage = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div>
                   <Label>Qendra e Kolaudimit</Label>
-                  <Input value={kolaudimForm.centro_kolaudimi || ''} onChange={(e) => setKolaudimForm(p => ({...p, centro_kolaudimi: e.target.value}))} />
+                  <Input value={kolaudimForm.centro_kolaudimi} onChange={(e) => setKolaudimForm(p => ({...p, centro_kolaudimi: e.target.value}))} />
                 </div>
                 <div>
                   <Label>Data e Kolaudimit</Label>
-                  <Input type="date" value={kolaudimForm.data_kolaudimi || ''} onChange={(e) => setKolaudimForm(p => ({...p, data_kolaudimi: e.target.value}))} />
+                  <Input type="date" value={kolaudimForm.data_kolaudimi} onChange={(e) => setKolaudimForm(p => ({...p, data_kolaudimi: e.target.value}))} />
                 </div>
                 <div>
                   <Label>Data e Skadencës</Label>
-                  <Input type="date" value={kolaudimForm.data_scadenza || ''} onChange={(e) => setKolaudimForm(p => ({...p, data_scadenza: e.target.value}))} />
+                  <Input type="date" value={kolaudimForm.data_scadenza} onChange={(e) => setKolaudimForm(p => ({...p, data_scadenza: e.target.value}))} />
                 </div>
                 <div>
                   <Label>Kosto</Label>
-                  <Input type="number" step="0.01" value={kolaudimForm.costo || ''} onChange={(e) => setKolaudimForm(p => ({...p, costo: e.target.value}))} />
+                  <Input type="number" step="0.01" value={kolaudimForm.costo} onChange={(e) => setKolaudimForm(p => ({...p, costo: e.target.value}))} />
                 </div>
                 <div>
                   <Label>Valuta</Label>
-                  <Select value={kolaudimForm.valuta || 'EUR'} onValueChange={(v) => setKolaudimForm(p => ({...p, valuta: v}))}>
+                  <Select value={kolaudimForm.valuta} onValueChange={(v) => setKolaudimForm(p => ({...p, valuta: v}))}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="EUR">EUR</SelectItem>
@@ -526,7 +526,7 @@ const VehicleDetailPage = () => {
               </div>
               <div>
                 <Label>Shënime</Label>
-                <Textarea value={kolaudimForm.note || ''} onChange={(e) => setKolaudimForm(p => ({...p, note: e.target.value}))} rows={2} />
+                <Textarea value={kolaudimForm.note} onChange={(e) => setKolaudimForm(p => ({...p, note: e.target.value}))} rows={2} />
               </div>
               
               {/* Expiry Status */}
@@ -577,7 +577,7 @@ const VehicleDetailPage = () => {
                     </div>
                     <div>
                       <Label>Shoferi Përgjegjës</Label>
-                      <Select value={gjobaForm.conducente_id || 'none'} onValueChange={(v) => setGjobaForm(p => ({...p, conducente_id: v === 'none' ? '' : v}))}>
+                      <Select value={gjobaForm.conducente_id} onValueChange={(v) => setGjobaForm(p => ({...p, conducente_id: v === 'none' ? '' : v}))}>
                         <SelectTrigger><SelectValue placeholder="Zgjidh..." /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="none">Pa caktuar</SelectItem>

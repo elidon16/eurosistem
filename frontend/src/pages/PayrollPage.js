@@ -130,10 +130,10 @@ const PayrollPage = () => {
     setConfigForm({
       user_id: config.user_id,
       salary_type: config.salary_type,
-      currency: config.currency || 'EUR',
-      hourly_rate: config.hourly_rate?.toString() || '',
-      monthly_salary: config.monthly_salary?.toString() || '',
-      tax_percentage: config.tax_percentage?.toString() || '30'
+      currency: config.currency,
+      hourly_rate: config.hourly_rate?.toString(),
+      monthly_salary: config.monthly_salary?.toString(),
+      tax_percentage: config.tax_percentage?.toString()
     });
     setShowConfigDialog(true);
   };
@@ -186,7 +186,7 @@ const PayrollPage = () => {
       importo_banca: netSalary.toString(),
       banca_nome: '',
       importo_contanti: '0',
-      valuta: payslip.currency || 'EUR',
+      valuta: payslip.currency,
       data_pagamento: new Date().toISOString().split('T')[0],
       notes: ''
     });
@@ -373,7 +373,7 @@ const PayrollPage = () => {
                           <>
                             <div className="text-right">
                               <p className="text-sm text-slate-500">{config.salary_type === 'hourly' ? t('hourly_rate') : t('monthly_salary')}</p>
-                              <p className="font-mono text-lg font-bold text-brand-blue">{config.currency === 'EUR' ? '€' : 'L'}{config.salary_type === 'hourly' ? `${config.hourly_rate}/h` : config.monthly_salary?.toLocaleString('it-IT')}</p>
+                              <p className="font-mono text-lg font-bold text-brand-blue">{config.currency === 'EUR' ? '€' : 'L'}{config.salary_type === 'hourly' ? `${config.hourly_rate}/h` : config.monthly_salary?.toLocaleString('sq-AL')}</p>
                             </div>
                             <div className="flex gap-1">
                               <Button size="sm" variant="ghost" onClick={() => openEditConfig(config)}><Edit className="w-4 h-4" /></Button>
@@ -422,7 +422,7 @@ const PayrollPage = () => {
                     <div className="flex items-center gap-4">
                       <div className="text-right">
                         <p className="text-xs text-slate-500">{t('net_salary')}</p>
-                        <p className="font-mono text-xl font-bold text-brand-orange">{payslip.currency === 'ALL' ? 'L' : '€'}{payslip.net_salary?.toLocaleString('it-IT', { minimumFractionDigits: 2 })}</p>
+                        <p className="font-mono text-xl font-bold text-brand-orange">{payslip.currency === 'ALL' ? 'L' : '€'}{payslip.net_salary?.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}</p>
                       </div>
                       <div className="flex gap-1">
                         {payslip.status === 'draft' && <Button size="sm" variant="outline" onClick={() => updatePayslipStatus(payslip.id, 'approved')}><Check className="w-4 h-4" /></Button>}
@@ -457,7 +457,7 @@ const PayrollPage = () => {
                 <p className="font-semibold">{selectedPayslip.user_name}</p>
                 <p className="text-sm text-slate-500">{selectedPayslip.month}/{selectedPayslip.year}</p>
                 <p className="font-barlow text-xl font-bold text-amber-600">
-                  Netto: €{(selectedPayslip.net_salary || 0).toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                  Netto: €{(selectedPayslip.net_salary || 0).toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                 </p>
               </div>
             )}
@@ -477,7 +477,7 @@ const PayrollPage = () => {
                   onValueChange={(v) => setPaymentForm(prev => ({ ...prev, banca_nome: v }))}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Seleziona banca..." />
+                    <SelectValue placeholder="Zgjidh bankën..." />
                   </SelectTrigger>
                   <SelectContent>
                     {BANCHE.map(banca => (
@@ -531,7 +531,7 @@ const PayrollPage = () => {
               <Input
                 value={paymentForm.notes}
                 onChange={(e) => setPaymentForm(prev => ({ ...prev, notes: e.target.value }))}
-                placeholder="Note opzionali..."
+                placeholder="Shënime opsionale..."
               />
             </div>
 
@@ -540,14 +540,14 @@ const PayrollPage = () => {
               <div className="flex justify-between items-center">
                 <span>Totale da pagare:</span>
                 <span className="font-barlow font-bold text-lg">
-                  €{((parseFloat(paymentForm.importo_banca) || 0) + (parseFloat(paymentForm.importo_contanti) || 0)).toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                  €{((parseFloat(paymentForm.importo_banca) || 0) + (parseFloat(paymentForm.importo_contanti) || 0)).toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                 </span>
               </div>
             </div>
 
             <div className="flex justify-end gap-3 pt-4">
               <Button type="button" variant="outline" onClick={() => setShowPaymentDialog(false)}>
-                Annulla
+                {t('cancel')}
               </Button>
               <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700">
                 <Wallet className="w-4 h-4 mr-2" />

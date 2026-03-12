@@ -82,7 +82,7 @@ const VehiclesPage = () => {
       resetForm();
       fetchVehicles();
     } catch (err) {
-      toast.error(err.response?.data?.detail || 'Gabim');
+      toast.error(err.response?.data?.detail);
     }
   };
 
@@ -103,9 +103,9 @@ const VehiclesPage = () => {
       marka: vehicle.marka,
       modello: vehicle.modello,
       targa: vehicle.targa,
-      anno: vehicle.anno || '',
-      colore: vehicle.colore || '',
-      conducente_id: vehicle.conducente_id || '',
+      anno: vehicle.anno,
+      colore: vehicle.colore,
+      conducente_id: vehicle.conducente_id,
       attivo: vehicle.attivo
     });
     setShowDialog(true);

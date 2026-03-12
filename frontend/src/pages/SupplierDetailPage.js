@@ -63,7 +63,7 @@ const SupplierDetailPage = () => {
           break;
         case 'month':
         default:
-          key = date.toLocaleDateString('it-IT', { year: 'numeric', month: 'long' });
+          key = date.toLocaleDateString('sq-AL', { year: 'numeric', month: 'long' });
           break;
       }
       
@@ -114,10 +114,10 @@ const SupplierDetailPage = () => {
   if (!fornitore) {
     return (
       <div className="text-center py-12">
-        <p className="text-slate-500">{t('supplier_not_found') || 'Fornitore non trovato'}</p>
+        <p className="text-slate-500">{t('supplier_not_found')}</p>
         <Button onClick={() => navigate('/suppliers')} className="mt-4">
           <ArrowLeft className="w-4 h-4 mr-2" />
-          {t('back') || 'Indietro'}
+          {t('back')}
         </Button>
       </div>
     );
@@ -179,7 +179,7 @@ const SupplierDetailPage = () => {
         {/* Total Fatture */}
         <Card className="bg-blue-50 dark:bg-blue-900/20 border-blue-200">
           <CardContent className="p-4 text-center">
-            <p className="text-sm text-blue-600 dark:text-blue-400">{t('total_invoices') || 'Totale Fatture'}</p>
+            <p className="text-sm text-blue-600 dark:text-blue-400">{t('total_invoices')}</p>
             <p className="text-3xl font-bold text-blue-700 dark:text-blue-300">{count}</p>
           </CardContent>
         </Card>
@@ -187,7 +187,7 @@ const SupplierDetailPage = () => {
         {/* Total Amount */}
         <Card className="bg-emerald-50 dark:bg-emerald-900/20 border-emerald-200">
           <CardContent className="p-4 text-center">
-            <p className="text-sm text-emerald-600 dark:text-emerald-400">{t('total_amount') || 'Totale Importo'}</p>
+            <p className="text-sm text-emerald-600 dark:text-emerald-400">{t('total_amount')}</p>
             <p className="text-3xl font-bold text-emerald-700 dark:text-emerald-300">€{total.toFixed(2)}</p>
           </CardContent>
         </Card>
@@ -195,7 +195,7 @@ const SupplierDetailPage = () => {
         {/* Last Fattura */}
         <Card className="bg-amber-50 dark:bg-amber-900/20 border-amber-200">
           <CardContent className="p-4 text-center">
-            <p className="text-sm text-amber-600 dark:text-amber-400">{t('last_invoice') || 'Ultima Fattura'}</p>
+            <p className="text-sm text-amber-600 dark:text-amber-400">{t('last_invoice')}</p>
             {lastFattura ? (
               <>
                 <p className="text-lg font-bold text-amber-700 dark:text-amber-300">
@@ -217,7 +217,7 @@ const SupplierDetailPage = () => {
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="flex items-center gap-2">
             <FileText className="w-5 h-5" />
-            {t('purchase_invoices') || 'Fatture Acquisto'}
+            {t('purchase_invoices')}
           </CardTitle>
           <div className="flex gap-2">
             <Button 
@@ -225,21 +225,21 @@ const SupplierDetailPage = () => {
               size="sm"
               onClick={() => setGroupBy('week')}
             >
-              {t('week') || 'Settimana'}
+              {t('week')}
             </Button>
             <Button 
               variant={groupBy === 'month' ? 'default' : 'outline'} 
               size="sm"
               onClick={() => setGroupBy('month')}
             >
-              {t('month') || 'Mese'}
+              {t('month')}
             </Button>
             <Button 
               variant={groupBy === 'year' ? 'default' : 'outline'} 
               size="sm"
               onClick={() => setGroupBy('year')}
             >
-              {t('year') || 'Anno'}
+              {t('year')}
             </Button>
           </div>
         </CardHeader>
@@ -247,7 +247,7 @@ const SupplierDetailPage = () => {
           {fatture.length === 0 ? (
             <div className="text-center py-8">
               <FileText className="w-12 h-12 mx-auto text-slate-300 mb-4" />
-              <p className="text-slate-500">{t('no_invoices') || 'Nessuna fattura'}</p>
+              <p className="text-slate-500">{t('no_invoices')}</p>
             </div>
           ) : (
             <ScrollArea className="h-[500px]">
@@ -295,7 +295,7 @@ const SupplierDetailPage = () => {
                               €{(fattura.total_with_vat || fattura.subtotal || 0).toFixed(2)}
                             </p>
                             <Badge variant={fattura.status === 'completed' ? 'default' : 'secondary'} className="text-xs">
-                              {fattura.status || 'pending'}
+                              {fattura.status}
                             </Badge>
                           </div>
                           <ChevronRight className="w-5 h-5 text-slate-400" />

@@ -316,7 +316,7 @@ const SupervisorDashboard = () => {
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-medium opacity-80 uppercase">{t('stock_value') || 'Valore Stock'}</p>
+                    <p className="text-xs font-medium opacity-80 uppercase">{t('stock_value')}</p>
                     <p className="text-2xl font-bold mt-1">€{financialStats.totals?.stock_value?.toLocaleString()}</p>
                   </div>
                   <Warehouse className="w-8 h-8 opacity-80" />
@@ -328,7 +328,7 @@ const SupervisorDashboard = () => {
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-medium opacity-80 uppercase">{t('sales_6m') || 'Vendite 6 Mesi'}</p>
+                    <p className="text-xs font-medium opacity-80 uppercase">{t('sales_6m')}</p>
                     <p className="text-2xl font-bold mt-1">€{financialStats.totals?.vendite_6m?.toLocaleString()}</p>
                   </div>
                   <Euro className="w-8 h-8 opacity-80" />
@@ -340,7 +340,7 @@ const SupervisorDashboard = () => {
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-medium opacity-80 uppercase">{t('purchases_6m') || 'Acquisti 6 Mesi'}</p>
+                    <p className="text-xs font-medium opacity-80 uppercase">{t('purchases_6m')}</p>
                     <p className="text-2xl font-bold mt-1">€{financialStats.totals?.acquisti_6m?.toLocaleString()}</p>
                   </div>
                   <ShoppingCart className="w-8 h-8 opacity-80" />
@@ -352,7 +352,7 @@ const SupervisorDashboard = () => {
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-medium opacity-80 uppercase">{t('margin_6m') || 'Margine 6 Mesi'}</p>
+                    <p className="text-xs font-medium opacity-80 uppercase">{t('margin_6m')}</p>
                     <p className="text-2xl font-bold mt-1">€{financialStats.totals?.margine_6m?.toLocaleString()}</p>
                   </div>
                   <DollarSign className="w-8 h-8 opacity-80" />
@@ -368,7 +368,7 @@ const SupervisorDashboard = () => {
               <CardHeader className="pb-2">
                 <CardTitle className="font-barlow text-lg font-bold text-slate-800 dark:text-white uppercase tracking-tight flex items-center gap-2">
                   <Warehouse className="w-5 h-5 text-blue-500" />
-                  {t('stock_per_warehouse') || 'Stock per Magazzino'}
+                  {t('stock_per_warehouse')}
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -395,7 +395,7 @@ const SupervisorDashboard = () => {
                   </ResponsiveContainer>
                 ) : (
                   <div className="h-[200px] flex items-center justify-center text-slate-500">
-                    {t('no_stock') || 'Nessun stock'}
+                    {t('no_stock')}
                   </div>
                 )}
               </CardContent>
@@ -406,7 +406,7 @@ const SupervisorDashboard = () => {
               <CardHeader className="pb-2">
                 <CardTitle className="font-barlow text-lg font-bold text-slate-800 dark:text-white uppercase tracking-tight flex items-center gap-2">
                   <ShoppingCart className="w-5 h-5 text-orange-500" />
-                  {t('purchases_per_supplier') || 'Acquisti per Fornitore'}
+                  {t('purchases_per_supplier')}
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -422,7 +422,7 @@ const SupervisorDashboard = () => {
                   </ResponsiveContainer>
                 ) : (
                   <div className="h-[200px] flex items-center justify-center text-slate-500">
-                    {t('no_data') || 'Nessun dato'}
+                    {t('no_data')}
                   </div>
                 )}
               </CardContent>
@@ -433,7 +433,7 @@ const SupervisorDashboard = () => {
               <CardHeader className="pb-2">
                 <CardTitle className="font-barlow text-lg font-bold text-slate-800 dark:text-white uppercase tracking-tight flex items-center gap-2">
                   <TrendingUp className="w-5 h-5 text-emerald-500" />
-                  {t('sales_vs_purchases') || 'Vendite vs Acquisti'}
+                  {t('sales_vs_purchases')}
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -445,13 +445,13 @@ const SupervisorDashboard = () => {
                       <YAxis tick={{ fill: '#64748b', fontSize: 10 }} />
                       <Tooltip formatter={(value) => `€${value.toLocaleString()}`} />
                       <Legend />
-                      <Area type="monotone" dataKey="vendite" stackId="1" stroke="#10B981" fill="#10B981" fillOpacity={0.6} name={t('sales') || 'Vendite'} />
-                      <Area type="monotone" dataKey="acquisti" stackId="2" stroke="#F59E0B" fill="#F59E0B" fillOpacity={0.6} name={t('purchases') || 'Acquisti'} />
+                      <Area type="monotone" dataKey="vendite" stackId="1" stroke="#10B981" fill="#10B981" fillOpacity={0.6} name={t('sales')} />
+                      <Area type="monotone" dataKey="acquisti" stackId="2" stroke="#F59E0B" fill="#F59E0B" fillOpacity={0.6} name={t('purchases')} />
                     </AreaChart>
                   </ResponsiveContainer>
                 ) : (
                   <div className="h-[200px] flex items-center justify-center text-slate-500">
-                    {t('no_data') || 'Nessun dato'}
+                    {t('no_data')}
                   </div>
                 )}
               </CardContent>
@@ -462,45 +462,45 @@ const SupervisorDashboard = () => {
           {profitMargins && (
             <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
               <CardHeader className="pb-2">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between flex-wrap gap-2">
                   <CardTitle className="font-barlow text-lg font-bold text-slate-800 dark:text-white uppercase tracking-tight flex items-center gap-2">
                     <TrendingUp className="w-5 h-5 text-green-500" />
-                    Margine Profitto Cantieri
+                    Marzhi i Fitimit të Kantiereve
                   </CardTitle>
                   <div className="flex items-center gap-4 text-sm">
                     <span className="text-green-600 font-medium">
-                      ✅ {profitMargins.summary?.cantieri_profittevoli || 0} Profittevoli
+                      ✅ {profitMargins.summary?.cantieri_profittevoli || 0} Fitimprurës
                     </span>
                     <span className="text-red-600 font-medium">
-                      ❌ {profitMargins.summary?.cantieri_in_perdita || 0} In Perdita
+                      ❌ {profitMargins.summary?.cantieri_in_perdita || 0} Me Humbje
                     </span>
                   </div>
                 </div>
               </CardHeader>
               <CardContent>
                 {/* Summary Row */}
-                <div className="grid grid-cols-4 gap-4 mb-4">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
                   <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-                    <p className="text-xs text-blue-600 dark:text-blue-400 uppercase">Ricavi Totali</p>
-                    <p className="text-xl font-bold text-blue-700 dark:text-blue-300">
-                      €{profitMargins.summary?.totale_ricavi?.toLocaleString('it-IT') || 0}
+                    <p className="text-xs text-blue-600 dark:text-blue-400 uppercase">Të Ardhura Totale</p>
+                    <p className="text-lg md:text-xl font-bold text-blue-700 dark:text-blue-300 truncate">
+                      €{profitMargins.summary?.totale_ricavi?.toLocaleString('sq-AL') || 0}
                     </p>
                   </div>
                   <div className="p-3 bg-orange-50 dark:bg-orange-900/20 rounded-lg">
-                    <p className="text-xs text-orange-600 dark:text-orange-400 uppercase">Costi Totali</p>
-                    <p className="text-xl font-bold text-orange-700 dark:text-orange-300">
-                      €{profitMargins.summary?.totale_costi?.toLocaleString('it-IT') || 0}
+                    <p className="text-xs text-orange-600 dark:text-orange-400 uppercase">Kostot Totale</p>
+                    <p className="text-lg md:text-xl font-bold text-orange-700 dark:text-orange-300 truncate">
+                      €{profitMargins.summary?.totale_costi?.toLocaleString('sq-AL') || 0}
                     </p>
                   </div>
                   <div className={`p-3 rounded-lg ${profitMargins.summary?.margine_complessivo >= 0 ? 'bg-green-50 dark:bg-green-900/20' : 'bg-red-50 dark:bg-red-900/20'}`}>
-                    <p className={`text-xs uppercase ${profitMargins.summary?.margine_complessivo >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>Margine Complessivo</p>
-                    <p className={`text-xl font-bold ${profitMargins.summary?.margine_complessivo >= 0 ? 'text-green-700 dark:text-green-300' : 'text-red-700 dark:text-red-300'}`}>
-                      €{profitMargins.summary?.margine_complessivo?.toLocaleString('it-IT') || 0}
+                    <p className={`text-xs uppercase ${profitMargins.summary?.margine_complessivo >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>Marzhi Total</p>
+                    <p className={`text-lg md:text-xl font-bold truncate ${profitMargins.summary?.margine_complessivo >= 0 ? 'text-green-700 dark:text-green-300' : 'text-red-700 dark:text-red-300'}`}>
+                      €{profitMargins.summary?.margine_complessivo?.toLocaleString('sq-AL') || 0}
                     </p>
                   </div>
                   <div className="p-3 bg-purple-50 dark:bg-purple-900/20 rounded-lg">
-                    <p className="text-xs text-purple-600 dark:text-purple-400 uppercase">Margine %</p>
-                    <p className="text-xl font-bold text-purple-700 dark:text-purple-300">
+                    <p className="text-xs text-purple-600 dark:text-purple-400 uppercase">Marzhi %</p>
+                    <p className="text-lg md:text-xl font-bold text-purple-700 dark:text-purple-300">
                       {profitMargins.summary?.margine_percentuale || 0}%
                     </p>
                   </div>
@@ -516,22 +516,22 @@ const SupervisorDashboard = () => {
                       }`}
                       onClick={() => navigate(`/cantieri/${c.cantiere_id}`)}
                     >
-                      <div className="flex items-center gap-3">
-                        <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className={`w-10 h-10 rounded-full flex-shrink-0 flex items-center justify-center ${
                           c.is_profitable ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600'
                         }`}>
                           {c.is_profitable ? <TrendingUp className="w-5 h-5" /> : <TrendingDown className="w-5 h-5" />}
                         </div>
-                        <div>
-                          <p className="font-medium text-slate-800 dark:text-white">{c.cantiere_name}</p>
-                          <p className="text-xs text-slate-500">
-                            Ricavi: €{c.ricavi?.totale?.toLocaleString('it-IT')} | Costi: €{c.costi?.totale?.toLocaleString('it-IT')}
+                        <div className="min-w-0 flex-1">
+                          <p className="font-medium text-slate-800 dark:text-white truncate">{c.cantiere_name}</p>
+                          <p className="text-xs text-slate-500 truncate">
+                            Të ardhura: €{c.ricavi?.totale?.toLocaleString('sq-AL')} | Kosto: €{c.costi?.totale?.toLocaleString('sq-AL')}
                           </p>
                         </div>
                       </div>
-                      <div className="text-right">
+                      <div className="text-right flex-shrink-0 ml-2">
                         <p className={`font-bold text-lg ${c.is_profitable ? 'text-green-600' : 'text-red-600'}`}>
-                          €{c.margine?.toLocaleString('it-IT')}
+                          €{c.margine?.toLocaleString('sq-AL')}
                         </p>
                         <Badge className={c.is_profitable ? 'bg-green-500' : 'bg-red-500'}>
                           {c.margine_percentuale}%
@@ -553,7 +553,7 @@ const SupervisorDashboard = () => {
             <div className="flex items-center justify-between">
               <CardTitle className="font-barlow text-lg font-bold text-purple-800 dark:text-purple-200 uppercase tracking-tight flex items-center gap-2">
                 <Bot className="w-5 h-5" />
-                {t('ai_suggestions') || 'Suggerimenti IA'}
+                {t('ai_suggestions')}
                 <Sparkles className="w-4 h-4 text-yellow-500" />
               </CardTitle>
               <Button 
@@ -563,7 +563,7 @@ const SupervisorDashboard = () => {
                 className="border-purple-300 text-purple-700 hover:bg-purple-100"
               >
                 <MessageSquare className="w-4 h-4 mr-1" />
-                {t('chat_with_ai') || 'Chatta con IA'}
+                {t('chat_with_ai')}
               </Button>
             </div>
           </CardHeader>

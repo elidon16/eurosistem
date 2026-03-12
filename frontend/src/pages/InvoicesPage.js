@@ -191,16 +191,16 @@ const InvoicesPage = () => {
   const openEditDialog = (fattura) => {
     setSelectedFattura(fattura);
     setFormData({
-      cantiere_id: fattura.cantiere_id || '',
-      client_name: fattura.client_name || '',
-      client_address: fattura.client_address || '',
-      client_vat: fattura.client_vat || '',
-      due_date: fattura.due_date || '',
-      notes: fattura.notes || '',
+      cantiere_id: fattura.cantiere_id,
+      client_name: fattura.client_name,
+      client_address: fattura.client_address,
+      client_vat: fattura.client_vat,
+      due_date: fattura.due_date,
+      notes: fattura.notes,
       iva_rate: fattura.tax_rate || 20,
       admin_costs_enabled: fattura.admin_costs_amount > 0,
       admin_costs_rate: fattura.admin_costs_rate || 5,
-      currency: fattura.currency || 'EUR',
+      currency: fattura.currency,
       items: fattura.items || [{ description: '', quantity: 1, unit_price: 0, unit: 'pz' }]
     });
     setShowEditDialog(true);
@@ -263,7 +263,7 @@ const InvoicesPage = () => {
     setPaymentForm({
       metodo_pagamento: metodo === 'klering' ? 'klering' : 'contanti',
       valuta: 'EUR',
-      importo_pagato: fattura.total?.toString() || '',
+      importo_pagato: fattura.total?.toString(),
       banca_nome: '',
       data_pagamento: new Date().toISOString().split('T')[0],
       notes: ''
@@ -277,7 +277,7 @@ const InvoicesPage = () => {
     
     // Validation
     if (paymentForm.metodo_pagamento === 'banca' && !paymentForm.banca_nome) {
-      toast.error('Seleziona una banca');
+      toast.error('Zgjidh një bankë');
       return;
     }
     
@@ -329,7 +329,7 @@ const InvoicesPage = () => {
         toast.success(t('draft_generated'));
         fetchData();
       } else if (res.data.already_exists) {
-        toast.warning('Bozza già esistente per questo mese. Elimina prima quella esistente.');
+        toast.warning('Boza ekziston tashmë për këtë muaj. Fshije fillimisht atë ekzistuese.');
       } else {
         toast.info(t('no_materials_this_month'));
       }
@@ -358,7 +358,7 @@ const InvoicesPage = () => {
       toast.success('PDF scaricato');
     } catch (err) {
       console.error('PDF export error:', err);
-      toast.error(t('error_export_pdf') || 'Gabim në eksportimin PDF');
+      toast.error(t('error_export_pdf'));
     }
   };
 
@@ -378,7 +378,7 @@ const InvoicesPage = () => {
       toast.success('Fatura Tatimore PDF scaricata');
     } catch (err) {
       console.error('PDF Albanian export error:', err);
-      toast.error(t('error_export_pdf') || 'Gabim në eksportimin PDF');
+      toast.error(t('error_export_pdf'));
     }
   };
 
@@ -395,18 +395,18 @@ const InvoicesPage = () => {
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
-      toast.success('Excel scaricato');
+      toast.success('Excel u shkarkua');
     } catch (err) {
       console.error('Excel export error:', err);
-      toast.error(t('error_export_excel') || 'Gabim në eksportimin Excel');
+      toast.error(t('error_export_excel'));
     }
   };
 
   const formatCurrency = (value, currency = 'EUR') => {
     if (currency === 'ALL') {
-      return `${(value * exchangeRate).toLocaleString('it-IT')} Lek`;
+      return `${(value * exchangeRate).toLocaleString('sq-AL')} Lek`;
     }
-    return new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(value || 0);
+    return new Intl.NumberFormat('sq-AL', { style: 'currency', currency: 'EUR' }).format(value || 0);
   };
 
   const getStatusBadge = (status, pendingApproval = false) => {
@@ -527,10 +527,10 @@ const InvoicesPage = () => {
         />
         <div>
           <Label htmlFor="is_situazione" className="font-semibold text-amber-700 dark:text-amber-400 cursor-pointer">
-            {t('situazione_sal') || 'Situazione (SAL)'}
+            {t('situazione_sal')}
           </Label>
           <p className="text-sm text-amber-600 dark:text-amber-500">
-            {t('situazione_description') || 'Attiva per generare un numero progressivo separato per questo cantiere (es. SAL 1, SAL 2...)'}
+            {t('situazione_description')}
           </p>
         </div>
       </div>
@@ -543,8 +543,8 @@ const InvoicesPage = () => {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="contanti">{t('cash_payment') || 'Pagamento Contanti'}</SelectItem>
-            <SelectItem value="banca">{t('bank_payment') || 'Bonifico Bancario'}</SelectItem>
+            <SelectItem value="contanti">{t('cash_payment')}</SelectItem>
+            <SelectItem value="banca">{t('bank_payment')}</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -599,7 +599,7 @@ const InvoicesPage = () => {
             <div className="col-span-1">
               <Label className="text-xs">FV/V</Label>
               <Select
-                value={item.item_type || 'FV'}
+                value={item.item_type}
                 onValueChange={(value) => updateItem(index, 'item_type', value)}
               >
                 <SelectTrigger className="h-10">
@@ -613,9 +613,9 @@ const InvoicesPage = () => {
             </div>
             {/* Code */}
             <div className="col-span-2">
-              <Label className="text-xs">{t('code') || 'Codice'}</Label>
+              <Label className="text-xs">{t('code')}</Label>
               <Input
-                value={item.code || ''}
+                value={item.code}
                 onChange={(e) => updateItem(index, 'code', e.target.value)}
                 placeholder="Cod."
               />
@@ -867,7 +867,7 @@ const InvoicesPage = () => {
                       </Button>
                       
                       {canEditFinances && (
-                        <Button size="sm" variant="outline" onClick={() => openEditDialog(fattura)} title="Modifica">
+                        <Button size="sm" variant="outline" onClick={() => openEditDialog(fattura)} title={t('edit')}>
                           <Edit className="w-4 h-4" />
                         </Button>
                       )}
@@ -885,7 +885,7 @@ const InvoicesPage = () => {
                       </Button>
                       
                       {canEditFinances && fattura.status === 'draft' && (
-                        <Button size="sm" variant="ghost" className="text-red-500" onClick={() => deleteFattura(fattura.id)} title="Elimina">
+                        <Button size="sm" variant="ghost" className="text-red-500" onClick={() => deleteFattura(fattura.id)} title={t('delete')}>
                           <Trash2 className="w-4 h-4" />
                         </Button>
                       )}
@@ -1030,7 +1030,7 @@ const InvoicesPage = () => {
                   <Button variant="outline" onClick={() => {
                     const pdfData = {
                       number: selectedFattura.number,
-                      date: new Date(selectedFattura.created_at).toLocaleDateString('it-IT'),
+                      date: new Date(selectedFattura.created_at).toLocaleDateString('sq-AL'),
                       client_name: selectedFattura.client_name,
                       client_address: selectedFattura.client_address,
                       client_vat: selectedFattura.client_vat,
@@ -1051,7 +1051,7 @@ const InvoicesPage = () => {
                   <Button variant="outline" onClick={() => {
                     const pdfData = {
                       number: selectedFattura.number,
-                      date: new Date(selectedFattura.created_at).toLocaleDateString('it-IT'),
+                      date: new Date(selectedFattura.created_at).toLocaleDateString('sq-AL'),
                       client_name: selectedFattura.client_name,
                       client_address: selectedFattura.client_address,
                       client_vat: selectedFattura.client_vat,
@@ -1067,7 +1067,7 @@ const InvoicesPage = () => {
                     previewInvoicePDF(pdfData, type);
                   }}>
                     <Printer className="w-4 h-4 mr-2" />
-                    {t('preview') || 'Anteprima'}
+                    {t('preview')}
                   </Button>
                 </div>
                 {canEditFinances && (
@@ -1117,7 +1117,7 @@ const InvoicesPage = () => {
                 <p className="font-semibold">{selectedFattura.number}</p>
                 <p className="text-sm text-slate-500">{selectedFattura.client_name}</p>
                 <p className="font-barlow text-xl font-bold text-brand-blue">
-                  €{selectedFattura.total?.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                  €{selectedFattura.total?.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                 </p>
               </div>
             )}
@@ -1142,13 +1142,13 @@ const InvoicesPage = () => {
 
                 {paymentForm.metodo_pagamento === 'banca' && (
                   <div>
-                    <Label>Seleziona Banca *</Label>
+                    <Label>Zgjidh Bankën *</Label>
                     <Select 
                       value={paymentForm.banca_nome} 
                       onValueChange={(v) => setPaymentForm(prev => ({ ...prev, banca_nome: v }))}
                     >
                       <SelectTrigger>
-                        <SelectValue placeholder="Seleziona banca..." />
+                        <SelectValue placeholder="Zgjidh bankën..." />
                       </SelectTrigger>
                       <SelectContent>
                         {BANCHE.map(banca => (
@@ -1203,7 +1203,7 @@ const InvoicesPage = () => {
               <Input
                 value={paymentForm.notes}
                 onChange={(e) => setPaymentForm(prev => ({ ...prev, notes: e.target.value }))}
-                placeholder="Note opzionali..."
+                placeholder="Shënime opsionale..."
               />
             </div>
 

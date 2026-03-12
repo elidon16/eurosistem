@@ -73,15 +73,15 @@ const SuppliersPage = () => {
     if (fornitore) {
       setEditingFornitore(fornitore);
       setFormData({
-        name: fornitore.name || '',
-        nipt: fornitore.nipt || '',
-        address: fornitore.address || '',
-        city: fornitore.city || '',
-        country: fornitore.country || 'Albania',
-        phone: fornitore.phone || '',
-        email: fornitore.email || '',
-        contact_person: fornitore.contact_person || '',
-        notes: fornitore.notes || ''
+        name: fornitore.name,
+        nipt: fornitore.nipt,
+        address: fornitore.address,
+        city: fornitore.city,
+        country: fornitore.country,
+        phone: fornitore.phone,
+        email: fornitore.email,
+        contact_person: fornitore.contact_person,
+        notes: fornitore.notes
       });
     } else {
       resetForm();
@@ -93,17 +93,17 @@ const SuppliersPage = () => {
     e.preventDefault();
     
     if (!formData.name.trim()) {
-      toast.error(t('name_required') || 'Nome richiesto');
+      toast.error(t('name_required'));
       return;
     }
     
     try {
       if (editingFornitore) {
         await axios.put(`${API}/fornitori/${editingFornitore.id}`, formData);
-        toast.success(t('supplier_updated') || 'Fornitore aggiornato');
+        toast.success(t('supplier_updated'));
       } else {
         await axios.post(`${API}/fornitori`, formData);
-        toast.success(t('supplier_created') || 'Fornitore creato');
+        toast.success(t('supplier_created'));
       }
       fetchFornitori();
       setShowDialog(false);
@@ -114,11 +114,11 @@ const SuppliersPage = () => {
   };
 
   const handleDelete = async (fornitore) => {
-    if (!window.confirm(t('confirm_delete') || 'Confermi l\'eliminazione?')) return;
+    if (!window.confirm(t('confirm_delete'))) return;
     
     try {
       await axios.delete(`${API}/fornitori/${fornitore.id}`);
-      toast.success(t('supplier_deleted') || 'Fornitore eliminato');
+      toast.success(t('supplier_deleted'));
       fetchFornitori();
     } catch (err) {
       toast.error(err.response?.data?.detail || t('error'));
@@ -145,10 +145,10 @@ const SuppliersPage = () => {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
-            {t('suppliers') || 'Fornitori'}
+            {t('suppliers')}
           </h1>
           <p className="text-slate-600 dark:text-slate-400">
-            {t('manage_suppliers') || 'Gestisci i fornitori aziendali'}
+            {t('manage_suppliers')}
           </p>
         </div>
         
@@ -156,23 +156,23 @@ const SuppliersPage = () => {
           <DialogTrigger asChild>
             <Button onClick={() => handleOpenDialog()} data-testid="add-supplier-btn">
               <Plus className="w-4 h-4 mr-2" />
-              {t('add_supplier') || 'Nuovo Fornitore'}
+              {t('add_supplier')}
             </Button>
           </DialogTrigger>
           <DialogContent className="max-w-lg">
             <DialogHeader>
               <DialogTitle>
-                {editingFornitore ? (t('edit_supplier') || 'Modifica Fornitore') : (t('add_supplier') || 'Nuovo Fornitore')}
+                {editingFornitore ? (t('edit_supplier')) : (t('add_supplier'))}
               </DialogTitle>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div className="col-span-2">
-                  <Label>{t('name') || 'Nome'} *</Label>
+                  <Label>{t('name')} *</Label>
                   <Input
                     value={formData.name}
                     onChange={(e) => setFormData({...formData, name: e.target.value})}
-                    placeholder="Nome fornitore"
+                    placeholder="Emri i furnitorit"
                     data-testid="supplier-name-input"
                   />
                 </div>
@@ -188,16 +188,16 @@ const SuppliersPage = () => {
                 </div>
                 
                 <div>
-                  <Label>{t('contact_person') || 'Persona di contatto'}</Label>
+                  <Label>{t('contact_person')}</Label>
                   <Input
                     value={formData.contact_person}
                     onChange={(e) => setFormData({...formData, contact_person: e.target.value})}
-                    placeholder="Nome referente"
+                    placeholder="Emri i referentit"
                   />
                 </div>
                 
                 <div className="col-span-2">
-                  <Label>{t('address') || 'Indirizzo'}</Label>
+                  <Label>{t('address')}</Label>
                   <Input
                     value={formData.address}
                     onChange={(e) => setFormData({...formData, address: e.target.value})}
@@ -206,7 +206,7 @@ const SuppliersPage = () => {
                 </div>
                 
                 <div>
-                  <Label>{t('city') || 'Città'}</Label>
+                  <Label>{t('city')}</Label>
                   <Input
                     value={formData.city}
                     onChange={(e) => setFormData({...formData, city: e.target.value})}
@@ -215,7 +215,7 @@ const SuppliersPage = () => {
                 </div>
                 
                 <div>
-                  <Label>{t('country') || 'Paese'}</Label>
+                  <Label>{t('country')}</Label>
                   <Input
                     value={formData.country}
                     onChange={(e) => setFormData({...formData, country: e.target.value})}
@@ -224,7 +224,7 @@ const SuppliersPage = () => {
                 </div>
                 
                 <div>
-                  <Label>{t('phone') || 'Telefono'}</Label>
+                  <Label>{t('phone')}</Label>
                   <Input
                     value={formData.phone}
                     onChange={(e) => setFormData({...formData, phone: e.target.value})}
@@ -243,11 +243,11 @@ const SuppliersPage = () => {
                 </div>
                 
                 <div className="col-span-2">
-                  <Label>{t('notes') || 'Note'}</Label>
+                  <Label>{t('notes')}</Label>
                   <Textarea
                     value={formData.notes}
                     onChange={(e) => setFormData({...formData, notes: e.target.value})}
-                    placeholder="Note aggiuntive..."
+                    placeholder="Shënime shtesë..."
                     rows={2}
                   />
                 </div>
@@ -255,10 +255,10 @@ const SuppliersPage = () => {
               
               <div className="flex justify-end gap-2 pt-4">
                 <Button type="button" variant="outline" onClick={() => setShowDialog(false)}>
-                  {t('cancel') || 'Annulla'}
+                  {t('cancel')}
                 </Button>
                 <Button type="submit" data-testid="save-supplier-btn">
-                  {t('save') || 'Salva'}
+                  {t('save')}
                 </Button>
               </div>
             </form>
@@ -270,7 +270,7 @@ const SuppliersPage = () => {
       <div className="relative max-w-md">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
         <Input
-          placeholder={t('search') || 'Cerca...'}
+          placeholder={t('search')}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           className="pl-10"
@@ -283,7 +283,7 @@ const SuppliersPage = () => {
         <Card>
           <CardContent className="py-12 text-center">
             <Building2 className="w-12 h-12 mx-auto text-slate-300 mb-4" />
-            <p className="text-slate-500">{t('no_suppliers') || 'Nessun fornitore trovato'}</p>
+            <p className="text-slate-500">{t('no_suppliers')}</p>
           </CardContent>
         </Card>
       ) : (
@@ -352,7 +352,7 @@ const SuppliersPage = () => {
                 )}
                 <div className="flex items-center justify-between pt-2 border-t">
                   <Badge variant="outline" className="text-xs">
-                    {fornitore.invoice_count || 0} {t('invoices') || 'fatture'}
+                    {fornitore.invoice_count || 0} {t('invoices')}
                   </Badge>
                   <ChevronRight className="w-4 h-4 text-slate-400" />
                 </div>

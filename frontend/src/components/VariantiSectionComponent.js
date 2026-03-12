@@ -107,12 +107,12 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
       fetchVarianti();
       fetchSummary();
     } catch (err) {
-      toast.error(err.response?.data?.detail || 'Errore nella creazione');
+      toast.error(err.response?.data?.detail || 'Gabim në krijim');
     }
   };
 
   const handleDeleteVariante = async (varianteId) => {
-    if (!window.confirm('Eliminare questa variante?')) return;
+    if (!window.confirm('Fshi këtë variant?')) return;
     try {
       await axios.delete(`${API}/varianti/${varianteId}`);
       toast.success('Variante eliminata');
@@ -130,7 +130,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
       fetchVarianti();
       fetchSummary();
     } catch (err) {
-      toast.error('Errore aggiornamento stato');
+      toast.error('Gabim në përditësimin e statusit');
     }
   };
 
@@ -209,7 +209,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
       fetchVarianti();
       fetchSummary();
     } catch (err) {
-      toast.error('Errore nel salvataggio firma');
+      toast.error('Gabim në ruajtjen e firmës');
     }
   };
 
@@ -220,7 +220,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
       fetchVarianti();
       fetchSummary();
     } catch (err) {
-      toast.error(err.response?.data?.detail || 'Errore generazione fattura');
+      toast.error(err.response?.data?.detail || 'Gabim në gjenerimin e faturës');
     }
   };
 
@@ -362,7 +362,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
         <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
           <CardContent className="p-8 text-center">
             <FileText className="w-12 h-12 mx-auto mb-3 text-slate-400" />
-            <p className="text-slate-500">Nessuna variante registrata</p>
+            <p className="text-slate-500">Asnjë variant i regjistruar</p>
             {canEdit && (
               <Button onClick={() => setShowDialog(true)} variant="outline" className="mt-4">
                 <Plus className="w-4 h-4 mr-2" />
@@ -526,7 +526,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
                 <Input 
                   value={formData.titolo}
                   onChange={(e) => setFormData({...formData, titolo: e.target.value})}
-                  placeholder="es. Modifica Impianto Cucina"
+                  placeholder="p.sh. Ndryshim Impiant Kuzhine"
                   data-testid="variante-titolo-input"
                 />
               </div>
@@ -535,7 +535,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
                 <Textarea 
                   value={formData.descrizione}
                   onChange={(e) => setFormData({...formData, descrizione: e.target.value})}
-                  placeholder="Descrizione dettagliata dei lavori extra..."
+                  placeholder="Përshkrim i detajuar i punëve shtesë..."
                   rows={2}
                 />
               </div>
@@ -584,7 +584,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
                 <div className="grid grid-cols-4 gap-2">
                   <Input 
                     className="col-span-2"
-                    placeholder="Descrizione materiale"
+                    placeholder="Përshkrimi i materialit"
                     value={newMateriale.descrizione}
                     onChange={(e) => setNewMateriale({...newMateriale, descrizione: e.target.value})}
                   />
@@ -687,7 +687,7 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
             
             {/* Actions */}
             <div className="flex justify-end gap-3 pt-4 border-t">
-              <Button variant="outline" onClick={() => setShowDialog(false)}>Annulla</Button>
+              <Button variant="outline" onClick={() => setShowDialog(false)}>Anulo</Button>
               <Button onClick={handleCreateVariante} className="bg-brand-blue hover:bg-brand-blue/90" data-testid="save-variante-btn">
                 Crea Variante
               </Button>
@@ -757,10 +757,10 @@ const VariantiSectionComponent = ({ cantiereId, cantiereName, canEdit = true }) 
             </div>
             
             <div className="flex justify-end gap-3 pt-4 border-t">
-              <Button variant="outline" onClick={() => setShowFirmaDialog(false)}>Annulla</Button>
+              <Button variant="outline" onClick={() => setShowFirmaDialog(false)}>Anulo</Button>
               <Button onClick={saveFirma} className="bg-emerald-500 hover:bg-emerald-600" data-testid="confirm-firma-btn">
                 <Check className="w-4 h-4 mr-2" />
-                Conferma Firma
+                Konfirmo Firmën
               </Button>
             </div>
           </div>

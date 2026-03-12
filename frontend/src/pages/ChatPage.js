@@ -64,7 +64,7 @@ const ChatPage = () => {
       try {
         new Notification(title, {
           body: body,
-          icon: icon || '/logo192.png',
+          icon: icon,
           badge: '/logo192.png',
           tag: 'eurosistem-chat',
           renotify: true,
@@ -287,10 +287,10 @@ const ChatPage = () => {
           if (!isCurrentConversation || document.hidden) {
             const msgContent = receivedMessage.type === 'voice' ? 'Messaggio vocale' :
                               receivedMessage.type === 'image' ? 'Foto' :
-                              receivedMessage.type === 'file' ? (receivedMessage.file_name || 'File') :
-                              (receivedMessage.content || '');
+                              receivedMessage.type === 'file' ? (receivedMessage.file_name) :
+                              (receivedMessage.content);
             sendPushNotification(
-              receivedMessage.group_id ? `${receivedMessage.sender_name} in ${receivedMessage.group_name || 'Gruppo'}` : receivedMessage.sender_name,
+              receivedMessage.group_id ? `${receivedMessage.sender_name} in ${receivedMessage.group_name}` : receivedMessage.sender_name,
               msgContent.substring(0, 100)
             );
           }
@@ -373,7 +373,7 @@ const ChatPage = () => {
         fileUrl = uploadRes.data.file_url;
         fileName = uploadRes.data.file_name;
       } catch (err) {
-        toast.error(t('file_upload_error') || 'Errore durante l\'upload del file');
+        toast.error(t('file_upload_error'));
         console.error('File upload error:', err);
         return;
       }
@@ -410,7 +410,7 @@ const ChatPage = () => {
 
   const createGroup = async () => {
     if (!groupName || groupMembers.length === 0) {
-      toast.error(t('fill_required_fields') || 'Compila i campi obbligatori');
+      toast.error(t('fill_required_fields'));
       return;
     }
     
@@ -420,7 +420,7 @@ const ChatPage = () => {
         members: [...groupMembers, user.id],
         cantiere_id: null
       });
-      toast.success(t('group_created') || 'Gruppo creato');
+      toast.success(t('group_created'));
       setShowNewGroupDialog(false);
       setGroupName('');
       setGroupMembers([]);
@@ -486,7 +486,7 @@ const ChatPage = () => {
   };
 
   const getInitials = (name) => {
-    return name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) || '?';
+    return name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
   };
 
   const getAvatarColor = (name) => {
@@ -524,18 +524,18 @@ const ChatPage = () => {
     yesterday.setDate(yesterday.getDate() - 1);
     
     if (date.toDateString() === today.toDateString()) {
-      return date.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+      return date.toLocaleTimeString('sq-AL', { hour: '2-digit', minute: '2-digit' });
     } else if (date.toDateString() === yesterday.toDateString()) {
       return 'Ieri';
     } else {
-      return date.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
+      return date.toLocaleDateString('sq-AL', { day: '2-digit', month: '2-digit' });
     }
   };
 
   const groupMessagesByDate = (msgs) => {
     const grouped = {};
     msgs.forEach(msg => {
-      const date = new Date(msg.created_at).toLocaleDateString('it-IT', { 
+      const date = new Date(msg.created_at).toLocaleDateString('sq-AL', { 
         weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' 
       });
       if (!grouped[date]) grouped[date] = [];
@@ -575,12 +575,12 @@ const ChatPage = () => {
                   <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
                       <Users className="w-5 h-5 text-emerald-500" />
-                      {t('new_group') || 'Nuovo Gruppo'}
+                      {t('new_group')}
                     </DialogTitle>
                   </DialogHeader>
                   <div className="space-y-4 pt-4">
                     <div>
-                      <Label>{t('group_name') || 'Nome Gruppo'} *</Label>
+                      <Label>{t('group_name')} *</Label>
                       <Input
                         value={groupName}
                         onChange={(e) => setGroupName(e.target.value)}
@@ -590,7 +590,7 @@ const ChatPage = () => {
                       />
                     </div>
                     <div>
-                      <Label>{t('add_members') || 'Aggiungi Partecipanti'} *</Label>
+                      <Label>{t('add_members')} *</Label>
                       <ScrollArea className="h-64 mt-2 border rounded-lg p-2">
                         {users.map((u) => (
                           <div
@@ -631,7 +631,7 @@ const ChatPage = () => {
                     </div>
                     <Button onClick={createGroup} className="w-full bg-emerald-500 hover:bg-emerald-600" data-testid="create-group-btn">
                       <Users className="w-4 h-4 mr-2" />
-                      {t('create_group') || 'Crea Gruppo'}
+                      {t('create_group')}
                     </Button>
                   </div>
                 </DialogContent>
@@ -647,7 +647,7 @@ const ChatPage = () => {
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <Input
-                placeholder={t('search') || 'Cerca o inizia una nuova chat'}
+                placeholder={t('search')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-10 bg-slate-100 dark:bg-slate-900 border-0 rounded-lg"
@@ -704,7 +704,7 @@ const ChatPage = () => {
                         {!conv.last_message && conv.type === 'group' && (
                           <span className="flex items-center gap-1">
                             <Users className="w-3 h-3" />
-                            {conv.member_names?.length || 0} {t('members') || 'membri'}
+                            {conv.member_names?.length || 0} {t('members')}
                           </span>
                         )}
                         {!conv.last_message && conv.type === 'user' && (
@@ -797,7 +797,7 @@ const ChatPage = () => {
                       {/* Messages */}
                       {msgs.map((msg) => {
                         const isOwn = msg.sender_id === user.id;
-                        const msgType = msg.type || 'text';
+                        const msgType = msg.type;
                         return (
                           <div key={msg._id || msg.id} className={`flex ${isOwn ? 'justify-end' : 'justify-start'} mb-2`}>
                             <div 
@@ -828,7 +828,7 @@ const ChatPage = () => {
                                 <div className="mb-1">
                                   <img 
                                     src={msg.file_url} 
-                                    alt={msg.file_name || 'Immagine'} 
+                                    alt={msg.file_name} 
                                     className="rounded-lg max-w-full max-h-64 object-cover cursor-pointer hover:opacity-90 transition-opacity"
                                     onClick={() => window.open(msg.file_url, '_blank')}
                                   />
@@ -852,7 +852,7 @@ const ChatPage = () => {
                                   </div>
                                   <div className="flex-1 min-w-0">
                                     <p className="text-sm font-medium text-slate-800 dark:text-white truncate">
-                                      {msg.file_name || 'Documento'}
+                                      {msg.file_name}
                                     </p>
                                     <p className="text-xs text-slate-500">Tocca per scaricare</p>
                                   </div>
@@ -885,7 +885,7 @@ const ChatPage = () => {
                               {/* Time and read status */}
                               <div className={`absolute bottom-1 right-2 flex items-center gap-1`}>
                                 <span className="text-[10px] text-slate-500 dark:text-slate-400">
-                                  {new Date(msg.created_at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}
+                                  {new Date(msg.created_at).toLocaleTimeString('sq-AL', { hour: '2-digit', minute: '2-digit' })}
                                 </span>
                                 {isOwn && (
                                   <span>
@@ -1047,7 +1047,7 @@ const ChatPage = () => {
                           setNewMessage(e.target.value);
                           sendTypingIndicator();
                         }}
-                        placeholder={t('type_message') || 'Scrivi un messaggio'}
+                        placeholder={t('type_message')}
                         className="flex-1 rounded-full bg-white dark:bg-slate-800 border-0"
                         data-testid="chat-message-input"
                         onFocus={() => {
@@ -1087,7 +1087,7 @@ const ChatPage = () => {
                 EURO SISTEM Chat
               </h2>
               <p className="text-sm text-slate-500 text-center max-w-md">
-                {t('select_conversation') || 'Seleziona una conversazione dalla lista per iniziare a chattare'}
+                {t('select_conversation')}
               </p>
             </div>
           )}

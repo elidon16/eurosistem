@@ -73,7 +73,7 @@ const MissingMaterialsPage = () => {
     e.preventDefault();
     
     if (!formData.cantiere_id || !formData.product_name) {
-      toast.error(t('fill_required_fields') || 'Compila i campi obbligatori');
+      toast.error(t('fill_required_fields'));
       return;
     }
     
@@ -82,7 +82,7 @@ const MissingMaterialsPage = () => {
         ...formData,
         is_missing: true
       });
-      toast.success(t('material_request_sent') || 'Richiesta materiale inviata');
+      toast.success(t('material_request_sent'));
       setShowDialog(false);
       resetForm();
       fetchData();
@@ -94,7 +94,7 @@ const MissingMaterialsPage = () => {
   const handleStatusChange = async (materialId, newStatus) => {
     try {
       await axios.put(`${API}/materiali/${materialId}/status?status=${newStatus}`);
-      toast.success(t('status_updated') || 'Stato aggiornato');
+      toast.success(t('status_updated'));
       fetchData();
     } catch (err) {
       toast.error(t('error'));
@@ -104,11 +104,11 @@ const MissingMaterialsPage = () => {
   const getStatusBadge = (status) => {
     switch (status) {
       case 'pending':
-        return <Badge className="bg-yellow-100 text-yellow-800"><Clock className="w-3 h-3 mr-1" />{t('pending') || 'In Attesa'}</Badge>;
+        return <Badge className="bg-yellow-100 text-yellow-800"><Clock className="w-3 h-3 mr-1" />{t('pending')}</Badge>;
       case 'ordered':
-        return <Badge className="bg-blue-100 text-blue-800"><Package className="w-3 h-3 mr-1" />{t('ordered') || 'Ordinato'}</Badge>;
+        return <Badge className="bg-blue-100 text-blue-800"><Package className="w-3 h-3 mr-1" />{t('ordered')}</Badge>;
       case 'delivered':
-        return <Badge className="bg-green-100 text-green-800"><CheckCircle className="w-3 h-3 mr-1" />{t('delivered') || 'Consegnato'}</Badge>;
+        return <Badge className="bg-green-100 text-green-800"><CheckCircle className="w-3 h-3 mr-1" />{t('delivered')}</Badge>;
       default:
         return <Badge variant="secondary">{status}</Badge>;
     }
@@ -117,13 +117,13 @@ const MissingMaterialsPage = () => {
   const getUrgencyBadge = (urgency) => {
     switch (urgency) {
       case 'urgente':
-        return <Badge className="bg-red-500 text-white"><AlertTriangle className="w-3 h-3 mr-1" />{t('urgent') || 'Urgente'}</Badge>;
+        return <Badge className="bg-red-500 text-white"><AlertTriangle className="w-3 h-3 mr-1" />{t('urgent')}</Badge>;
       case 'alta':
-        return <Badge className="bg-orange-500 text-white">{t('high') || 'Alta'}</Badge>;
+        return <Badge className="bg-orange-500 text-white">{t('high')}</Badge>;
       case 'normale':
-        return <Badge variant="outline">{t('normal') || 'Normale'}</Badge>;
+        return <Badge variant="outline">{t('normal')}</Badge>;
       case 'bassa':
-        return <Badge variant="secondary">{t('low') || 'Bassa'}</Badge>;
+        return <Badge variant="secondary">{t('low')}</Badge>;
       default:
         return null;
     }
@@ -154,10 +154,10 @@ const MissingMaterialsPage = () => {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
-            {t('missing_materials') || 'Materiale Mancante'}
+            {t('missing_materials')}
           </h1>
           <p className="text-slate-600 dark:text-slate-400">
-            {t('missing_materials_desc') || 'Segnala materiale mancante per i cantieri'}
+            {t('missing_materials_desc')}
           </p>
         </div>
         
@@ -165,25 +165,25 @@ const MissingMaterialsPage = () => {
           <DialogTrigger asChild>
             <Button onClick={resetForm} data-testid="add-material-btn">
               <Plus className="w-4 h-4 mr-2" />
-              {t('report_missing') || 'Segnala Mancanza'}
+              {t('report_missing')}
             </Button>
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <Package className="w-5 h-5" />
-                {t('report_missing_material') || 'Segnala Materiale Mancante'}
+                {t('report_missing_material')}
               </DialogTitle>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4 pt-2">
               <div>
-                <Label>{t('site') || 'Cantiere'} *</Label>
+                <Label>{t('site')} *</Label>
                 <Select 
                   value={formData.cantiere_id} 
                   onValueChange={(v) => setFormData({...formData, cantiere_id: v})}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder={t('select_site') || 'Seleziona cantiere...'} />
+                    <SelectValue placeholder={t('select_site')} />
                   </SelectTrigger>
                   <SelectContent>
                     {cantieri.map((c) => (
@@ -199,18 +199,18 @@ const MissingMaterialsPage = () => {
               </div>
               
               <div>
-                <Label>{t('material_name') || 'Nome Materiale'} *</Label>
+                <Label>{t('material_name')} *</Label>
                 <Input
                   value={formData.product_name}
                   onChange={(e) => setFormData({...formData, product_name: e.target.value})}
-                  placeholder={t('material_name_placeholder') || 'Es: Cavo elettrico 2.5mm'}
+                  placeholder={t('material_name_placeholder')}
                   required
                 />
               </div>
               
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label>{t('quantity') || 'Quantità'} *</Label>
+                  <Label>{t('quantity')} *</Label>
                   <Input
                     type="number"
                     min="1"
@@ -221,7 +221,7 @@ const MissingMaterialsPage = () => {
                   />
                 </div>
                 <div>
-                  <Label>{t('unit') || 'Unità'}</Label>
+                  <Label>{t('unit')}</Label>
                   <Select 
                     value={formData.unit} 
                     onValueChange={(v) => setFormData({...formData, unit: v})}
@@ -242,7 +242,7 @@ const MissingMaterialsPage = () => {
               </div>
               
               <div>
-                <Label>{t('urgency') || 'Urgenza'}</Label>
+                <Label>{t('urgency')}</Label>
                 <Select 
                   value={formData.urgency} 
                   onValueChange={(v) => setFormData({...formData, urgency: v})}
@@ -251,32 +251,32 @@ const MissingMaterialsPage = () => {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="bassa">{t('low') || 'Bassa'}</SelectItem>
-                    <SelectItem value="normale">{t('normal') || 'Normale'}</SelectItem>
-                    <SelectItem value="alta">{t('high') || 'Alta'}</SelectItem>
+                    <SelectItem value="bassa">{t('low')}</SelectItem>
+                    <SelectItem value="normale">{t('normal')}</SelectItem>
+                    <SelectItem value="alta">{t('high')}</SelectItem>
                     <SelectItem value="urgente">
-                      <span className="text-red-500 font-medium">{t('urgent') || 'Urgente'}</span>
+                      <span className="text-red-500 font-medium">{t('urgent')}</span>
                     </SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               
               <div>
-                <Label>{t('notes') || 'Note'}</Label>
+                <Label>{t('notes')}</Label>
                 <Textarea
                   value={formData.notes}
                   onChange={(e) => setFormData({...formData, notes: e.target.value})}
-                  placeholder={t('notes_placeholder') || 'Aggiungi dettagli o specifiche...'}
+                  placeholder={t('notes_placeholder')}
                   rows={2}
                 />
               </div>
               
               <div className="flex justify-end gap-2 pt-4">
                 <Button type="button" variant="outline" onClick={() => setShowDialog(false)}>
-                  {t('cancel') || 'Annulla'}
+                  {t('cancel')}
                 </Button>
                 <Button type="submit" data-testid="submit-material-btn">
-                  {t('send_request') || 'Invia Richiesta'}
+                  {t('send_request')}
                 </Button>
               </div>
             </form>
@@ -289,7 +289,7 @@ const MissingMaterialsPage = () => {
         <div className="relative flex-1 max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <Input
-            placeholder={t('search') || 'Cerca...'}
+            placeholder={t('search')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-10"
@@ -301,7 +301,7 @@ const MissingMaterialsPage = () => {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">{t('all_sites') || 'Tutti i Cantieri'}</SelectItem>
+            <SelectItem value="all">{t('all_sites')}</SelectItem>
             {cantieri.map((c) => (
               <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
             ))}
@@ -313,10 +313,10 @@ const MissingMaterialsPage = () => {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">{t('all_status') || 'Tutti gli Stati'}</SelectItem>
-            <SelectItem value="pending">{t('pending') || 'In Attesa'}</SelectItem>
-            <SelectItem value="ordered">{t('ordered') || 'Ordinato'}</SelectItem>
-            <SelectItem value="delivered">{t('delivered') || 'Consegnato'}</SelectItem>
+            <SelectItem value="all">{t('all_status')}</SelectItem>
+            <SelectItem value="pending">{t('pending')}</SelectItem>
+            <SelectItem value="ordered">{t('ordered')}</SelectItem>
+            <SelectItem value="delivered">{t('delivered')}</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -326,7 +326,7 @@ const MissingMaterialsPage = () => {
         <Card>
           <CardContent className="py-12 text-center">
             <Package className="w-12 h-12 mx-auto text-slate-300 mb-4" />
-            <p className="text-slate-500">{t('no_missing_materials') || 'Nessun materiale mancante segnalato'}</p>
+            <p className="text-slate-500">{t('no_missing_materials')}</p>
           </CardContent>
         </Card>
       ) : (
@@ -375,7 +375,7 @@ const MissingMaterialsPage = () => {
                           onClick={() => handleStatusChange(material.id, 'ordered')}
                         >
                           <Package className="w-4 h-4 mr-1" />
-                          {t('mark_ordered') || 'Ordinato'}
+                          {t('mark_ordered')}
                         </Button>
                       )}
                       {material.status === 'ordered' && (
@@ -385,7 +385,7 @@ const MissingMaterialsPage = () => {
                           onClick={() => handleStatusChange(material.id, 'delivered')}
                         >
                           <CheckCircle className="w-4 h-4 mr-1" />
-                          {t('mark_delivered') || 'Consegnato'}
+                          {t('mark_delivered')}
                         </Button>
                       )}
                     </div>

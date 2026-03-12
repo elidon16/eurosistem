@@ -96,7 +96,7 @@ const AlertsPage = () => {
             {t('alerts')}
           </h1>
           <p className="font-manrope text-slate-500">
-            {alerts.length} alert {showResolved ? 'risolti' : 'attivi'}
+            {alerts.length} alert {showResolved ? 'të zgjidhura' : 'aktive'}
           </p>
         </div>
         
@@ -105,7 +105,7 @@ const AlertsPage = () => {
             variant={showResolved ? 'default' : 'outline'}
             onClick={() => setShowResolved(!showResolved)}
           >
-            {showResolved ? 'Mostra Attivi' : 'Mostra Risolti'}
+            {showResolved ? 'Shfaq Aktive' : 'Shfaq të Zgjidhura'}
           </Button>
           <Button 
             onClick={checkAnomalies}
@@ -154,7 +154,7 @@ const AlertsPage = () => {
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-emerald-500 uppercase font-medium">{t('total_alerts') || 'Totali i Alerteve'}</p>
+                  <p className="text-xs text-emerald-500 uppercase font-medium">{t('total_alerts')}</p>
                   <p className="font-barlow text-3xl font-bold text-emerald-500">
                     {alerts.length}
                   </p>
@@ -221,12 +221,12 @@ const AlertsPage = () => {
             <CardContent className="p-12 text-center">
               <CheckCircle className="w-16 h-16 mx-auto text-emerald-500 mb-4" />
               <p className="text-slate-500">
-                {showResolved ? (t('no_resolved_alerts') || 'Asnjë alert i zgjidhur') : (t('no_active_alerts') || 'Asnjë alert aktiv - Gjithçka në rregull!')}
+                {showResolved ? (t('no_resolved_alerts')) : (t('no_active_alerts'))}
               </p>
               {!showResolved && (
                 <Button onClick={checkAnomalies} variant="outline" className="mt-4">
                   <RefreshCw className="w-4 h-4 mr-2" />
-                  {t('run_check') || 'Ekzekuto Kontrollin'}
+                  {t('run_check')}
                 </Button>
               )}
             </CardContent>
