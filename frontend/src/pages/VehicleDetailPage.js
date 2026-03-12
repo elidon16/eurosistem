@@ -95,7 +95,7 @@ const VehicleDetailPage = () => {
   const fetchCantieri = async () => {
     try {
       const res = await axios.get(`${API}/cantieri`);
-      setCantieri(res.data.filter(c => c.status === 'in_progress' || c.status === 'planned'));
+      setCantieri(res.data); // Show ALL cantieri
     } catch (err) {
       console.error('Error fetching cantieri:', err);
     }
@@ -173,6 +173,12 @@ const VehicleDetailPage = () => {
   // Add Rifornimento
   const addRifornimento = async (e) => {
     e.preventDefault();
+    
+    if (!rifornimentoForm.cantiere_id) {
+      toast.error('Zgjidh një kantier');
+      return;
+    }
+    
     try {
       await axios.post(`${API}/vehicles/${id}/rifornimenti`, {
         ...rifornimentoForm,
@@ -180,7 +186,7 @@ const VehicleDetailPage = () => {
         costo: parseFloat(rifornimentoForm.costo),
         valuta: rifornimentoForm.valuta,
         km_al_momento: rifornimentoForm.km_al_momento ? parseInt(rifornimentoForm.km_al_momento) : null,
-        cantiere_id: rifornimentoForm.cantiere_id || null
+        cantiere_id: rifornimentoForm.cantiere_id
       });
       toast.success('Rifornimenti u shtua');
       setShowRifornimentoDialog(false);
@@ -794,19 +800,18 @@ const VehicleDetailPage = () => {
                       </div>
                     </div>
                     <div>
-                      <Label>Kantieri (opsional)</Label>
-                      <Select value={rifornimentoForm.cantiere_id} onValueChange={(v) => setRifornimentoForm(p => ({...p, cantiere_id: v === 'none' ? '' : v}))}>
+                      <Label>Kantieri *</Label>
+                      <Select value={rifornimentoForm.cantiere_id} onValueChange={(v) => setRifornimentoForm(p => ({...p, cantiere_id: v}))} required>
                         <SelectTrigger>
                           <SelectValue placeholder="Zgjidh kantierin..." />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="none">Asnjë kantier</SelectItem>
                           {cantieri.map(c => (
                             <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
-                      <p className="text-xs text-slate-500 mt-1">Nëse zgjedh një kantier, kostoja do të shfaqet te "Materialet e Marra" të atij kantieri</p>
+                      <p className="text-xs text-slate-500 mt-1">Kostoja do të shfaqet te "Materialet e Marra" të këtij kantieri</p>
                     </div>
                     <div>
                       <Label>Stacioni</Label>
