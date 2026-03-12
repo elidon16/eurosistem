@@ -181,12 +181,22 @@ const ShpenzimeAdministrativePage = () => {
     return category; // Custom category name
   };
 
-  const totalMonthly = costs.reduce((sum, c) => sum + (c.monthly_amount || 0), 0);
-  const totalYearly = totalMonthly * 12;
+  // Convert to EUR if LEK/ALL (approximate rate: 1 EUR = 100 LEK)
+  const LEK_TO_EUR_RATE = 100;
+  
+  const convertToEur = (amount, currency) => {
+    if (currency === 'LEK' || currency === 'ALL') {
+      return amount / LEK_TO_EUR_RATE;
+    }
+    return amount;
+  };
+  
+  const totalMonthlyEur = costs.reduce((sum, c) => sum + convertToEur(c.monthly_amount || 0, c.currency), 0);
+  const totalYearly = totalMonthlyEur * 12;
 
   const costsByCategory = allCategories.map(cat => ({
     ...cat,
-    total: costs.filter(c => c.category === cat.value).reduce((sum, c) => sum + (c.monthly_amount || 0), 0)
+    total: costs.filter(c => c.category === cat.value).reduce((sum, c) => sum + convertToEur(c.monthly_amount || 0, c.currency), 0)
   })).filter(cat => cat.total > 0);
 
   if (loading) {
@@ -443,7 +453,7 @@ const ShpenzimeAdministrativePage = () => {
               <div>
                 <p className="text-sm text-slate-500 uppercase tracking-tight">{t('monthly_amount')}</p>
                 <p className="font-mono text-2xl font-bold text-brand-blue">
-                  €{totalMonthly.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
+                  €{totalMonthlyEur.toLocaleString('sq-AL', { minimumFractionDigits: 2 })}
                 </p>
               </div>
               <Euro className="w-10 h-10 text-brand-blue/20" />
