@@ -676,7 +676,7 @@ const AssignmentsPage = () => {
         setShowEditDialog(open);
         if (!open) setEditingAssignment(null);
       }}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-barlow uppercase flex items-center gap-2">
               <Edit className="w-5 h-5 text-brand-blue" />

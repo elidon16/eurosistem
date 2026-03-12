@@ -218,7 +218,7 @@ const ShpenzimeAdministrativePage = () => {
                   {t('manage_categories')}
                 </Button>
               </DialogTrigger>
-              <DialogContent className="sm:max-w-md">
+              <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle className="font-barlow uppercase">{t('cost_categories')}</DialogTitle>
                 </DialogHeader>

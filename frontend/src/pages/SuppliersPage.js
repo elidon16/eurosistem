@@ -159,7 +159,7 @@ const SuppliersPage = () => {
               {t('add_supplier')}
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-lg">
+          <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>
                 {editingFornitore ? (t('edit_supplier')) : (t('add_supplier'))}

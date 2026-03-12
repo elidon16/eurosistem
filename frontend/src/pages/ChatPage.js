@@ -571,7 +571,7 @@ const ChatPage = () => {
                     <Users className="w-5 h-5 text-slate-600 dark:text-slate-300" />
                   </Button>
                 </DialogTrigger>
-                <DialogContent className="sm:max-w-md">
+                <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
                   <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
                       <Users className="w-5 h-5 text-emerald-500" />

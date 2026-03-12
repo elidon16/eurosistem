@@ -650,7 +650,7 @@ const CassaPage = () => {
                     Shto Bankë
                   </Button>
                 </DialogTrigger>
-                <DialogContent className="sm:max-w-lg">
+                <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
                   <DialogHeader>
                     <DialogTitle className="font-barlow uppercase">
                       {editingBank ? 'Ndrysho Llogarinë Bankare' : 'Shto Llogari Bankare të Re'}
@@ -834,7 +834,7 @@ const CassaPage = () => {
                     {t('nuovo_movimento')}
                   </Button>
                 </DialogTrigger>
-                <DialogContent className="sm:max-w-lg">
+                <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
                   <DialogHeader>
                     <DialogTitle className="font-barlow uppercase">{t('nuovo_movimento')}</DialogTitle>
                   </DialogHeader>
@@ -1357,7 +1357,7 @@ const CassaPage = () => {
 
       {/* Pagamento Dialog */}
       <Dialog open={showPagamentoDialog} onOpenChange={setShowPagamentoDialog}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-barlow uppercase">{t('nuovo_pagamento')}</DialogTitle>
           </DialogHeader>
@@ -1414,7 +1414,7 @@ const CassaPage = () => {
 
       {/* Paga Rata Dialog */}
       <Dialog open={showPagaRataDialog} onOpenChange={setShowPagaRataDialog}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-barlow uppercase">Segna Rata come Pagata</DialogTitle>
           </DialogHeader>

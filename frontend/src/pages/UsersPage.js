@@ -268,7 +268,7 @@ const UsersPage = () => {
               {t('new_user')}
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-md">
+          <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="font-barlow uppercase">{t('new_user')}</DialogTitle>
             </DialogHeader>
@@ -562,7 +562,7 @@ const UsersPage = () => {
       
       {/* Roles Management Dialog */}
       <Dialog open={showRolesDialog} onOpenChange={setShowRolesDialog}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-barlow uppercase flex items-center gap-2">
               <Settings className="w-5 h-5" />

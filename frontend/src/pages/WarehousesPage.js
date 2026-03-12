@@ -220,7 +220,7 @@ const WarehousesPage = () => {
               {t('add_warehouse') }
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-lg">
+          <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>
                 {editingMagazzino ? t('edit_warehouse') : t('add_warehouse')}
@@ -383,7 +383,7 @@ const WarehousesPage = () => {
 
       {/* Stock Dialog */}
       <Dialog open={showStockDialog} onOpenChange={setShowStockDialog}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Package className="w-5 h-5" />

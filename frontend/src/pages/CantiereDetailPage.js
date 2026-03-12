@@ -1047,7 +1047,7 @@ const CantiereDetailPage = () => {
                 {t('new_progress')}
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-lg">
+            <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle className="font-barlow uppercase">{t('new_progress')}</DialogTitle>
               </DialogHeader>
@@ -1647,7 +1647,7 @@ const CantiereDetailPage = () => {
                     {t('upload_document')}
                   </Button>
                 </DialogTrigger>
-                <DialogContent className="sm:max-w-md">
+                <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
                   <DialogHeader>
                     <DialogTitle className="font-barlow uppercase">{t('upload_document')}</DialogTitle>
                   </DialogHeader>
@@ -1772,7 +1772,7 @@ const CantiereDetailPage = () => {
 
       {/* Dialog Genera Bozza Fattura */}
       <Dialog open={showGeneraBozzaDialog} onOpenChange={setShowGeneraBozzaDialog}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <FileText className="w-5 h-5 text-amber-500" />

@@ -717,7 +717,7 @@ const UserDetailPage = () => {
 
       {/* Dialog: Dokument i Ri */}
       <Dialog open={showDocDialog} onOpenChange={setShowDocDialog}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Shto Dokument</DialogTitle>
           </DialogHeader>
@@ -774,7 +774,7 @@ const UserDetailPage = () => {
 
       {/* Dialog: Paradhënie e Re */}
       <Dialog open={showAnticipoDialog} onOpenChange={setShowAnticipoDialog}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Jep Paradhënie Page</DialogTitle>
           </DialogHeader>
@@ -858,7 +858,7 @@ const UserDetailPage = () => {
 
       {/* Dialog: Bonus i Ri */}
       <Dialog open={showBonusDialog} onOpenChange={setShowBonusDialog}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Cakto Bonus</DialogTitle>
           </DialogHeader>

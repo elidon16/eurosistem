@@ -353,7 +353,7 @@ const SubappaltiPage = () => {
 
       {/* New Subappalto Dialog */}
       <Dialog open={showNewDialog} onOpenChange={setShowNewDialog}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-barlow uppercase">Nënkontraktim i Ri</DialogTitle>
           </DialogHeader>
@@ -462,7 +462,7 @@ const SubappaltiPage = () => {
 
       {/* New SAL Dialog */}
       <Dialog open={showSALDialog} onOpenChange={setShowSALDialog}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-barlow uppercase">SAL i Ri</DialogTitle>
           </DialogHeader>

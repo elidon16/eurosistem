@@ -183,7 +183,7 @@ const EquipmentPage = () => {
               Shto Pajisje
             </Button>
           </DialogTrigger>
-          <DialogContent className="sm:max-w-lg">
+          <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="font-barlow uppercase">
                 {editingEquipment ? 'Ndrysho Pajisjen' : 'Shto Pajisje të Re'}

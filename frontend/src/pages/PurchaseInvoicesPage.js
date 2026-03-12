@@ -896,7 +896,7 @@ const PurchaseInvoicesPage = () => {
 
       {/* Send All Dialog */}
       <Dialog open={showSendAllDialog} onOpenChange={setShowSendAllDialog}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Send className="w-5 h-5 text-green-600" />
@@ -1071,7 +1071,7 @@ const PurchaseInvoicesPage = () => {
 
       {/* View Invoice Dialog */}
       <Dialog open={showViewDialog} onOpenChange={setShowViewDialog}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <FileText className="w-5 h-5" />
@@ -1164,7 +1164,7 @@ const PurchaseInvoicesPage = () => {
 
       {/* Payment Dialog */}
       <Dialog open={showPaymentDialog} onOpenChange={setShowPaymentDialog}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-barlow uppercase">Registra Pagamento Fornitore</DialogTitle>
           </DialogHeader>

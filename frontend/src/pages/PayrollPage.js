@@ -447,7 +447,7 @@ const PayrollPage = () => {
 
       {/* Payment Dialog for Payslips */}
       <Dialog open={showPaymentDialog} onOpenChange={setShowPaymentDialog}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-barlow uppercase">Paga Stipendio</DialogTitle>
           </DialogHeader>

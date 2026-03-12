@@ -282,7 +282,7 @@ const OperaioDashboard = () => {
                 {t('register_hours')}
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-md">
+            <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle className="font-barlow uppercase">{t('register_hours')}</DialogTitle>
               </DialogHeader>
@@ -373,7 +373,7 @@ const OperaioDashboard = () => {
                 Feedback
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-md">
+            <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle className="font-barlow uppercase">{t('anonymous_feedback')}</DialogTitle>
               </DialogHeader>
