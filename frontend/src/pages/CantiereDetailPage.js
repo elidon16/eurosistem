@@ -790,7 +790,7 @@ const CantiereDetailPage = () => {
                   <h3 className="font-barlow text-lg font-bold text-slate-800 dark:text-white uppercase">
                     {t('preventivo')}
                   </h3>
-                  <p className="text-sm text-slate-500">{preventivoItems.length} articoli</p>
+                  <p className="text-sm text-slate-500">{preventivoItems.length} artikuj</p>
                 </div>
               </div>
               <div className="flex items-center gap-4">

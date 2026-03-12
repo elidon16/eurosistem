@@ -284,7 +284,7 @@ const SupplierDetailPage = () => {
                               </span>
                               <span className="flex items-center gap-1">
                                 <Package className="w-3 h-3" />
-                                {fattura.items?.length || 0} articoli
+                                {fattura.items?.length || 0} artikuj
                               </span>
                             </div>
                           </div>

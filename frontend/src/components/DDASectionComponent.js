@@ -170,22 +170,22 @@ const DDASectionComponent = ({ cantiereId, canEdit = true }) => {
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-2">
             <Calendar className="w-5 h-5 text-brand-blue" />
-            <span className="text-sm font-medium">{ddaList.length} rapporti</span>
+            <span className="text-sm font-medium">{ddaList.length} raporte</span>
           </div>
           <div className="flex items-center gap-2">
             <Clock className="w-5 h-5 text-amber-500" />
-            <span className="text-sm font-medium">{totalOreMezzi.toFixed(1)} ore mezzi</span>
+            <span className="text-sm font-medium">{totalOreMezzi.toFixed(1)} orë mjete</span>
           </div>
           <div className="flex items-center gap-2">
             <Fuel className="w-5 h-5 text-emerald-500" />
-            <span className="text-sm font-medium">{totalCarburante.toFixed(1)} L carburante</span>
+            <span className="text-sm font-medium">{totalCarburante.toFixed(1)} L karburant</span>
           </div>
         </div>
         
         {canEdit && (
           <Button onClick={() => setShowDialog(true)} className="bg-brand-blue hover:bg-brand-blue/90" data-testid="add-dda-btn">
             <Plus className="w-4 h-4 mr-2" />
-            Nuovo Rapporto
+            Raport i Ri
           </Button>
         )}
       </div>
@@ -199,7 +199,7 @@ const DDASectionComponent = ({ cantiereId, canEdit = true }) => {
             {canEdit && (
               <Button onClick={() => setShowDialog(true)} variant="outline" className="mt-4">
                 <Plus className="w-4 h-4 mr-2" />
-                Crea il primo rapporto
+                Krijo raportin e parë
               </Button>
             )}
           </CardContent>
@@ -276,7 +276,7 @@ const DDASectionComponent = ({ cantiereId, canEdit = true }) => {
                       <div>
                         <h4 className="font-medium text-sm mb-2 flex items-center gap-2">
                           <Truck className="w-4 h-4 text-amber-500" />
-                          Mezzi Utilizzati
+                          Mjetet e Përdorura
                         </h4>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                           {dda.mezzi_utilizzati.map((mezzo, idx) => (
@@ -300,7 +300,7 @@ const DDASectionComponent = ({ cantiereId, canEdit = true }) => {
                       <div>
                         <h4 className="font-medium text-sm mb-2 flex items-center gap-2 text-red-500">
                           <AlertTriangle className="w-4 h-4" />
-                          Problemi Segnalati
+                          Probleme të Raportuara
                         </h4>
                         <p className="text-sm text-slate-600 dark:text-slate-400 p-2 bg-red-50 dark:bg-red-900/20 rounded">
                           {dda.problemi_segnalati}
@@ -311,7 +311,7 @@ const DDASectionComponent = ({ cantiereId, canEdit = true }) => {
                     {/* Note complete */}
                     {dda.note_giornata && (
                       <div>
-                        <h4 className="font-medium text-sm mb-2">Note Giornata</h4>
+                        <h4 className="font-medium text-sm mb-2">Shënime të Ditës</h4>
                         <p className="text-sm text-slate-600 dark:text-slate-400">
                           {dda.note_giornata}
                         </p>
@@ -320,7 +320,7 @@ const DDASectionComponent = ({ cantiereId, canEdit = true }) => {
                     
                     {/* Metadata */}
                     <div className="text-xs text-slate-400">
-                      Creato da: {dda.created_by_name || 'N/A'} • {new Date(dda.created_at).toLocaleString('sq-AL')}
+                      Krijuar nga: {dda.created_by_name || 'N/A'} • {new Date(dda.created_at).toLocaleString('sq-AL')}
                     </div>
                   </div>
                 )}
@@ -336,7 +336,7 @@ const DDASectionComponent = ({ cantiereId, canEdit = true }) => {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Calendar className="w-5 h-5 text-brand-blue" />
-              Nuovo Rapporto Giornaliero (DDA)
+              Raport i Ri Ditor (DDA)
             </DialogTitle>
           </DialogHeader>
           
@@ -379,13 +379,13 @@ const DDASectionComponent = ({ cantiereId, canEdit = true }) => {
                 step="0.1"
                 value={formData.temperatura}
                 onChange={(e) => setFormData({...formData, temperatura: e.target.value})}
-                placeholder="es. 18.5"
+                placeholder="p.sh. 18.5"
               />
             </div>
             
             {/* Note giornata */}
             <div>
-              <Label>Note Giornata</Label>
+              <Label>Shënime të Ditës</Label>
               <Textarea 
                 value={formData.note_giornata}
                 onChange={(e) => setFormData({...formData, note_giornata: e.target.value})}
@@ -399,7 +399,7 @@ const DDASectionComponent = ({ cantiereId, canEdit = true }) => {
             <div className="space-y-3">
               <Label className="flex items-center gap-2">
                 <Truck className="w-4 h-4 text-amber-500" />
-                Mezzi Utilizzati
+                Mjetet e Përdorura
               </Label>
               
               {/* Lista mezzi aggiunti */}
@@ -472,7 +472,7 @@ const DDASectionComponent = ({ cantiereId, canEdit = true }) => {
             <div>
               <Label className="flex items-center gap-2 text-red-500">
                 <AlertTriangle className="w-4 h-4" />
-                Problemi Segnalati
+                Probleme të Raportuara
               </Label>
               <Textarea 
                 value={formData.problemi_segnalati}
