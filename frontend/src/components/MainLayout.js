@@ -423,8 +423,8 @@ const MainLayout = ({ children }) => {
       )}
 
       {/* Main Content */}
-      <main className={`lg:ml-72 pt-14 lg:pt-0 min-h-screen transition-colors duration-300 ${isDark ? 'bg-ios-dark-bg' : 'bg-ios-bg'}`}>
-        <div className="p-4 md:p-6">
+      <main className={`lg:ml-72 pt-14 lg:pt-0 min-h-screen transition-colors duration-300 overflow-x-hidden ${isDark ? 'bg-ios-dark-bg' : 'bg-ios-bg'}`}>
+        <div className="p-4 md:p-6 overflow-x-hidden">
           {children}
         </div>
       </main>

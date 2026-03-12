@@ -1,5 +1,11 @@
 /* iOS-style App CSS */
 
+/* Prevent horizontal overflow globally */
+html, body {
+  overflow-x: hidden;
+  max-width: 100vw;
+}
+
 /* System Fonts - SF Pro (fallback to system fonts) */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 

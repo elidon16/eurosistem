@@ -543,7 +543,7 @@ const CantiereDetailPage = () => {
   }
 
   return (
-    <div className="space-y-6" data-testid="cantiere-detail-page">
+    <div className="space-y-6 overflow-x-hidden" data-testid="cantiere-detail-page">
       {/* Back Button and Actions */}
       <div className="flex items-center justify-between">
         <Button variant="ghost" onClick={() => navigate('/cantieri')} className="mb-4">

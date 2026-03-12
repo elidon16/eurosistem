@@ -184,7 +184,7 @@ const SubappaltiPage = () => {
   const subappaltiAttivi = subappalti.filter(s => s.status === 'attivo').length;
 
   return (
-    <div className="space-y-6" data-testid="subappalti-page">
+    <div className="space-y-6 overflow-x-hidden" data-testid="subappalti-page">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -283,28 +283,28 @@ const SubappaltiPage = () => {
                 return (
                   <div 
                     key={sub.id}
-                    className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-800 rounded-lg cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+                    className="flex flex-col md:flex-row md:items-center justify-between p-4 bg-slate-50 dark:bg-slate-800 rounded-lg cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors gap-4"
                     onClick={() => handleOpenDetail(sub)}
                   >
-                    <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 bg-blue-100 dark:bg-blue-900/30 rounded-full flex items-center justify-center">
+                    <div className="flex items-center gap-4 min-w-0 flex-1">
+                      <div className="w-12 h-12 bg-blue-100 dark:bg-blue-900/30 rounded-full flex items-center justify-center flex-shrink-0">
                         <Users className="w-6 h-6 text-blue-600" />
                       </div>
-                      <div>
-                        <p className="font-medium text-slate-800 dark:text-white">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium text-slate-800 dark:text-white truncate">
                           {sub.nome_subappaltatore}
                         </p>
-                        <p className="text-sm text-slate-500">{sub.descrizione_lavoro}</p>
+                        <p className="text-sm text-slate-500 truncate">{sub.descrizione_lavoro}</p>
                         <div className="flex items-center gap-2 mt-1">
-                          <Building2 className="w-3 h-3 text-slate-400" />
-                          <span className="text-xs text-slate-500">{sub.cantiere_name}</span>
+                          <Building2 className="w-3 h-3 text-slate-400 flex-shrink-0" />
+                          <span className="text-xs text-slate-500 truncate">{sub.cantiere_name}</span>
                         </div>
                       </div>
                     </div>
                     
-                    <div className="flex items-center gap-6">
+                    <div className="flex flex-wrap items-center gap-3 md:gap-6">
                       {/* Avanzamento */}
-                      <div className="w-32">
+                      <div className="w-24 md:w-32">
                         <div className="flex justify-between text-xs mb-1">
                           <span className="text-slate-500">Progresi</span>
                           <span className="font-medium">{sub.percentuale_completamento || 0}%</span>
@@ -313,8 +313,8 @@ const SubappaltiPage = () => {
                       </div>
                       
                       {/* Importi */}
-                      <div className="text-right">
-                        <p className="font-barlow font-bold text-lg text-slate-800 dark:text-white">
+                      <div className="text-right min-w-[100px]">
+                        <p className="font-barlow font-bold text-base md:text-lg text-slate-800 dark:text-white">
                           €{sub.importo_contratto?.toLocaleString('sq-AL')}
                         </p>
                         <p className="text-xs text-green-600">
@@ -341,7 +341,7 @@ const SubappaltiPage = () => {
                         SAL
                       </Button>
                       
-                      <ChevronRight className="w-5 h-5 text-slate-400" />
+                      <ChevronRight className="w-5 h-5 text-slate-400 hidden md:block" />
                     </div>
                   </div>
                 );
