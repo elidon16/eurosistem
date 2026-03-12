@@ -50,6 +50,25 @@ App per una ditta di impianti elettrici con tanti dipendenti ed operai. Gestione
 
 ## Changelog
 
+### v4.9 (Data: 2026-03-12)
+- **Nuovo Modulo: AUTOMJETET (Veicoli)**:
+  - Lista veicoli con card informative e badge di stato
+  - Warning visivi per scadenze (bordo rosso per critiche)
+  - Pagina dettaglio con 7 tabs:
+    1. Të Dhënat e Përgjithshme (Info Generali)
+    2. Tagliandi (Manutenzione con calcolo km)
+    3. Sigurimi (Assicurazione con alert scadenza)
+    4. Kolaudimi (Revisione con alert scadenza)
+    5. Gjobat (Multe con conducente responsabile)
+    6. Riparimet (Riparazioni)
+    7. Karburanti (Rifornimenti con grafico consumo)
+  - Sistema notifiche smart per scadenze (30gg, settimanale, giornaliero ultimi 3gg, post-scadenza)
+  - Auto-risoluzione alert quando data aggiornata
+  - Conducente assegnato da utenti esistenti
+  - Costi totali per veicolo e flotta
+  - API CRUD complete per veicoli, multe, riparazioni, rifornimenti
+- **Menu Sidebar Accordion**: Automjetet aggiunto nel gruppo Operativ
+
 ### v4.8 (Data: 2026-03-12)
 - **Traduzione Completa in Albanese**: 
   - Tradotti tutti i ruoli (Dirigente → Drejtor i Përgjithshëm, Operaio → Punëtor, etc.)

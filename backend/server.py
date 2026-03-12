@@ -768,6 +768,121 @@ class AlertResponse(BaseModel):
     resolved: bool = False
     created_at: str
 
+# ============ VEHICLE (AUTOMJETET) MODELS ============
+
+class VehicleTagliandoData(BaseModel):
+    ultima_data: Optional[str] = None  # Data ultimo tagliando
+    km_attuali: Optional[int] = None
+    ogni_km: int = 10000  # Ogni quanti Km fare tagliando
+    prossimo_km: Optional[int] = None  # Calcolato automaticamente
+    costo: Optional[float] = None
+    note: Optional[str] = None
+
+class VehicleSigurimData(BaseModel):
+    data_inizio: Optional[str] = None
+    data_scadenza: Optional[str] = None
+    costo: Optional[float] = None
+    compagnia: Optional[str] = None
+    numero_polizza: Optional[str] = None
+    note: Optional[str] = None
+
+class VehicleKolaudimData(BaseModel):
+    data_kolaudimi: Optional[str] = None
+    data_scadenza: Optional[str] = None
+    costo: Optional[float] = None
+    centro_kolaudimi: Optional[str] = None
+    note: Optional[str] = None
+
+class VehicleGjobaCreate(BaseModel):
+    data: str
+    importo: float
+    conducente_id: Optional[str] = None
+    descrizione: Optional[str] = None
+    pagato: bool = False
+    data_pagamento: Optional[str] = None
+
+class VehicleGjobaResponse(BaseModel):
+    id: str
+    data: str
+    importo: float
+    conducente_id: Optional[str] = None
+    conducente_name: Optional[str] = None
+    descrizione: Optional[str] = None
+    pagato: bool = False
+    data_pagamento: Optional[str] = None
+    created_at: str
+
+class VehicleRiparazioneCreate(BaseModel):
+    data: str
+    descrizione: str
+    costo: float
+    officina: Optional[str] = None
+    km_al_momento: Optional[int] = None
+    note: Optional[str] = None
+
+class VehicleRiparazioneResponse(BaseModel):
+    id: str
+    data: str
+    descrizione: str
+    costo: float
+    officina: Optional[str] = None
+    km_al_momento: Optional[int] = None
+    note: Optional[str] = None
+    created_at: str
+
+class VehicleRifornimentoCreate(BaseModel):
+    data: str
+    litri: float
+    costo: float
+    km_al_momento: int
+    tipo_carburante: str = "Nafta"  # Nafta, Benzina, GPL
+    stazione: Optional[str] = None
+    note: Optional[str] = None
+
+class VehicleRifornimentoResponse(BaseModel):
+    id: str
+    data: str
+    litri: float
+    costo: float
+    km_al_momento: int
+    tipo_carburante: str
+    stazione: Optional[str] = None
+    note: Optional[str] = None
+    created_at: str
+
+class VehicleCreate(BaseModel):
+    marka: str
+    modello: str
+    targa: str
+    anno: Optional[int] = None
+    colore: Optional[str] = None
+    conducente_id: Optional[str] = None  # User ID del conducente assegnato
+    attivo: bool = True
+    tagliando: Optional[VehicleTagliandoData] = None
+    sigurim: Optional[VehicleSigurimData] = None
+    kolaudim: Optional[VehicleKolaudimData] = None
+    note: Optional[str] = None
+
+class VehicleResponse(BaseModel):
+    id: str
+    marka: str
+    modello: str
+    targa: str
+    anno: Optional[int] = None
+    colore: Optional[str] = None
+    conducente_id: Optional[str] = None
+    conducente_name: Optional[str] = None
+    attivo: bool = True
+    tagliando: Optional[dict] = None
+    sigurim: Optional[dict] = None
+    kolaudim: Optional[dict] = None
+    gjobat: Optional[List[dict]] = []
+    riparazioni: Optional[List[dict]] = []
+    rifornimenti: Optional[List[dict]] = []
+    totale_costi: Optional[float] = None
+    note: Optional[str] = None
+    created_at: str
+
 # ============ DOCUMENTO MODELS ============
 
 class DocumentoResponse(BaseModel):
@@ -11132,6 +11247,534 @@ async def check_scadenze_documenti(user: dict = Depends(require_role("dirigente"
                 created_alerts.append(alert["id"])
     
     return {"alerts_created": len(created_alerts)}
+
+# ============ VEHICLES (AUTOMJETET) API ============
+
+@api_router.get("/vehicles")
+async def get_vehicles(user: dict = Depends(require_role("dirigente", "finanze", "supervisor"))):
+    """Get all vehicles with summary data"""
+    vehicles = await db.vehicles.find({}, {"_id": 0}).sort("marka", 1).to_list(500)
+    
+    # Enrich with conducente name and totale costi
+    for v in vehicles:
+        if v.get("conducente_id"):
+            conducente = await db.users.find_one({"id": v["conducente_id"]}, {"_id": 0, "full_name": 1})
+            v["conducente_name"] = conducente["full_name"] if conducente else None
+        
+        # Calculate total costs
+        totale = 0
+        tagliando = v.get("tagliando") or {}
+        sigurim = v.get("sigurim") or {}
+        kolaudim = v.get("kolaudim") or {}
+        
+        if tagliando.get("costo"):
+            totale += tagliando["costo"]
+        if sigurim.get("costo"):
+            totale += sigurim["costo"]
+        if kolaudim.get("costo"):
+            totale += kolaudim["costo"]
+        
+        # Add gjobat, riparazioni, rifornimenti costs
+        gjobat = await db.vehicle_gjobat.find({"vehicle_id": v["id"]}, {"_id": 0}).to_list(1000)
+        riparazioni = await db.vehicle_riparazioni.find({"vehicle_id": v["id"]}, {"_id": 0}).to_list(1000)
+        rifornimenti = await db.vehicle_rifornimenti.find({"vehicle_id": v["id"]}, {"_id": 0}).to_list(1000)
+        
+        totale += sum(g.get("importo", 0) for g in gjobat)
+        totale += sum(r.get("costo", 0) for r in riparazioni)
+        totale += sum(r.get("costo", 0) for r in rifornimenti)
+        
+        v["totale_costi"] = totale
+        v["gjobat"] = gjobat
+        v["riparazioni"] = riparazioni
+        v["rifornimenti"] = rifornimenti
+    
+    return vehicles
+
+@api_router.get("/vehicles/{vehicle_id}")
+async def get_vehicle(vehicle_id: str, user: dict = Depends(require_role("dirigente", "finanze", "supervisor"))):
+    """Get single vehicle with all details"""
+    vehicle = await db.vehicles.find_one({"id": vehicle_id}, {"_id": 0})
+    if not vehicle:
+        raise HTTPException(status_code=404, detail="Automjet nuk u gjet")
+    
+    # Enrich with conducente name
+    if vehicle.get("conducente_id"):
+        conducente = await db.users.find_one({"id": vehicle["conducente_id"]}, {"_id": 0, "full_name": 1})
+        vehicle["conducente_name"] = conducente["full_name"] if conducente else None
+    
+    # Get related data
+    vehicle["gjobat"] = await db.vehicle_gjobat.find({"vehicle_id": vehicle_id}, {"_id": 0}).sort("data", -1).to_list(1000)
+    vehicle["riparazioni"] = await db.vehicle_riparazioni.find({"vehicle_id": vehicle_id}, {"_id": 0}).sort("data", -1).to_list(1000)
+    vehicle["rifornimenti"] = await db.vehicle_rifornimenti.find({"vehicle_id": vehicle_id}, {"_id": 0}).sort("data", -1).to_list(1000)
+    
+    # Enrich gjobat with conducente names
+    for g in vehicle["gjobat"]:
+        if g.get("conducente_id"):
+            cond = await db.users.find_one({"id": g["conducente_id"]}, {"_id": 0, "full_name": 1})
+            g["conducente_name"] = cond["full_name"] if cond else None
+    
+    # Calculate total costs
+    totale = 0
+    tagliando = vehicle.get("tagliando") or {}
+    sigurim = vehicle.get("sigurim") or {}
+    kolaudim = vehicle.get("kolaudim") or {}
+    
+    if tagliando.get("costo"):
+        totale += tagliando["costo"]
+    if sigurim.get("costo"):
+        totale += sigurim["costo"]
+    if kolaudim.get("costo"):
+        totale += kolaudim["costo"]
+    totale += sum(g.get("importo", 0) for g in vehicle["gjobat"])
+    totale += sum(r.get("costo", 0) for r in vehicle["riparazioni"])
+    totale += sum(r.get("costo", 0) for r in vehicle["rifornimenti"])
+    vehicle["totale_costi"] = totale
+    
+    return vehicle
+
+@api_router.post("/vehicles")
+async def create_vehicle(data: VehicleCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Create a new vehicle"""
+    # Check for duplicate targa
+    existing = await db.vehicles.find_one({"targa": data.targa.upper()}, {"_id": 0})
+    if existing:
+        raise HTTPException(status_code=400, detail="Targa ekziston tashmë")
+    
+    vehicle = {
+        "id": str(uuid.uuid4()),
+        **data.model_dump(),
+        "targa": data.targa.upper(),
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    # Calculate prossimo tagliando
+    if vehicle.get("tagliando") and vehicle["tagliando"].get("km_attuali") and vehicle["tagliando"].get("ogni_km"):
+        vehicle["tagliando"]["prossimo_km"] = vehicle["tagliando"]["km_attuali"] + vehicle["tagliando"]["ogni_km"]
+    
+    await db.vehicles.insert_one(vehicle)
+    if "_id" in vehicle: del vehicle["_id"]
+    return vehicle
+
+@api_router.put("/vehicles/{vehicle_id}")
+async def update_vehicle(vehicle_id: str, data: VehicleCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Update a vehicle"""
+    existing = await db.vehicles.find_one({"id": vehicle_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Automjet nuk u gjet")
+    
+    update_data = data.model_dump(exclude_unset=True)
+    update_data["targa"] = data.targa.upper()
+    
+    # Calculate prossimo tagliando
+    if update_data.get("tagliando") and update_data["tagliando"].get("km_attuali") and update_data["tagliando"].get("ogni_km"):
+        update_data["tagliando"]["prossimo_km"] = update_data["tagliando"]["km_attuali"] + update_data["tagliando"]["ogni_km"]
+    
+    # Check if expiry dates changed - auto-resolve related alerts
+    old_sigurim_scadenza = existing.get("sigurim", {}).get("data_scadenza")
+    old_kolaudim_scadenza = existing.get("kolaudim", {}).get("data_scadenza")
+    old_tagliando_data = existing.get("tagliando", {}).get("ultima_data")
+    
+    new_sigurim_scadenza = update_data.get("sigurim", {}).get("data_scadenza")
+    new_kolaudim_scadenza = update_data.get("kolaudim", {}).get("data_scadenza")
+    new_tagliando_data = update_data.get("tagliando", {}).get("ultima_data")
+    
+    # Auto-resolve alerts if dates updated
+    if new_sigurim_scadenza and new_sigurim_scadenza != old_sigurim_scadenza:
+        await db.alerts.update_many(
+            {"riferimento_id": vehicle_id, "tipo": {"$regex": "vehicle_sigurim"}},
+            {"$set": {"resolved": True}}
+        )
+    if new_kolaudim_scadenza and new_kolaudim_scadenza != old_kolaudim_scadenza:
+        await db.alerts.update_many(
+            {"riferimento_id": vehicle_id, "tipo": {"$regex": "vehicle_kolaudim"}},
+            {"$set": {"resolved": True}}
+        )
+    if new_tagliando_data and new_tagliando_data != old_tagliando_data:
+        await db.alerts.update_many(
+            {"riferimento_id": vehicle_id, "tipo": {"$regex": "vehicle_tagliando"}},
+            {"$set": {"resolved": True}}
+        )
+    
+    await db.vehicles.update_one({"id": vehicle_id}, {"$set": update_data})
+    
+    updated = await db.vehicles.find_one({"id": vehicle_id}, {"_id": 0})
+    return updated
+
+@api_router.delete("/vehicles/{vehicle_id}")
+async def delete_vehicle(vehicle_id: str, user: dict = Depends(require_role("dirigente"))):
+    """Delete a vehicle and all related data"""
+    existing = await db.vehicles.find_one({"id": vehicle_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Automjet nuk u gjet")
+    
+    await db.vehicles.delete_one({"id": vehicle_id})
+    await db.vehicle_gjobat.delete_many({"vehicle_id": vehicle_id})
+    await db.vehicle_riparazioni.delete_many({"vehicle_id": vehicle_id})
+    await db.vehicle_rifornimenti.delete_many({"vehicle_id": vehicle_id})
+    await db.alerts.delete_many({"riferimento_id": vehicle_id, "tipo": {"$regex": "vehicle_"}})
+    
+    return {"message": "Automjeti u fshi"}
+
+# Vehicle Gjobat (Multe)
+@api_router.post("/vehicles/{vehicle_id}/gjobat")
+async def add_vehicle_gjoba(vehicle_id: str, data: VehicleGjobaCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Add a fine to a vehicle"""
+    vehicle = await db.vehicles.find_one({"id": vehicle_id}, {"_id": 0})
+    if not vehicle:
+        raise HTTPException(status_code=404, detail="Automjet nuk u gjet")
+    
+    gjoba = {
+        "id": str(uuid.uuid4()),
+        "vehicle_id": vehicle_id,
+        **data.model_dump(),
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.vehicle_gjobat.insert_one(gjoba)
+    if "_id" in gjoba: del gjoba["_id"]
+    return gjoba
+
+@api_router.put("/vehicles/{vehicle_id}/gjobat/{gjoba_id}")
+async def update_vehicle_gjoba(vehicle_id: str, gjoba_id: str, data: VehicleGjobaCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Update a fine"""
+    await db.vehicle_gjobat.update_one(
+        {"id": gjoba_id, "vehicle_id": vehicle_id},
+        {"$set": data.model_dump()}
+    )
+    return await db.vehicle_gjobat.find_one({"id": gjoba_id}, {"_id": 0})
+
+@api_router.delete("/vehicles/{vehicle_id}/gjobat/{gjoba_id}")
+async def delete_vehicle_gjoba(vehicle_id: str, gjoba_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Delete a fine"""
+    await db.vehicle_gjobat.delete_one({"id": gjoba_id, "vehicle_id": vehicle_id})
+    return {"message": "Gjoba u fshi"}
+
+# Vehicle Riparazioni
+@api_router.post("/vehicles/{vehicle_id}/riparazioni")
+async def add_vehicle_riparazione(vehicle_id: str, data: VehicleRiparazioneCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Add a repair to a vehicle"""
+    vehicle = await db.vehicles.find_one({"id": vehicle_id}, {"_id": 0})
+    if not vehicle:
+        raise HTTPException(status_code=404, detail="Automjet nuk u gjet")
+    
+    riparazione = {
+        "id": str(uuid.uuid4()),
+        "vehicle_id": vehicle_id,
+        **data.model_dump(),
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.vehicle_riparazioni.insert_one(riparazione)
+    if "_id" in riparazione: del riparazione["_id"]
+    return riparazione
+
+@api_router.put("/vehicles/{vehicle_id}/riparazioni/{riparazione_id}")
+async def update_vehicle_riparazione(vehicle_id: str, riparazione_id: str, data: VehicleRiparazioneCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Update a repair"""
+    await db.vehicle_riparazioni.update_one(
+        {"id": riparazione_id, "vehicle_id": vehicle_id},
+        {"$set": data.model_dump()}
+    )
+    return await db.vehicle_riparazioni.find_one({"id": riparazione_id}, {"_id": 0})
+
+@api_router.delete("/vehicles/{vehicle_id}/riparazioni/{riparazione_id}")
+async def delete_vehicle_riparazione(vehicle_id: str, riparazione_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Delete a repair"""
+    await db.vehicle_riparazioni.delete_one({"id": riparazione_id, "vehicle_id": vehicle_id})
+    return {"message": "Riparimi u fshi"}
+
+# Vehicle Rifornimenti (Carburante)
+@api_router.post("/vehicles/{vehicle_id}/rifornimenti")
+async def add_vehicle_rifornimento(vehicle_id: str, data: VehicleRifornimentoCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Add a fuel refill to a vehicle"""
+    vehicle = await db.vehicles.find_one({"id": vehicle_id}, {"_id": 0})
+    if not vehicle:
+        raise HTTPException(status_code=404, detail="Automjet nuk u gjet")
+    
+    rifornimento = {
+        "id": str(uuid.uuid4()),
+        "vehicle_id": vehicle_id,
+        **data.model_dump(),
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.vehicle_rifornimenti.insert_one(rifornimento)
+    
+    # Update km_attuali in vehicle tagliando if higher
+    current_km = vehicle.get("tagliando", {}).get("km_attuali", 0)
+    if data.km_al_momento > current_km:
+        await db.vehicles.update_one(
+            {"id": vehicle_id},
+            {"$set": {"tagliando.km_attuali": data.km_al_momento}}
+        )
+    
+    if "_id" in rifornimento: del rifornimento["_id"]
+    return rifornimento
+
+@api_router.delete("/vehicles/{vehicle_id}/rifornimenti/{rifornimento_id}")
+async def delete_vehicle_rifornimento(vehicle_id: str, rifornimento_id: str, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Delete a fuel refill"""
+    await db.vehicle_rifornimenti.delete_one({"id": rifornimento_id, "vehicle_id": vehicle_id})
+    return {"message": "Rifornimenti u fshi"}
+
+# Vehicle Reports
+@api_router.get("/vehicles/report/fleet")
+async def get_fleet_report(
+    data_inizio: Optional[str] = None,
+    data_fine: Optional[str] = None,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Get fleet-wide cost report"""
+    vehicles = await db.vehicles.find({}, {"_id": 0}).to_list(500)
+    
+    # Build date filter
+    date_filter = {}
+    if data_inizio:
+        date_filter["$gte"] = data_inizio
+    if data_fine:
+        date_filter["$lte"] = data_fine
+    
+    fleet_report = {
+        "totale_veicoli": len(vehicles),
+        "veicoli_attivi": len([v for v in vehicles if v.get("attivo", True)]),
+        "totale_costi": 0,
+        "costi_per_categoria": {
+            "tagliando": 0,
+            "sigurim": 0,
+            "kolaudim": 0,
+            "gjobat": 0,
+            "riparazioni": 0,
+            "karburanti": 0
+        },
+        "costi_per_veicolo": [],
+        "consumo_carburante": {
+            "totale_litri": 0,
+            "totale_costo": 0,
+            "media_consumo_km_litro": 0
+        }
+    }
+    
+    for v in vehicles:
+        vehicle_costs = {
+            "vehicle_id": v["id"],
+            "targa": v["targa"],
+            "marka_modello": f"{v['marka']} {v['modello']}",
+            "tagliando": v.get("tagliando", {}).get("costo", 0) or 0,
+            "sigurim": v.get("sigurim", {}).get("costo", 0) or 0,
+            "kolaudim": v.get("kolaudim", {}).get("costo", 0) or 0,
+            "gjobat": 0,
+            "riparazioni": 0,
+            "karburanti": 0,
+            "totale": 0
+        }
+        
+        # Get gjobat with date filter
+        gjoba_filter = {"vehicle_id": v["id"]}
+        if date_filter:
+            gjoba_filter["data"] = date_filter
+        gjobat = await db.vehicle_gjobat.find(gjoba_filter, {"_id": 0}).to_list(1000)
+        vehicle_costs["gjobat"] = sum(g.get("importo", 0) for g in gjobat)
+        
+        # Get riparazioni with date filter
+        rip_filter = {"vehicle_id": v["id"]}
+        if date_filter:
+            rip_filter["data"] = date_filter
+        riparazioni = await db.vehicle_riparazioni.find(rip_filter, {"_id": 0}).to_list(1000)
+        vehicle_costs["riparazioni"] = sum(r.get("costo", 0) for r in riparazioni)
+        
+        # Get rifornimenti with date filter
+        rif_filter = {"vehicle_id": v["id"]}
+        if date_filter:
+            rif_filter["data"] = date_filter
+        rifornimenti = await db.vehicle_rifornimenti.find(rif_filter, {"_id": 0}).to_list(1000)
+        vehicle_costs["karburanti"] = sum(r.get("costo", 0) for r in rifornimenti)
+        
+        # Calculate vehicle total
+        vehicle_costs["totale"] = (
+            vehicle_costs["tagliando"] + vehicle_costs["sigurim"] + vehicle_costs["kolaudim"] +
+            vehicle_costs["gjobat"] + vehicle_costs["riparazioni"] + vehicle_costs["karburanti"]
+        )
+        
+        # Update fleet totals
+        fleet_report["costi_per_categoria"]["tagliando"] += vehicle_costs["tagliando"]
+        fleet_report["costi_per_categoria"]["sigurim"] += vehicle_costs["sigurim"]
+        fleet_report["costi_per_categoria"]["kolaudim"] += vehicle_costs["kolaudim"]
+        fleet_report["costi_per_categoria"]["gjobat"] += vehicle_costs["gjobat"]
+        fleet_report["costi_per_categoria"]["riparazioni"] += vehicle_costs["riparazioni"]
+        fleet_report["costi_per_categoria"]["karburanti"] += vehicle_costs["karburanti"]
+        fleet_report["totale_costi"] += vehicle_costs["totale"]
+        
+        # Fuel consumption
+        fleet_report["consumo_carburante"]["totale_litri"] += sum(r.get("litri", 0) for r in rifornimenti)
+        fleet_report["consumo_carburante"]["totale_costo"] += vehicle_costs["karburanti"]
+        
+        fleet_report["costi_per_veicolo"].append(vehicle_costs)
+    
+    # Calculate average consumption
+    if fleet_report["consumo_carburante"]["totale_litri"] > 0:
+        # Get total km driven (approximate from rifornimenti)
+        all_rifornimenti = await db.vehicle_rifornimenti.find({}, {"_id": 0, "km_al_momento": 1, "vehicle_id": 1}).to_list(10000)
+        # This is an approximation
+        fleet_report["consumo_carburante"]["media_consumo_km_litro"] = round(
+            fleet_report["consumo_carburante"]["totale_litri"] / max(len(all_rifornimenti), 1), 2
+        )
+    
+    return fleet_report
+
+# Smart Notification System for Vehicle Expiries
+@api_router.post("/cron/check-vehicle-expiries")
+async def check_vehicle_expiries(user: dict = Depends(require_role("dirigente"))):
+    """
+    Smart notification system for vehicle expiries.
+    - 30 days before: first notification
+    - Every 7 days: weekly reminder if not renewed
+    - 3, 2, 1 days before: daily notification
+    - Day of expiry: URGENT alert
+    - After expiry: weekly notification until resolved
+    """
+    today = datetime.now(timezone.utc).date()
+    vehicles = await db.vehicles.find({}, {"_id": 0}).to_list(500)
+    created_alerts = []
+    
+    async def create_vehicle_alert(vehicle, tipo_scadenza, scadenza_date, costo=None):
+        """Helper to create vehicle expiry alert with smart timing"""
+        if not scadenza_date:
+            return None
+            
+        try:
+            expiry = datetime.strptime(scadenza_date, "%Y-%m-%d").date()
+        except:
+            return None
+        
+        days_until = (expiry - today).days
+        
+        # Determine if we should create alert based on days
+        should_alert = False
+        severity = "low"
+        alert_type_suffix = ""
+        
+        if days_until > 30:
+            return None  # Too early
+        elif days_until == 30:
+            should_alert = True
+            severity = "low"
+            alert_type_suffix = "30d"
+        elif days_until > 3 and days_until <= 30:
+            # Weekly reminder: check if 7 days since last alert
+            should_alert = (30 - days_until) % 7 == 0
+            severity = "warning" if days_until <= 14 else "low"
+            alert_type_suffix = f"{days_until}d"
+        elif days_until in [3, 2, 1]:
+            should_alert = True
+            severity = "high"
+            alert_type_suffix = f"{days_until}d"
+        elif days_until == 0:
+            should_alert = True
+            severity = "critical"
+            alert_type_suffix = "today"
+        elif days_until < 0:
+            # After expiry: weekly reminder
+            should_alert = abs(days_until) % 7 == 0 or days_until == -1
+            severity = "critical"
+            alert_type_suffix = f"overdue_{abs(days_until)}d"
+        
+        if not should_alert:
+            return None
+        
+        # Check if similar alert already exists (not resolved)
+        existing = await db.alerts.find_one({
+            "riferimento_id": vehicle["id"],
+            "tipo": f"vehicle_{tipo_scadenza}_{alert_type_suffix}",
+            "resolved": False
+        }, {"_id": 0})
+        
+        if existing:
+            return None  # Already alerted
+        
+        # Create alert message
+        tipo_labels = {
+            "sigurim": "Sigurimi",
+            "kolaudim": "Kolaudimi", 
+            "tagliando": "Tagliandi"
+        }
+        tipo_label = tipo_labels.get(tipo_scadenza, tipo_scadenza)
+        
+        if days_until > 0:
+            message = f"{tipo_label} për {vehicle['marka']} {vehicle['modello']} ({vehicle['targa']}) skadon për {days_until} ditë ({scadenza_date})"
+            title = f"⚠️ {tipo_label} skadon së shpejti"
+        elif days_until == 0:
+            message = f"{tipo_label} për {vehicle['marka']} {vehicle['modello']} ({vehicle['targa']}) skadon SOT!"
+            title = f"🚨 URGJENT: {tipo_label} skadon sot!"
+        else:
+            message = f"{tipo_label} për {vehicle['marka']} {vehicle['modello']} ({vehicle['targa']}) ka skaduar {abs(days_until)} ditë më parë!"
+            title = f"🚨 I SKADUAR: {tipo_label}"
+        
+        alert = {
+            "id": str(uuid.uuid4()),
+            "type": f"vehicle_{tipo_scadenza}",
+            "severity": severity,
+            "title": title,
+            "message": message,
+            "vehicle_id": vehicle["id"],
+            "vehicle_targa": vehicle["targa"],
+            "tipo": f"vehicle_{tipo_scadenza}_{alert_type_suffix}",
+            "riferimento_tipo": "vehicle",
+            "riferimento_id": vehicle["id"],
+            "resolved": False,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        
+        await db.alerts.insert_one(alert)
+        return alert["id"]
+    
+    for vehicle in vehicles:
+        if not vehicle.get("attivo", True):
+            continue
+        
+        # Check Sigurim (Insurance)
+        sigurim_scadenza = vehicle.get("sigurim", {}).get("data_scadenza")
+        alert_id = await create_vehicle_alert(vehicle, "sigurim", sigurim_scadenza)
+        if alert_id:
+            created_alerts.append(alert_id)
+        
+        # Check Kolaudim (Revision)
+        kolaudim_scadenza = vehicle.get("kolaudim", {}).get("data_scadenza")
+        alert_id = await create_vehicle_alert(vehicle, "kolaudim", kolaudim_scadenza)
+        if alert_id:
+            created_alerts.append(alert_id)
+        
+        # Check Tagliando (based on km, not date - create alert if km_attuali approaching prossimo_km)
+        tagliando = vehicle.get("tagliando", {})
+        km_attuali = tagliando.get("km_attuali", 0)
+        prossimo_km = tagliando.get("prossimo_km", 0)
+        
+        if km_attuali and prossimo_km:
+            km_remaining = prossimo_km - km_attuali
+            if km_remaining <= 1000:
+                # Check if alert exists
+                existing = await db.alerts.find_one({
+                    "riferimento_id": vehicle["id"],
+                    "tipo": {"$regex": "vehicle_tagliando"},
+                    "resolved": False
+                }, {"_id": 0})
+                
+                if not existing:
+                    severity = "critical" if km_remaining <= 0 else ("high" if km_remaining <= 500 else "warning")
+                    alert = {
+                        "id": str(uuid.uuid4()),
+                        "type": "vehicle_tagliando",
+                        "severity": severity,
+                        "title": f"🔧 Tagliandi i nevojshëm" if km_remaining > 0 else "🚨 Tagliandi i vonuar!",
+                        "message": f"Automjeti {vehicle['marka']} {vehicle['modello']} ({vehicle['targa']}) ka nevojë për tagliand. Km aktuale: {km_attuali}, Tagliandi në: {prossimo_km} km ({km_remaining} km të mbetur)",
+                        "vehicle_id": vehicle["id"],
+                        "vehicle_targa": vehicle["targa"],
+                        "tipo": f"vehicle_tagliando_km_{km_remaining}",
+                        "riferimento_tipo": "vehicle",
+                        "riferimento_id": vehicle["id"],
+                        "resolved": False,
+                        "created_at": datetime.now(timezone.utc).isoformat()
+                    }
+                    await db.alerts.insert_one(alert)
+                    created_alerts.append(alert["id"])
+    
+    return {"alerts_created": len(created_alerts), "alert_ids": created_alerts}
 
 # ============ GOOGLE CALENDAR INTEGRATION ============
 from google.oauth2.credentials import Credentials

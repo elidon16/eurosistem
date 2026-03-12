@@ -39,6 +39,8 @@ import CheckInMapPage from "./pages/CheckInMapPage";
 import DocumentiCompletezzaPage from "./pages/DocumentiCompletezzaPage";
 import SubappaltiPage from "./pages/SubappaltiPage";
 import MissingMaterialsPage from "./pages/MissingMaterialsPage";
+import VehiclesPage from "./pages/VehiclesPage";
+import VehicleDetailPage from "./pages/VehicleDetailPage";
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
   const { isAuthenticated, user, loading } = useAuth();
@@ -173,6 +175,18 @@ function AppRoutes() {
       <Route path="/checkin-map" element={
         <ProtectedRoute allowedRoles={['dirigente', 'supervisor']}>
           <CheckInMapPage />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/vehicles" element={
+        <ProtectedRoute allowedRoles={['dirigente', 'finanze', 'supervisor']}>
+          <VehiclesPage />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/vehicles/:id" element={
+        <ProtectedRoute allowedRoles={['dirigente', 'finanze', 'supervisor']}>
+          <VehicleDetailPage />
         </ProtectedRoute>
       } />
       

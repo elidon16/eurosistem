@@ -145,6 +145,7 @@ const MainLayout = ({ children }) => {
     
     if (isDirigente || isFinanze) {
       operativItems.push({ to: '/checkin-map', icon: MapPin, label: 'Harta GPS' });
+      operativItems.push({ to: '/vehicles', icon: Truck, label: 'Automjetet' });
       operativItems.push({ to: '/scadenzario', icon: Calendar, label: 'Kalendari i Afateve' });
       operativItems.push({ to: '/attendance-report', icon: ClipboardList, label: 'Raporti i Prezencave' });
       operativItems.push({ to: '/documenti-completezza', icon: Shield, label: 'Dokumentet e Inspektimit' });
