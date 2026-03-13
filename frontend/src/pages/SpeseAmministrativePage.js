@@ -67,12 +67,24 @@ const SpeseAmministrativePage = () => {
     note: ''
   });
 
-  const LEK_TO_EUR = 100;
+  const [exchangeRate, setExchangeRate] = useState(100); // Default fallback
 
   useEffect(() => {
     fetchSpese();
     fetchDashboard();
+    fetchExchangeRate();
   }, []);
+
+  const fetchExchangeRate = async () => {
+    try {
+      const res = await axios.get(`${API}/exchange-rate/current`);
+      if (res.data?.rate) {
+        setExchangeRate(res.data.rate);
+      }
+    } catch (err) {
+      console.error('Exchange rate error:', err);
+    }
+  };
 
   const fetchSpese = async () => {
     try {
@@ -203,12 +215,12 @@ const SpeseAmministrativePage = () => {
   };
 
   const convertToEur = (importo, valuta) => {
-    return valuta === 'ALL' || valuta === 'LEK' ? importo / LEK_TO_EUR : importo;
+    return valuta === 'ALL' || valuta === 'LEK' ? importo / exchangeRate : importo;
   };
 
   const totaleFiltratoEur = useMemo(() => {
     return spese.reduce((sum, s) => sum + convertToEur(s.importo, s.valuta), 0);
-  }, [spese]);
+  }, [spese, exchangeRate]);
 
   const exportPDF = (type) => {
     const doc = new jsPDF();

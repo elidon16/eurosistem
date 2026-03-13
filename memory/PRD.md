@@ -86,6 +86,29 @@ Applicazione PWA per la gestione di cantieri di un'impresa di installazioni elet
 
 ## Completato Questa Sessione (12/03/2026)
 
+### Sistema Cambio Valuta EUR/LEK (Kursi i Këmbimit) - COMPLETATO
+- ✅ **Backend**: Endpoint `/api/exchange-rate/current` - tasso corrente da exchangerate-api.com
+- ✅ **Backend**: Endpoint `/api/exchange-rate/history` - storico ultimi 30 giorni
+- ✅ **Backend**: Endpoint `/api/exchange-rate/convert` - convertitore EUR/LEK bidirezionale
+- ✅ **Backend**: Endpoint `/api/exchange-rate/refresh` - aggiornamento manuale (protetto da ruolo)
+- ✅ **Backend**: Cron job giornaliero alle 06:00 per aggiornamento automatico
+- ✅ **Frontend**: Nuova pagina `/exchange-rate` (`ExchangeRatePage.js`)
+  - Tasso corrente con indicatore di trend
+  - Grafico storico 30 giorni (LineChart)
+  - Calcolatore di conversione bidirezionale
+- ✅ **Menu**: Voce "Kursi i Këmbimit" aggiunta sotto Financiar
+- ✅ **Integrazione**: SpeseAmministrativePage ora usa il tasso API reale invece del valore hardcoded
+
+### Modulo Spese Amministrative Riprogettato - COMPLETATO
+- ✅ **Tab LISTA**: Tabella spese con filtri (mese, anno, categoria), azioni modifica/elimina
+- ✅ **Tab RAPORTE**: 
+  - Report Mensile (raggruppato per categoria) con PDF export
+  - Report Annuale (tabella 12 mesi) con PDF export
+  - Report per Categoria (storico completo)
+- ✅ **Tab GRAFIKE**: Grafico a barre ultimi 6 mesi per categoria (Qira, Sigurime, Tatime, Tjera)
+- ✅ **Dashboard Cards**: Mese corrente, mese precedente, variazione %, totale filtrato
+- ✅ **Test**: 100% backend (18/18), 100% frontend
+
 ### Gestione Eliminazione Utenti - COMPLETATO
 - ✅ **Backend**: Endpoint DELETE /api/users/{id}/permanent per eliminazione definitiva
 - ✅ **Backend**: Endpoint DELETE /api/users/{id} per disattivazione (soft delete)
@@ -191,15 +214,18 @@ Applicazione PWA per la gestione di cantieri di un'impresa di installazioni elet
 ## Note Tecniche
 
 ### Database
-- Collection: users, cantieri, vehicles, equipment, paghe, fattura_blerje, fixed_costs, alerts
+- Collection: users, cantieri, vehicles, equipment, paghe, fattura_blerje, fixed_costs, alerts, spese_amministrative, exchange_rates
 - Password field: `password_hash` (bcrypt)
 - DB_NAME: `test_database`
 
 ### Backend Monolite
-- File: /app/backend/server.py (~13.400 righe)
+- File: /app/backend/server.py (~14.150 righe)
 - ATTENZIONE: Fragile, riavviare dopo modifiche e verificare log
 
 ### Ambiente
 - Frontend: porta 3000
 - Backend: porta 8001
 - Tutti gli endpoint API prefissati con /api
+
+### API Esterne
+- Exchange Rate: exchangerate-api.com (chiave in EXCHANGE_RATE_API_KEY)
