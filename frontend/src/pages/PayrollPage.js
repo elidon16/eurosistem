@@ -61,13 +61,27 @@ const PayrollPage = () => {
     tax_percentage: '30'
   });
 
+  const [exchangeRate, setExchangeRate] = useState(100);
+
   useEffect(() => {
     fetchData();
+    fetchExchangeRate();
   }, []);
 
   useEffect(() => {
     fetchPayslips();
   }, [selectedMonth, selectedYear]);
+
+  const fetchExchangeRate = async () => {
+    try {
+      const res = await axios.get(`${API}/exchange-rate/current`);
+      if (res.data?.rate) {
+        setExchangeRate(res.data.rate);
+      }
+    } catch (err) {
+      console.log('Using default exchange rate');
+    }
+  };
 
   const fetchData = async () => {
     try {

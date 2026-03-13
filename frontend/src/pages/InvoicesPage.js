@@ -97,8 +97,8 @@ const InvoicesPage = () => {
 
   const fetchExchangeRate = async () => {
     try {
-      const res = await axios.get(`${API}/config/exchange-rate`);
-      if (res.data.rate) {
+      const res = await axios.get(`${API}/exchange-rate/current`);
+      if (res.data?.rate) {
         setExchangeRate(res.data.rate);
       }
     } catch (err) {

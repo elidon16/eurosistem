@@ -37,6 +37,7 @@ const PurchaseInvoicesPage = () => {
   const [statusFilter, setStatusFilter] = useState('all');
   const [uploadFornitoreId, setUploadFornitoreId] = useState('');
   const [parsedItems, setParsedItems] = useState([]);
+  const [exchangeRate, setExchangeRate] = useState(100);
   
   // Lista banche
   const BANCHE = [
@@ -83,7 +84,19 @@ const PurchaseInvoicesPage = () => {
 
   useEffect(() => {
     fetchData();
+    fetchExchangeRate();
   }, []);
+
+  const fetchExchangeRate = async () => {
+    try {
+      const res = await axios.get(`${API}/exchange-rate/current`);
+      if (res.data?.rate) {
+        setExchangeRate(res.data.rate);
+      }
+    } catch (err) {
+      console.log('Using default exchange rate');
+    }
+  };
 
   const fetchData = async () => {
     try {
@@ -843,9 +856,17 @@ const PurchaseInvoicesPage = () => {
                   {/* Subtotal */}
                   <div className="flex justify-between items-center text-sm">
                     <span className="text-slate-600 dark:text-slate-400">{t('subtotal')}</span>
-                    <span className="font-medium">
-                      {formData.currency === 'EUR' ? '€' : 'L'} {calculateTotal().toFixed(2)}
-                    </span>
+                    <div className="text-right">
+                      <span className="font-medium">
+                        {formData.currency === 'EUR' ? '€' : 'L'} {calculateTotal().toFixed(2)}
+                      </span>
+                      <span className="block text-xs text-slate-400">
+                        = {formData.currency === 'EUR' 
+                          ? `L${(calculateTotal() * exchangeRate).toLocaleString('sq-AL', {maximumFractionDigits: 0})}`
+                          : `€${(calculateTotal() / exchangeRate).toFixed(2)}`
+                        }
+                      </span>
+                    </div>
                   </div>
                   
                   {/* VAT Amount */}
@@ -864,9 +885,17 @@ const PurchaseInvoicesPage = () => {
                   {/* Total with VAT */}
                   <div className="flex justify-between items-center">
                     <span className="font-semibold">{t('total_with_vat')}</span>
-                    <span className="font-bold text-xl text-emerald-600">
-                      {formData.currency === 'EUR' ? '€' : 'L'} {calculateTotalWithVat().toFixed(2)}
-                    </span>
+                    <div className="text-right">
+                      <span className="font-bold text-xl text-emerald-600">
+                        {formData.currency === 'EUR' ? '€' : 'L'} {calculateTotalWithVat().toFixed(2)}
+                      </span>
+                      <span className="block text-xs text-slate-400">
+                        = {formData.currency === 'EUR' 
+                          ? `L${(calculateTotalWithVat() * exchangeRate).toLocaleString('sq-AL', {maximumFractionDigits: 0})}`
+                          : `€${(calculateTotalWithVat() / exchangeRate).toFixed(2)}`
+                        }
+                      </span>
+                    </div>
                   </div>
                 </div>
                 
