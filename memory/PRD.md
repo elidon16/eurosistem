@@ -241,6 +241,33 @@ Applicazione PWA per la gestione di cantieri di un'impresa di installazioni elet
 - ✅ Icone diverse per tipo ruolo
 - ✅ Tradotto "Dossier Aziendale" → "Dosja e Kompanisë"
 
+### Sistema AI MEGA - Parte 2 - COMPLETATO (13/03/2026)
+- ✅ **Comandi Vocali (OpenAI Whisper)**:
+  - Endpoint `POST /api/ai/voice-command`
+  - Supporta formati: mp3, wav, webm, m4a, mp4 (max 25MB)
+  - Trascrizione audio → GPT-5.2 per risposta intelligente
+  - Rilevamento intent: QUERY, ACTION, NAVIGATE, OTHER
+  - Storico in collection `ai_voice_history`
+- ✅ **Computer Vision (GPT-5.2 Vision)**:
+  - Endpoint `POST /api/ai/analyze-image` (URL/base64)
+  - Endpoint `POST /api/ai/analyze-image-upload` (file upload)
+  - 5 tipi di analisi: general, safety, materials, progress, damage
+  - Supporta: JPEG, PNG, WebP (max 10MB)
+  - Output: analysis, detected_objects, recommendations, safety_issues
+  - Storico in collection `ai_image_analysis`
+- ✅ **Auto Preventivi Elettrici**:
+  - Endpoint `POST /api/ai/auto-preventivo`
+  - Input: project_description, project_type (residential/commercial/industrial), area_sqm, rooms_count, budget_limit, special_requirements
+  - Output: items list (materiale/punë), subtotals, total, estimated_days, ai_recommendations
+  - Storico in collection `ai_preventivi`
+  - Endpoint `GET /api/ai/preventivi-history`
+- ✅ **Frontend**: Nuova pagina `/ai-advanced` con 3 tab
+  - Tab "Komandat me Zë": Registrazione microfono, trascrizione, risposta AI
+  - Tab "Analiza Imazheve": Upload foto, selezione tipo analisi, risultati strutturati
+  - Tab "Auto Preventivo": Form progetto, generazione preventivo con dettaglio materiali/manodopera
+- ✅ **Menu**: Voce "AI Avancuar" aggiunta in sezione "Sistemi"
+- ✅ **Test**: 100% backend (13/13), 100% frontend UI
+
 ---
 
 ## Credenziali Test
@@ -251,18 +278,24 @@ Applicazione PWA per la gestione di cantieri di un'impresa di installazioni elet
 
 ## Backlog / Future Tasks
 
+### P0 - In Corso
+- **AI MEGA Parte 3**: Sistema GPS per veicoli + Notifiche intelligenti
+- **AI MEGA Parte 4**: Dashboard AI con insights + Gestione Certificati/Scadenze
+
 ### P1 - Priorità Alta
+- Refactoring backend monolite (server.py > 15.500 righe) - CRITICO per stabilità
 - Verifica integrazione costi tra tutti i moduli
-- Refactoring backend monolite (server.py > 13.500 righe)
 
 ### P2 - Priorità Media
-- Upload foto per veicoli e attrezzature
-- Export report in PDF/Excel
+- App mobile per operai (check-in/out)
+- Export Excel per report AI
+- Invio automatico email report (integrazione Resend)
+- Generazione buste paga PDF
 - Dashboard statistiche avanzate
 - Sistema permessi granulare per ruoli
 
 ### P3 - Priorità Bassa
-- App mobile nativa
+- App mobile nativa completa
 - Integrazione WhatsApp Business
 - OCR parsing fatture
 - Import fatture da PDF/Excel
@@ -272,12 +305,12 @@ Applicazione PWA per la gestione di cantieri di un'impresa di installazioni elet
 ## Note Tecniche
 
 ### Database
-- Collection: users, cantieri, vehicles, equipment, paghe, fattura_blerje, fixed_costs, alerts, spese_amministrative, exchange_rates
+- Collection: users, cantieri, vehicles, equipment, paghe, fattura_blerje, fixed_costs, alerts, spese_amministrative, exchange_rates, ai_chat_history, ai_voice_history, ai_image_analysis, ai_preventivi
 - Password field: `password_hash` (bcrypt)
 - DB_NAME: `test_database`
 
 ### Backend Monolite
-- File: /app/backend/server.py (~14.150 righe)
+- File: /app/backend/server.py (~15.700 righe)
 - ATTENZIONE: Fragile, riavviare dopo modifiche e verificare log
 
 ### Ambiente
@@ -287,3 +320,5 @@ Applicazione PWA per la gestione di cantieri di un'impresa di installazioni elet
 
 ### API Esterne
 - Exchange Rate: exchangerate-api.com (chiave in EXCHANGE_RATE_API_KEY)
+- OpenAI: GPT-5.2 (text/vision), Whisper (STT) via EMERGENT_LLM_KEY
+- Cloudinary: Media storage (chiavi in .env)
