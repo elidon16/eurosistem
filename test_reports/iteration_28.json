@@ -1,0 +1,78 @@
+{
+  "summary": "Tested attendance/leave management features (iteration 28). Backend: All 13 API tests passed including work-schedule, attendance/dashboard, attendance/worker, report/labor-budget, report/monthly-payroll, leave-requests CRUD, leave-calendar, certificates/expiring. Frontend: Both Dashboard Presenze and Leave Management pages verified with all UI elements working correctly.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_attendance_leave_features.py",
+    "/app/test_reports/pytest/pytest_attendance_leave.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [],
+  "updated_files": [
+    "/app/backend/tests/test_attendance_leave_features.py - Created comprehensive test suite for attendance/leave features"
+  ],
+  "success_rate": {
+    "backend": "100% (13/13 tests passed)",
+    "frontend": "100% (all UI elements verified)"
+  },
+  "test_credentials": {
+    "username": "dirigente",
+    "password": "dirigente123"
+  },
+  "seed_data_creation": "Created test leave request which was approved and then deleted during testing",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Attendance/Leave features fully functional. Backend endpoints tested: /api/work-schedule (returns 7h standard, 1.25 overtime rate), /api/attendance/dashboard (real-time stats with today/month/per_cantiere/work_schedule), /api/attendance/worker/{id} (worker attendance details), /api/report/labor-budget (budget vs actual per cantiere), /api/report/monthly-payroll (split by cantieri/administrative, shows €50,000 admin), /api/leave-requests (CRUD), /api/leave-calendar (calendar view), /api/certificates/expiring (returns {threshold_days, count, items}). Frontend pages accessible from Operativ menu: Dashboard Presenze (5 stat cards, 4 tabs including Budget vs Actual with chart), Pushimet/Leave Management (requests list, calendar, new request dialog with employee/type/dates/notes).",
+  "features_verified": {
+    "work_schedule_config": {
+      "morning": "08:00-12:00",
+      "afternoon": "13:00-16:00",
+      "standard_hours": 7,
+      "overtime_rate": 1.25
+    },
+    "attendance_dashboard": {
+      "today_stats": ["active_count", "completed_count", "absent_count", "labor_cost", "warnings", "absent_workers"],
+      "month_stats": ["total_hours", "total_cost", "overtime_hours", "work_days"],
+      "per_cantiere": true,
+      "work_schedule_included": true
+    },
+    "labor_budget_report": {
+      "cantieri_comparison": ["budget", "actual_cost", "variance", "variance_pct", "over_budget", "total_hours", "workers_count"],
+      "summary": ["total_budget", "total_actual", "total_variance", "cantieri_over_budget"]
+    },
+    "monthly_payroll": {
+      "cantieri_breakdown": ["cantiere_name", "total_hours", "regular_cost", "overtime_cost", "total_cost", "worker_count"],
+      "administrative_salaries": true,
+      "summary": ["cantieri_total", "admin_total", "grand_total"]
+    },
+    "leave_requests": {
+      "crud_operations": "all working",
+      "leave_types": ["ferie", "permesso", "malattia", "altro"],
+      "statuses": ["pending", "approved", "rejected"],
+      "calendar_integration": true
+    },
+    "frontend_pages": {
+      "dashboard_presenze": {
+        "location": "Operativ > Dashboard Presenze",
+        "stat_cards": 5,
+        "tabs": 4,
+        "budget_chart": true,
+        "monthly_summary": true
+      },
+      "leave_management": {
+        "location": "Operativ > Pushimet",
+        "requests_list": true,
+        "calendar_view": true,
+        "new_request_dialog": true,
+        "filters": ["month", "status"]
+      }
+    }
+  }
+}

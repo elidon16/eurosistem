@@ -14,7 +14,7 @@ import {
   MessageSquare, ChevronDown, ChevronRight, AlertTriangle, CalendarDays,
   Euro, DollarSign, TrendingUp, Wallet, ClipboardList,
   Truck, Warehouse, ShoppingCart, Bot, Banknote, Calendar, MapPin, Shield,
-  Home, Briefcase, CreditCard, Boxes, Cog, Sun, Moon, RefreshCcw
+  Home, Briefcase, CreditCard, Boxes, Cog, Sun, Moon, RefreshCcw, Umbrella
 } from 'lucide-react';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -149,10 +149,12 @@ const MainLayout = ({ children }) => {
     
     if (isDirigente || isFinanze) {
       operativItems.push({ to: '/checkin-map', icon: MapPin, label: 'Harta GPS' });
+      operativItems.push({ to: '/attendance-dashboard', icon: Users, label: 'Dashboard Presenze' });
       operativItems.push({ to: '/vehicles', icon: Truck, label: 'Automjetet' });
       operativItems.push({ to: '/equipment', icon: Package, label: 'Pajisjet' });
       operativItems.push({ to: '/scadenzario', icon: Calendar, label: 'Kalendari i Afateve' });
       operativItems.push({ to: '/attendance-report', icon: ClipboardList, label: 'Raporti i Prezencave' });
+      operativItems.push({ to: '/leave-management', icon: Umbrella, label: 'Pushimet' });
       operativItems.push({ to: '/documenti-completezza', icon: Shield, label: 'Dokumentet e Inspektimit' });
     }
 

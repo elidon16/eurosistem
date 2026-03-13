@@ -2277,6 +2277,42 @@ def calculate_distance(lat1: float, lon1: float, lat2: float, lon2: float) -> fl
 
 MAX_DISTANCE_METERS = 500  # Distanza massima accettabile dal cantiere (500m)
 
+# Work schedule configuration
+WORK_SCHEDULE = {
+    "morning_start": "08:00",
+    "morning_end": "12:00",
+    "afternoon_start": "13:00",
+    "afternoon_end": "16:00",
+    "standard_hours": 7,  # 4 + 3 = 7 ore standard
+    "overtime_rate": 1.25  # +25% per straordinari
+}
+
+def calculate_work_hours_and_overtime(hours_worked: float) -> dict:
+    """Calculate regular hours and overtime with rate"""
+    standard = WORK_SCHEDULE["standard_hours"]
+    overtime_rate = WORK_SCHEDULE["overtime_rate"]
+    
+    if hours_worked <= standard:
+        return {
+            "regular_hours": hours_worked,
+            "overtime_hours": 0,
+            "total_hours": hours_worked,
+            "overtime_rate": 0
+        }
+    else:
+        overtime = hours_worked - standard
+        return {
+            "regular_hours": standard,
+            "overtime_hours": overtime,
+            "total_hours": hours_worked,
+            "overtime_rate": overtime_rate
+        }
+
+@api_router.get("/work-schedule")
+async def get_work_schedule():
+    """Get current work schedule configuration"""
+    return WORK_SCHEDULE
+
 @api_router.post("/check-in", response_model=CheckInResponse)
 async def create_check_in(data: CheckInCreate, user: dict = Depends(get_current_user)):
     """Create a GPS check-in for the current user"""
@@ -2415,7 +2451,20 @@ async def create_check_out(data: CheckInCreate, user: dict = Depends(get_current
     
     await db.checkins.update_one({"id": checkin["id"]}, {"$set": update_data})
     
-    # Auto-create presenza record
+    # Calculate overtime
+    work_calc = calculate_work_hours_and_overtime(hours_worked)
+    
+    # Get employee salary config to calculate cost
+    salary_config = await db.employee_salaries.find_one({"user_id": user["id"]}, {"_id": 0})
+    labor_cost = 0
+    overtime_cost = 0
+    
+    if salary_config and salary_config.get("salary_type") == "hourly":
+        hourly_rate = salary_config.get("hourly_rate", 0)
+        labor_cost = work_calc["regular_hours"] * hourly_rate
+        overtime_cost = work_calc["overtime_hours"] * hourly_rate * work_calc["overtime_rate"]
+    
+    # Auto-create presenza record with overtime info
     presenza = {
         "id": str(uuid.uuid4()),
         "cantiere_id": checkin["cantiere_id"],
@@ -2424,6 +2473,13 @@ async def create_check_out(data: CheckInCreate, user: dict = Depends(get_current
         "operaio_name": user["full_name"],
         "date": today,
         "hours_worked": round(hours_worked, 2),
+        "regular_hours": work_calc["regular_hours"],
+        "overtime_hours": work_calc["overtime_hours"],
+        "overtime_rate": work_calc["overtime_rate"],
+        "hourly_rate": salary_config.get("hourly_rate") if salary_config else None,
+        "labor_cost": round(labor_cost, 2),
+        "overtime_cost": round(overtime_cost, 2),
+        "total_cost": round(labor_cost + overtime_cost, 2),
         "notes": f"Check-in GPS: {checkin['check_in_time'][:16]} - {now.isoformat()[:16]}",
         "confirmed": is_valid,  # Auto-confirm if valid location
         "needs_confirmation": not is_valid,
@@ -2433,9 +2489,24 @@ async def create_check_out(data: CheckInCreate, user: dict = Depends(get_current
     
     await db.presenze.insert_one(presenza)
     
+    # Update cantiere labor costs
+    if labor_cost > 0 or overtime_cost > 0:
+        await db.cantieri.update_one(
+            {"id": checkin["cantiere_id"]},
+            {"$inc": {
+                "total_labor_cost": round(labor_cost + overtime_cost, 2),
+                "total_labor_hours": round(hours_worked, 2)
+            }}
+        )
+    
     return {
         "message": "Check-out completato",
         "hours_worked": round(hours_worked, 2),
+        "regular_hours": work_calc["regular_hours"],
+        "overtime_hours": work_calc["overtime_hours"],
+        "labor_cost": round(labor_cost, 2),
+        "overtime_cost": round(overtime_cost, 2),
+        "total_cost": round(labor_cost + overtime_cost, 2),
         "presenza_id": presenza["id"],
         "warning": warning
     }
@@ -2537,6 +2608,121 @@ async def get_checkin_history(
     
     checkins = await db.checkins.find(query, {"_id": 0}).sort("date", -1).to_list(500)
     return checkins
+
+# ============ DIRECTOR DASHBOARD - REAL TIME ATTENDANCE ============
+
+@api_router.get("/attendance/dashboard")
+async def get_attendance_dashboard(user: dict = Depends(require_role("dirigente", "supervisor"))):
+    """Real-time attendance dashboard for directors"""
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    current_month = datetime.now(timezone.utc).strftime("%Y-%m")
+    
+    # Get all workers
+    workers = await db.users.find({"role": "operaio", "active": {"$ne": False}}, {"_id": 0}).to_list(500)
+    worker_ids = [w["id"] for w in workers]
+    
+    # Today's check-ins
+    today_checkins = await db.checkins.find({"date": today}, {"_id": 0}).to_list(500)
+    
+    # Today's assignments
+    today_assignments = await db.assegnazioni.find({"date": today}, {"_id": 0}).to_list(500)
+    assigned_worker_ids = {a["operaio_id"] for a in today_assignments}
+    
+    # Calculate stats
+    active_workers = [c for c in today_checkins if c["status"] == "active"]
+    completed_workers = [c for c in today_checkins if c["status"] == "completed"]
+    checked_in_ids = {c["user_id"] for c in today_checkins}
+    absent_workers = [w for w in workers if w["id"] in assigned_worker_ids and w["id"] not in checked_in_ids]
+    
+    # Today's labor cost
+    today_labor_cost = sum(c.get("labor_cost", 0) + c.get("overtime_cost", 0) for c in completed_workers if c.get("labor_cost"))
+    
+    # This month stats
+    month_presenze = await db.presenze.find({"date": {"$regex": f"^{current_month}"}}, {"_id": 0}).to_list(5000)
+    month_total_hours = sum(p.get("hours_worked", 0) for p in month_presenze)
+    month_total_cost = sum(p.get("total_cost", 0) for p in month_presenze)
+    month_overtime_hours = sum(p.get("overtime_hours", 0) for p in month_presenze)
+    
+    # Per cantiere stats
+    cantiere_stats = {}
+    for p in month_presenze:
+        cid = p.get("cantiere_id")
+        if cid not in cantiere_stats:
+            cantiere_stats[cid] = {"name": p.get("cantiere_name"), "hours": 0, "cost": 0, "workers": set()}
+        cantiere_stats[cid]["hours"] += p.get("hours_worked", 0)
+        cantiere_stats[cid]["cost"] += p.get("total_cost", 0)
+        cantiere_stats[cid]["workers"].add(p.get("operaio_id"))
+    
+    # Convert sets to counts
+    for cid in cantiere_stats:
+        cantiere_stats[cid]["worker_count"] = len(cantiere_stats[cid]["workers"])
+        del cantiere_stats[cid]["workers"]
+    
+    return {
+        "today": {
+            "date": today,
+            "active_count": len(active_workers),
+            "completed_count": len(completed_workers),
+            "absent_count": len(absent_workers),
+            "assigned_count": len(assigned_worker_ids),
+            "labor_cost": round(today_labor_cost, 2),
+            "active_workers": active_workers,
+            "absent_workers": [{"id": w["id"], "name": w["full_name"]} for w in absent_workers],
+            "warnings": [c for c in today_checkins if not c.get("is_valid_location")]
+        },
+        "month": {
+            "period": current_month,
+            "total_hours": round(month_total_hours, 2),
+            "total_cost": round(month_total_cost, 2),
+            "overtime_hours": round(month_overtime_hours, 2),
+            "work_days": len(set(p["date"] for p in month_presenze))
+        },
+        "per_cantiere": list(cantiere_stats.values()),
+        "work_schedule": WORK_SCHEDULE
+    }
+
+@api_router.get("/attendance/worker/{worker_id}")
+async def get_worker_attendance(worker_id: str, month: Optional[str] = None, user: dict = Depends(require_role("dirigente", "supervisor", "finanze"))):
+    """Get attendance details for a specific worker"""
+    if not month:
+        month = datetime.now(timezone.utc).strftime("%Y-%m")
+    
+    worker = await db.users.find_one({"id": worker_id}, {"_id": 0})
+    if not worker:
+        raise HTTPException(status_code=404, detail="Worker not found")
+    
+    presenze = await db.presenze.find(
+        {"operaio_id": worker_id, "date": {"$regex": f"^{month}"}},
+        {"_id": 0}
+    ).sort("date", -1).to_list(100)
+    
+    # Calculate totals
+    total_hours = sum(p.get("hours_worked", 0) for p in presenze)
+    total_regular = sum(p.get("regular_hours", 0) for p in presenze)
+    total_overtime = sum(p.get("overtime_hours", 0) for p in presenze)
+    total_cost = sum(p.get("total_cost", 0) for p in presenze)
+    work_days = len(presenze)
+    
+    # Get salary config
+    salary_config = await db.employee_salaries.find_one({"user_id": worker_id}, {"_id": 0})
+    
+    return {
+        "worker": {
+            "id": worker["id"],
+            "name": worker["full_name"],
+            "role": worker["role"]
+        },
+        "month": month,
+        "salary_config": salary_config,
+        "summary": {
+            "work_days": work_days,
+            "total_hours": round(total_hours, 2),
+            "regular_hours": round(total_regular, 2),
+            "overtime_hours": round(total_overtime, 2),
+            "total_cost": round(total_cost, 2)
+        },
+        "presenze": presenze
+    }
 
 # ============ PRESENZE ============
 
@@ -3045,6 +3231,223 @@ async def export_payslip_pdf(payslip_id: str, user: dict = Depends(require_role(
         media_type="application/pdf",
         headers={"Content-Disposition": f"attachment; filename=BustaPaga_{payslip.get('user_name', '')}_{payslip['month']}_{payslip['year']}.pdf"}
     )
+
+# ============ FERIE E PERMESSI (LEAVE MANAGEMENT) ============
+
+class LeaveRequestCreate(BaseModel):
+    user_id: str
+    leave_type: str  # "ferie", "permesso", "malattia", "altro"
+    start_date: str
+    end_date: str
+    notes: Optional[str] = None
+
+class LeaveRequestUpdate(BaseModel):
+    status: str  # "approved", "rejected"
+    notes: Optional[str] = None
+
+@api_router.post("/leave-requests")
+async def create_leave_request(data: LeaveRequestCreate, user: dict = Depends(get_current_user)):
+    """Create a leave request (employee can request for self, admin can request for anyone)"""
+    # Employees can only request for themselves
+    if user["role"] == "operaio" and data.user_id != user["id"]:
+        raise HTTPException(status_code=403, detail="Puoi richiedere ferie solo per te stesso")
+    
+    target_user = await db.users.find_one({"id": data.user_id}, {"_id": 0})
+    if not target_user:
+        raise HTTPException(status_code=404, detail="Utente non trovato")
+    
+    # Calculate days
+    from datetime import datetime as dt
+    start = dt.strptime(data.start_date, "%Y-%m-%d")
+    end = dt.strptime(data.end_date, "%Y-%m-%d")
+    days = (end - start).days + 1
+    
+    leave_request = {
+        "id": str(uuid.uuid4()),
+        "user_id": data.user_id,
+        "user_name": target_user["full_name"],
+        "leave_type": data.leave_type,
+        "start_date": data.start_date,
+        "end_date": data.end_date,
+        "days": days,
+        "status": "pending",
+        "notes": data.notes,
+        "requested_by": user["id"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.leave_requests.insert_one(leave_request)
+    leave_request.pop("_id", None)
+    return leave_request
+
+@api_router.get("/leave-requests")
+async def get_leave_requests(
+    user_id: Optional[str] = None,
+    status: Optional[str] = None,
+    month: Optional[str] = None,
+    user: dict = Depends(get_current_user)
+):
+    """Get leave requests with filters"""
+    query = {}
+    
+    # Employees can only see their own requests
+    if user["role"] == "operaio":
+        query["user_id"] = user["id"]
+    elif user_id:
+        query["user_id"] = user_id
+    
+    if status:
+        query["status"] = status
+    
+    if month:
+        query["$or"] = [
+            {"start_date": {"$regex": f"^{month}"}},
+            {"end_date": {"$regex": f"^{month}"}}
+        ]
+    
+    requests = await db.leave_requests.find(query, {"_id": 0}).sort("start_date", -1).to_list(500)
+    return requests
+
+@api_router.put("/leave-requests/{request_id}")
+async def update_leave_request(
+    request_id: str,
+    data: LeaveRequestUpdate,
+    user: dict = Depends(require_role("dirigente", "supervisor"))
+):
+    """Approve or reject a leave request"""
+    request = await db.leave_requests.find_one({"id": request_id})
+    if not request:
+        raise HTTPException(status_code=404, detail="Richiesta non trovata")
+    
+    update_data = {
+        "status": data.status,
+        "processed_by": user["id"],
+        "processed_by_name": user["full_name"],
+        "processed_at": datetime.now(timezone.utc).isoformat()
+    }
+    if data.notes:
+        update_data["admin_notes"] = data.notes
+    
+    await db.leave_requests.update_one({"id": request_id}, {"$set": update_data})
+    
+    return {"message": f"Richiesta {data.status}", "request_id": request_id}
+
+@api_router.delete("/leave-requests/{request_id}")
+async def delete_leave_request(
+    request_id: str,
+    user: dict = Depends(get_current_user)
+):
+    """Delete a leave request (only pending requests can be deleted by the requester)"""
+    request = await db.leave_requests.find_one({"id": request_id})
+    if not request:
+        raise HTTPException(status_code=404, detail="Richiesta non trovata")
+    
+    # Only the requester can delete, and only if pending
+    if request["user_id"] != user["id"] and user["role"] not in ["dirigente", "supervisor"]:
+        raise HTTPException(status_code=403, detail="Non autorizzato")
+    
+    if request["status"] != "pending" and user["role"] not in ["dirigente", "supervisor"]:
+        raise HTTPException(status_code=400, detail="Solo richieste in attesa possono essere eliminate")
+    
+    await db.leave_requests.delete_one({"id": request_id})
+    return {"message": "Richiesta eliminata"}
+
+@api_router.get("/leave-calendar")
+async def get_leave_calendar(
+    month: str,
+    user: dict = Depends(require_role("dirigente", "supervisor", "finanze"))
+):
+    """Get all approved leaves for calendar view"""
+    # Get approved leaves that overlap with the month
+    year, m = month.split("-")
+    start_of_month = f"{year}-{m}-01"
+    
+    # Calculate end of month
+    import calendar
+    last_day = calendar.monthrange(int(year), int(m))[1]
+    end_of_month = f"{year}-{m}-{last_day}"
+    
+    leaves = await db.leave_requests.find({
+        "status": "approved",
+        "$or": [
+            {"start_date": {"$lte": end_of_month, "$gte": start_of_month}},
+            {"end_date": {"$gte": start_of_month, "$lte": end_of_month}},
+            {"start_date": {"$lte": start_of_month}, "end_date": {"$gte": end_of_month}}
+        ]
+    }, {"_id": 0}).to_list(500)
+    
+    return {
+        "month": month,
+        "leaves": leaves
+    }
+
+# ============ CERTIFICATE EXPIRY TRACKING ============
+
+@api_router.get("/certificates/expiring")
+async def get_expiring_certificates(
+    days: int = 30,
+    user: dict = Depends(require_role("dirigente", "supervisor"))
+):
+    """Get certificates expiring within N days"""
+    from datetime import timedelta
+    
+    today = datetime.now(timezone.utc).date()
+    deadline = today + timedelta(days=days)
+    deadline_str = deadline.isoformat()
+    today_str = today.isoformat()
+    
+    # Get users with expiring certificates
+    users = await db.users.find({
+        "$or": [
+            {"certificate_expiry": {"$lte": deadline_str, "$gte": today_str}},
+            {"documents": {"$elemMatch": {"expiry_date": {"$lte": deadline_str, "$gte": today_str}}}}
+        ]
+    }, {"_id": 0}).to_list(500)
+    
+    # Get vehicles with expiring documents
+    vehicles = await db.vehicles.find({
+        "$or": [
+            {"insurance_expiry": {"$lte": deadline_str, "$gte": today_str}},
+            {"registration_expiry": {"$lte": deadline_str, "$gte": today_str}},
+            {"inspection_expiry": {"$lte": deadline_str, "$gte": today_str}}
+        ]
+    }, {"_id": 0}).to_list(500)
+    
+    expiring_items = []
+    
+    for u in users:
+        if u.get("certificate_expiry") and u["certificate_expiry"] <= deadline_str:
+            expiring_items.append({
+                "type": "user_certificate",
+                "entity_type": "user",
+                "entity_id": u["id"],
+                "entity_name": u["full_name"],
+                "document": "Certificato",
+                "expiry_date": u["certificate_expiry"],
+                "days_until_expiry": (datetime.fromisoformat(u["certificate_expiry"]).date() - today).days
+            })
+    
+    for v in vehicles:
+        for field, label in [("insurance_expiry", "Sigurimi"), ("registration_expiry", "Regjistrimi"), ("inspection_expiry", "Kolaudimi")]:
+            if v.get(field) and v[field] <= deadline_str:
+                expiring_items.append({
+                    "type": "vehicle_document",
+                    "entity_type": "vehicle",
+                    "entity_id": v["id"],
+                    "entity_name": f"{v.get('marka', '')} {v.get('targa', '')}",
+                    "document": label,
+                    "expiry_date": v[field],
+                    "days_until_expiry": (datetime.fromisoformat(v[field]).date() - today).days
+                })
+    
+    # Sort by days until expiry
+    expiring_items.sort(key=lambda x: x["days_until_expiry"])
+    
+    return {
+        "threshold_days": days,
+        "count": len(expiring_items),
+        "items": expiring_items
+    }
 
 # ============ OPERAIO SELF-SERVICE ============
 
@@ -5450,6 +5853,158 @@ async def get_summary_report(month: Optional[str] = None, user: dict = Depends(r
         "total_material_cost": sum(r["material_cost"] or 0 for r in reports),
         "grand_total": sum(r["total_cost"] or 0 for r in reports),
         "cantieri": reports
+    }
+
+# ============ LABOR COST REPORT WITH BUDGET COMPARISON ============
+
+@api_router.get("/report/labor-budget")
+async def get_labor_budget_report(
+    month: Optional[str] = None,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Compare actual labor costs vs budget per cantiere"""
+    if not month:
+        month = datetime.now(timezone.utc).strftime("%Y-%m")
+    
+    # Get all cantieri
+    cantieri = await db.cantieri.find({"status": {"$ne": "completato"}}, {"_id": 0}).to_list(100)
+    
+    results = []
+    total_budget = 0
+    total_actual = 0
+    
+    for c in cantieri:
+        cantiere_id = c["id"]
+        budget = c.get("labor_budget", 0) or 0
+        
+        # Get actual labor costs for the month from presenze
+        presenze = await db.presenze.find({
+            "cantiere_id": cantiere_id,
+            "date": {"$regex": f"^{month}"}
+        }, {"_id": 0}).to_list(500)
+        
+        actual_hours = sum(p.get("hours_worked", 0) for p in presenze)
+        actual_cost = sum(p.get("total_cost", 0) for p in presenze)
+        overtime_hours = sum(p.get("overtime_hours", 0) for p in presenze)
+        overtime_cost = sum(p.get("overtime_cost", 0) for p in presenze)
+        
+        # Calculate variance
+        variance = budget - actual_cost
+        variance_pct = (variance / budget * 100) if budget > 0 else 0
+        
+        results.append({
+            "cantiere_id": cantiere_id,
+            "cantiere_name": c["name"],
+            "budget": budget,
+            "actual_cost": round(actual_cost, 2),
+            "variance": round(variance, 2),
+            "variance_pct": round(variance_pct, 1),
+            "over_budget": actual_cost > budget if budget > 0 else False,
+            "total_hours": round(actual_hours, 2),
+            "overtime_hours": round(overtime_hours, 2),
+            "overtime_cost": round(overtime_cost, 2),
+            "workers_count": len(set(p.get("operaio_id") for p in presenze if p.get("operaio_id")))
+        })
+        
+        total_budget += budget
+        total_actual += actual_cost
+    
+    # Sort by over_budget first, then by variance
+    results.sort(key=lambda x: (-x["over_budget"], x["variance"]))
+    
+    return {
+        "month": month,
+        "summary": {
+            "total_budget": round(total_budget, 2),
+            "total_actual": round(total_actual, 2),
+            "total_variance": round(total_budget - total_actual, 2),
+            "cantieri_over_budget": sum(1 for r in results if r["over_budget"]),
+            "cantieri_count": len(results)
+        },
+        "cantieri": results
+    }
+
+@api_router.get("/report/monthly-payroll")
+async def get_monthly_payroll_report(
+    month: Optional[str] = None,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Monthly payroll report split by cantieri and administrative"""
+    if not month:
+        month = datetime.now(timezone.utc).strftime("%Y-%m")
+    
+    year, m = map(int, month.split("-"))
+    
+    # Get presenze for cantiere workers
+    presenze = await db.presenze.find(
+        {"date": {"$regex": f"^{month}"}},
+        {"_id": 0}
+    ).to_list(5000)
+    
+    # Get administrative salaries (monthly fixed)
+    admin_salaries = await db.employee_salaries.find(
+        {"salary_type": "monthly"},
+        {"_id": 0}
+    ).to_list(100)
+    
+    # Calculate cantieri costs
+    cantieri_costs = {}
+    for p in presenze:
+        cid = p.get("cantiere_id")
+        if cid not in cantieri_costs:
+            cantieri_costs[cid] = {
+                "name": p.get("cantiere_name"),
+                "total_hours": 0,
+                "regular_cost": 0,
+                "overtime_cost": 0,
+                "total_cost": 0,
+                "workers": set()
+            }
+        cantieri_costs[cid]["total_hours"] += p.get("hours_worked", 0)
+        cantieri_costs[cid]["regular_cost"] += p.get("labor_cost", 0)
+        cantieri_costs[cid]["overtime_cost"] += p.get("overtime_cost", 0)
+        cantieri_costs[cid]["total_cost"] += p.get("total_cost", 0)
+        if p.get("operaio_id"):
+            cantieri_costs[cid]["workers"].add(p.get("operaio_id"))
+    
+    # Convert sets to counts and round values
+    cantieri_list = []
+    for cid, data in cantieri_costs.items():
+        cantieri_list.append({
+            "cantiere_id": cid,
+            "cantiere_name": data["name"],
+            "total_hours": round(data["total_hours"], 2),
+            "regular_cost": round(data["regular_cost"], 2),
+            "overtime_cost": round(data["overtime_cost"], 2),
+            "total_cost": round(data["total_cost"], 2),
+            "worker_count": len(data["workers"])
+        })
+    
+    # Calculate admin costs
+    admin_total = 0
+    admin_details = []
+    for sal in admin_salaries:
+        user_info = await db.users.find_one({"id": sal["user_id"]}, {"_id": 0})
+        if user_info:
+            admin_total += sal.get("monthly_salary", 0)
+            admin_details.append({
+                "user_id": sal["user_id"],
+                "user_name": user_info.get("full_name"),
+                "monthly_salary": sal.get("monthly_salary", 0),
+                "currency": sal.get("currency", "EUR")
+            })
+    
+    cantieri_total = sum(c["total_cost"] for c in cantieri_list)
+    
+    return {
+        "month": month,
+        "summary": {
+            "cantieri_total": round(cantieri_total, 2),
+            "admin_total": round(admin_total, 2),
+            "grand_total": round(cantieri_total + admin_total, 2)
+        },
+        "cantieri": sorted(cantieri_list, key=lambda x: -x["total_cost"]),
+        "administrative": admin_details
     }
 
 # ============ EXPORT REPORT ============

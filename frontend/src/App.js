@@ -46,6 +46,8 @@ import EquipmentPage from "./pages/EquipmentPage";
 import EquipmentDetailPage from "./pages/EquipmentDetailPage";
 import PagatAdministrativePage from "./pages/PagatAdministrativePage";
 import ExchangeRatePage from "./pages/ExchangeRatePage";
+import AttendanceDashboardPage from "./pages/AttendanceDashboardPage";
+import LeaveManagementPage from "./pages/LeaveManagementPage";
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
   const { isAuthenticated, user, loading } = useAuth();
@@ -192,6 +194,18 @@ function AppRoutes() {
       <Route path="/checkin-map" element={
         <ProtectedRoute allowedRoles={['dirigente', 'supervisor']}>
           <CheckInMapPage />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/attendance-dashboard" element={
+        <ProtectedRoute allowedRoles={['dirigente', 'supervisor', 'finanze']}>
+          <AttendanceDashboardPage />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/leave-management" element={
+        <ProtectedRoute allowedRoles={['dirigente', 'supervisor', 'finanze', 'operaio']}>
+          <LeaveManagementPage />
         </ProtectedRoute>
       } />
       
