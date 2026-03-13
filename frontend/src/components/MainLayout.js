@@ -151,6 +151,10 @@ const MainLayout = ({ children }) => {
       operativItems.push({ to: '/certificates', icon: FileCheck, label: 'Certifikatat' });
     }
     
+    if (isDirigente || isSupervisor) {
+      operativItems.push({ to: '/vehicle-gps', icon: MapPin, label: 'GPS Automjetesh' });
+    }
+    
     if (isDirigente || isFinanze) {
       operativItems.push({ to: '/checkin-map', icon: MapPin, label: 'Harta GPS' });
       operativItems.push({ to: '/attendance-dashboard', icon: Users, label: 'Dashboard Presenze' });
@@ -183,6 +187,7 @@ const MainLayout = ({ children }) => {
       sistemItems.push({ to: '/ai-dashboard', icon: Brain, label: 'AI Dashboard' });
       sistemItems.push({ to: '/ai-advanced', icon: Zap, label: 'AI Avancuar' });
       sistemItems.push({ to: '/preventivi-smart', icon: Zap, label: 'Preventiva Inteligjente' });
+      sistemItems.push({ to: '/smart-notifications', icon: Bell, label: 'Njoftimet Inteligjente' });
     }
     
     if (isDirigente || isSupervisor) {

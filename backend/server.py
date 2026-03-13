@@ -16629,6 +16629,555 @@ async def get_predictive_alerts(user: dict = Depends(require_role("dirigente", "
     }
 
 
+# ============ VEHICLE GPS TRACKING ============
+
+class VehicleGPSUpdate(BaseModel):
+    latitude: float
+    longitude: float
+    speed: Optional[float] = None  # km/h
+    heading: Optional[float] = None  # degrees 0-360
+    accuracy: Optional[float] = None  # meters
+    altitude: Optional[float] = None
+    battery_level: Optional[int] = None
+    ignition_on: Optional[bool] = None
+
+class VehicleGPSResponse(BaseModel):
+    vehicle_id: str
+    targa: str
+    marka: str
+    modello: str
+    conducente_name: Optional[str] = None
+    latitude: float
+    longitude: float
+    speed: Optional[float] = None
+    heading: Optional[float] = None
+    last_update: str
+    status: str  # "moving", "stopped", "idle", "offline"
+    ignition_on: Optional[bool] = None
+
+@api_router.post("/vehicles/{vehicle_id}/gps")
+async def update_vehicle_gps(
+    vehicle_id: str, 
+    gps_data: VehicleGPSUpdate,
+    user: dict = Depends(get_current_user)
+):
+    """Update vehicle GPS position"""
+    
+    vehicle = await db.vehicles.find_one({"id": vehicle_id}, {"_id": 0})
+    if not vehicle:
+        raise HTTPException(status_code=404, detail="Automjeti nuk u gjet")
+    
+    now = datetime.now(timezone.utc)
+    
+    # Determine status based on speed
+    if gps_data.speed is not None:
+        if gps_data.speed > 5:
+            status = "moving"
+        elif gps_data.ignition_on:
+            status = "idle"
+        else:
+            status = "stopped"
+    else:
+        status = "unknown"
+    
+    # Store GPS record
+    gps_record = {
+        "id": str(uuid.uuid4()),
+        "vehicle_id": vehicle_id,
+        "latitude": gps_data.latitude,
+        "longitude": gps_data.longitude,
+        "speed": gps_data.speed,
+        "heading": gps_data.heading,
+        "accuracy": gps_data.accuracy,
+        "altitude": gps_data.altitude,
+        "battery_level": gps_data.battery_level,
+        "ignition_on": gps_data.ignition_on,
+        "status": status,
+        "updated_by": user["id"],
+        "timestamp": now.isoformat()
+    }
+    
+    await db.vehicle_gps_history.insert_one(gps_record)
+    
+    # Update vehicle's current location
+    await db.vehicles.update_one(
+        {"id": vehicle_id},
+        {"$set": {
+            "current_gps": {
+                "latitude": gps_data.latitude,
+                "longitude": gps_data.longitude,
+                "speed": gps_data.speed,
+                "heading": gps_data.heading,
+                "status": status,
+                "ignition_on": gps_data.ignition_on,
+                "last_update": now.isoformat()
+            }
+        }}
+    )
+    
+    # Check for alerts
+    # Alert if vehicle moves outside working hours (before 6AM or after 10PM)
+    hour = now.hour
+    if (hour < 6 or hour >= 22) and gps_data.speed and gps_data.speed > 10:
+        await create_smart_notification(
+            title="Lëvizje e Automjetit Jashtë Orarit",
+            message=f"Automjeti {vehicle.get('targa')} po lëviz me {gps_data.speed:.0f} km/h në orën {hour}:00",
+            notification_type="vehicle_alert",
+            priority="high",
+            entity_type="vehicle",
+            entity_id=vehicle_id,
+            roles=["dirigente"]
+        )
+    
+    return {"message": "GPS u përditësua", "status": status}
+
+
+@api_router.get("/vehicles/gps/all")
+async def get_all_vehicles_gps(user: dict = Depends(require_role("dirigente", "supervisor"))):
+    """Get current GPS position of all vehicles"""
+    
+    vehicles = await db.vehicles.find(
+        {"attivo": True},
+        {"_id": 0, "id": 1, "targa": 1, "marka": 1, "modello": 1, "conducente_id": 1, "current_gps": 1}
+    ).to_list(100)
+    
+    # Get driver names
+    driver_ids = [v.get("conducente_id") for v in vehicles if v.get("conducente_id")]
+    drivers = {}
+    if driver_ids:
+        driver_docs = await db.users.find({"id": {"$in": driver_ids}}, {"_id": 0, "id": 1, "full_name": 1}).to_list(100)
+        drivers = {d["id"]: d["full_name"] for d in driver_docs}
+    
+    now = datetime.now(timezone.utc)
+    result = []
+    
+    for v in vehicles:
+        gps = v.get("current_gps", {})
+        
+        # Determine if offline (no update in last 10 minutes)
+        last_update = gps.get("last_update")
+        status = gps.get("status", "offline")
+        if last_update:
+            try:
+                last_dt = datetime.fromisoformat(last_update.replace("Z", "+00:00"))
+                if (now - last_dt).total_seconds() > 600:  # 10 minutes
+                    status = "offline"
+            except:
+                status = "offline"
+        else:
+            status = "offline"
+        
+        result.append({
+            "vehicle_id": v["id"],
+            "targa": v.get("targa"),
+            "marka": v.get("marka"),
+            "modello": v.get("modello"),
+            "conducente_name": drivers.get(v.get("conducente_id")),
+            "latitude": gps.get("latitude"),
+            "longitude": gps.get("longitude"),
+            "speed": gps.get("speed"),
+            "heading": gps.get("heading"),
+            "last_update": last_update,
+            "status": status,
+            "ignition_on": gps.get("ignition_on")
+        })
+    
+    return result
+
+
+@api_router.get("/vehicles/{vehicle_id}/gps/history")
+async def get_vehicle_gps_history(
+    vehicle_id: str,
+    date: Optional[str] = None,
+    hours: int = 24,
+    user: dict = Depends(require_role("dirigente", "supervisor"))
+):
+    """Get GPS history for a vehicle"""
+    
+    vehicle = await db.vehicles.find_one({"id": vehicle_id}, {"_id": 0})
+    if not vehicle:
+        raise HTTPException(status_code=404, detail="Automjeti nuk u gjet")
+    
+    # Build query
+    if date:
+        start = datetime.fromisoformat(date)
+        end = start + timedelta(days=1)
+    else:
+        end = datetime.now(timezone.utc)
+        start = end - timedelta(hours=hours)
+    
+    history = await db.vehicle_gps_history.find(
+        {
+            "vehicle_id": vehicle_id,
+            "timestamp": {"$gte": start.isoformat(), "$lte": end.isoformat()}
+        },
+        {"_id": 0}
+    ).sort("timestamp", 1).to_list(1000)
+    
+    # Calculate trip statistics
+    total_distance = 0
+    total_moving_time = 0
+    max_speed = 0
+    
+    prev_point = None
+    for point in history:
+        if point.get("speed"):
+            max_speed = max(max_speed, point["speed"])
+        
+        if prev_point and point.get("latitude") and prev_point.get("latitude"):
+            # Simple distance calculation (haversine would be better)
+            lat_diff = abs(point["latitude"] - prev_point["latitude"])
+            lon_diff = abs(point["longitude"] - prev_point["longitude"])
+            # Rough km estimate (1 degree ≈ 111 km)
+            dist = ((lat_diff ** 2 + lon_diff ** 2) ** 0.5) * 111
+            total_distance += dist
+            
+            if point.get("status") == "moving":
+                # Estimate time between points (assuming 1 minute intervals)
+                total_moving_time += 1
+        
+        prev_point = point
+    
+    return {
+        "vehicle": {
+            "id": vehicle["id"],
+            "targa": vehicle.get("targa"),
+            "marka": vehicle.get("marka"),
+            "modello": vehicle.get("modello")
+        },
+        "period": {"start": start.isoformat(), "end": end.isoformat()},
+        "statistics": {
+            "total_points": len(history),
+            "total_distance_km": round(total_distance, 2),
+            "total_moving_minutes": total_moving_time,
+            "max_speed_kmh": round(max_speed, 1)
+        },
+        "history": history
+    }
+
+
+@api_router.get("/vehicles/gps/trips/today")
+async def get_today_vehicle_trips(user: dict = Depends(require_role("dirigente", "supervisor"))):
+    """Get summary of today's vehicle trips"""
+    
+    today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    
+    # Get all GPS records for today
+    records = await db.vehicle_gps_history.find(
+        {"timestamp": {"$gte": today.isoformat()}},
+        {"_id": 0}
+    ).to_list(10000)
+    
+    # Group by vehicle
+    by_vehicle = {}
+    for r in records:
+        vid = r.get("vehicle_id")
+        if vid not in by_vehicle:
+            by_vehicle[vid] = []
+        by_vehicle[vid].append(r)
+    
+    # Get vehicle info
+    vehicle_ids = list(by_vehicle.keys())
+    vehicles = await db.vehicles.find(
+        {"id": {"$in": vehicle_ids}},
+        {"_id": 0, "id": 1, "targa": 1, "marka": 1, "modello": 1}
+    ).to_list(100)
+    vehicle_map = {v["id"]: v for v in vehicles}
+    
+    trips = []
+    for vid, points in by_vehicle.items():
+        vehicle = vehicle_map.get(vid, {})
+        
+        # Calculate stats
+        max_speed = max((p.get("speed", 0) or 0 for p in points), default=0)
+        moving_points = len([p for p in points if p.get("status") == "moving"])
+        first_point = points[0] if points else None
+        last_point = points[-1] if points else None
+        
+        trips.append({
+            "vehicle_id": vid,
+            "targa": vehicle.get("targa"),
+            "marka": vehicle.get("marka"),
+            "total_points": len(points),
+            "moving_points": moving_points,
+            "max_speed": round(max_speed, 1),
+            "first_location": {
+                "lat": first_point.get("latitude"),
+                "lng": first_point.get("longitude"),
+                "time": first_point.get("timestamp")
+            } if first_point else None,
+            "last_location": {
+                "lat": last_point.get("latitude"),
+                "lng": last_point.get("longitude"),
+                "time": last_point.get("timestamp")
+            } if last_point else None
+        })
+    
+    return {
+        "date": today.strftime("%Y-%m-%d"),
+        "total_vehicles_tracked": len(trips),
+        "trips": trips
+    }
+
+
+# ============ SMART NOTIFICATIONS SYSTEM ============
+
+async def create_smart_notification(
+    title: str,
+    message: str,
+    notification_type: str,
+    priority: str = "medium",  # low, medium, high, critical
+    entity_type: Optional[str] = None,
+    entity_id: Optional[str] = None,
+    user_ids: Optional[List[str]] = None,
+    roles: Optional[List[str]] = None,
+    send_push: bool = True
+):
+    """Create a smart notification and optionally send push"""
+    
+    notification_id = str(uuid.uuid4())
+    now = datetime.now(timezone.utc)
+    
+    notification = {
+        "id": notification_id,
+        "title": title,
+        "message": message,
+        "type": notification_type,
+        "priority": priority,
+        "entity_type": entity_type,
+        "entity_id": entity_id,
+        "user_ids": user_ids,
+        "roles": roles,
+        "read": False,
+        "read_by": [],
+        "created_at": now.isoformat()
+    }
+    
+    await db.smart_notifications.insert_one(notification)
+    
+    # Send push notifications
+    if send_push and (user_ids or roles):
+        target_users = []
+        
+        if user_ids:
+            target_users.extend(user_ids)
+        
+        if roles:
+            role_users = await db.users.find(
+                {"ruolo": {"$in": roles}, "active": True},
+                {"_id": 0, "id": 1}
+            ).to_list(100)
+            target_users.extend([u["id"] for u in role_users])
+        
+        # Remove duplicates
+        target_users = list(set(target_users))
+        
+        for user_id in target_users:
+            try:
+                await send_push_to_user(user_id, title, message)
+            except Exception as e:
+                logger.warning(f"Failed to send push to {user_id}: {e}")
+    
+    return notification_id
+
+
+@api_router.get("/smart-notifications")
+async def get_smart_notifications(
+    unread_only: bool = False,
+    notification_type: Optional[str] = None,
+    limit: int = 50,
+    user: dict = Depends(get_current_user)
+):
+    """Get smart notifications for current user"""
+    
+    query = {
+        "$or": [
+            {"user_ids": user["id"]},
+            {"roles": user.get("ruolo")}
+        ]
+    }
+    
+    if unread_only:
+        query["read_by"] = {"$ne": user["id"]}
+    
+    if notification_type:
+        query["type"] = notification_type
+    
+    notifications = await db.smart_notifications.find(
+        query,
+        {"_id": 0}
+    ).sort("created_at", -1).limit(limit).to_list(limit)
+    
+    # Add read status for current user
+    for n in notifications:
+        n["is_read"] = user["id"] in n.get("read_by", [])
+    
+    return notifications
+
+
+@api_router.put("/smart-notifications/{notification_id}/read")
+async def mark_smart_notification_read(notification_id: str, user: dict = Depends(get_current_user)):
+    """Mark a smart notification as read"""
+    
+    await db.smart_notifications.update_one(
+        {"id": notification_id},
+        {"$addToSet": {"read_by": user["id"]}}
+    )
+    return {"message": "Njoftimi u shënua si i lexuar"}
+
+
+@api_router.get("/smart-notifications/summary")
+async def get_notifications_summary(user: dict = Depends(get_current_user)):
+    """Get summary of notifications for current user"""
+    
+    query = {
+        "$or": [
+            {"user_ids": user["id"]},
+            {"roles": user.get("ruolo")}
+        ]
+    }
+    
+    all_notifs = await db.smart_notifications.find(query, {"_id": 0, "read_by": 1, "priority": 1, "type": 1}).to_list(500)
+    
+    unread = [n for n in all_notifs if user["id"] not in n.get("read_by", [])]
+    
+    by_priority = {
+        "critical": len([n for n in unread if n.get("priority") == "critical"]),
+        "high": len([n for n in unread if n.get("priority") == "high"]),
+        "medium": len([n for n in unread if n.get("priority") == "medium"]),
+        "low": len([n for n in unread if n.get("priority") == "low"])
+    }
+    
+    by_type = {}
+    for n in unread:
+        t = n.get("type", "other")
+        by_type[t] = by_type.get(t, 0) + 1
+    
+    return {
+        "total_unread": len(unread),
+        "by_priority": by_priority,
+        "by_type": by_type
+    }
+
+
+# ============ SCHEDULED SMART ALERTS ============
+
+async def check_and_create_smart_alerts():
+    """Check for conditions and create smart alerts"""
+    
+    today = datetime.now(timezone.utc)
+    today_str = today.strftime("%Y-%m-%d")
+    
+    # 1. Certificate expiry alerts
+    deadline_7 = (today + timedelta(days=7)).strftime("%Y-%m-%d")
+    expiring_certs = await db.certificates.find(
+        {"status": "active", "expiry_date": {"$lte": deadline_7}},
+        {"_id": 0}
+    ).to_list(100)
+    
+    for cert in expiring_certs:
+        try:
+            days_left = (datetime.fromisoformat(cert["expiry_date"].replace("Z", "+00:00")).date() - today.date()).days
+            if days_left <= 0:
+                priority = "critical"
+                title = f"CERTIFIKATË E SKADUAR: {cert.get('entity_name')}"
+            elif days_left <= 3:
+                priority = "critical"
+                title = f"Certifikatë skadon për {days_left} ditë"
+            else:
+                priority = "high"
+                title = f"Certifikatë skadon për {days_left} ditë"
+            
+            # Check if alert already sent today
+            existing = await db.smart_notifications.find_one({
+                "entity_id": cert.get("id"),
+                "type": "certificate_expiry",
+                "created_at": {"$regex": f"^{today_str}"}
+            })
+            
+            if not existing:
+                await create_smart_notification(
+                    title=title,
+                    message=f"{cert.get('certificate_type')} për {cert.get('entity_name')} skadon më {cert.get('expiry_date')}",
+                    notification_type="certificate_expiry",
+                    priority=priority,
+                    entity_type="certificate",
+                    entity_id=cert.get("id"),
+                    roles=["dirigente", "finanze"]
+                )
+        except Exception as e:
+            logger.error(f"Error creating cert alert: {e}")
+    
+    # 2. Vehicle maintenance alerts
+    vehicles = await db.vehicles.find({"attivo": True}, {"_id": 0}).to_list(100)
+    for v in vehicles:
+        # Check tagliando
+        tagliando = v.get("tagliando") or {}
+        if tagliando and tagliando.get("prossima_data"):
+            try:
+                next_date = datetime.fromisoformat(tagliando["prossima_data"]).date()
+                days_left = (next_date - today.date()).days
+                if 0 <= days_left <= 14:
+                    existing = await db.smart_notifications.find_one({
+                        "entity_id": v.get("id"),
+                        "type": "vehicle_maintenance",
+                        "created_at": {"$regex": f"^{today_str}"}
+                    })
+                    if not existing:
+                        await create_smart_notification(
+                            title=f"Mirëmbajtje e Automjetit: {v.get('targa')}",
+                            message=f"Tagliandi i radhës për {days_left} ditë",
+                            notification_type="vehicle_maintenance",
+                            priority="medium" if days_left > 7 else "high",
+                            entity_type="vehicle",
+                            entity_id=v.get("id"),
+                            roles=["dirigente"]
+                        )
+            except:
+                pass
+    
+    # 3. Budget overrun alerts
+    cantieri = await db.cantieri.find({"status": "in_corso"}, {"_id": 0}).to_list(100)
+    for c in cantieri:
+        budget = c.get("budget") or 0
+        actual = c.get("actual_cost") or 0
+        if budget > 0 and actual > budget * 0.9:
+            pct = (actual / budget - 1) * 100 if actual > budget else (actual / budget) * 100
+            
+            existing = await db.smart_notifications.find_one({
+                "entity_id": c.get("id"),
+                "type": "budget_alert",
+                "created_at": {"$regex": f"^{today_str}"}
+            })
+            
+            if not existing:
+                if actual > budget:
+                    title = f"BUXHET I TEJKALUAR: {c.get('name')}"
+                    priority = "critical"
+                else:
+                    title = f"Paralajmërim Buxheti: {c.get('name')}"
+                    priority = "high"
+                
+                await create_smart_notification(
+                    title=title,
+                    message=f"Kostoja aktuale €{actual:,.0f} / Buxheti €{budget:,.0f} ({pct:.0f}%)",
+                    notification_type="budget_alert",
+                    priority=priority,
+                    entity_type="cantiere",
+                    entity_id=c.get("id"),
+                    roles=["dirigente", "finanze"]
+                )
+    
+    return {"alerts_checked": True}
+
+
+@api_router.post("/smart-alerts/check")
+async def trigger_smart_alerts_check(user: dict = Depends(require_role("dirigente"))):
+    """Manually trigger smart alerts check"""
+    result = await check_and_create_smart_alerts()
+    return result
+
+
 # ============ MAIN ============
 
 app.include_router(api_router)

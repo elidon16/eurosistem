@@ -53,6 +53,8 @@ import AIAdvancedPage from "./pages/AIAdvancedPage";
 import PreventiviSmartPage from "./pages/PreventiviSmartPage";
 import AIDashboardPage from "./pages/AIDashboardPage";
 import CertificatesPage from "./pages/CertificatesPage";
+import VehicleGPSPage from "./pages/VehicleGPSPage";
+import SmartNotificationsPage from "./pages/SmartNotificationsPage";
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
   const { isAuthenticated, user, loading } = useAuth();
@@ -235,6 +237,18 @@ function AppRoutes() {
       <Route path="/certificates" element={
         <ProtectedRoute allowedRoles={['dirigente', 'finanze', 'supervisor']}>
           <CertificatesPage />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/vehicle-gps" element={
+        <ProtectedRoute allowedRoles={['dirigente', 'supervisor']}>
+          <VehicleGPSPage />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/smart-notifications" element={
+        <ProtectedRoute allowedRoles={['dirigente', 'finanze', 'supervisor']}>
+          <SmartNotificationsPage />
         </ProtectedRoute>
       } />
       
