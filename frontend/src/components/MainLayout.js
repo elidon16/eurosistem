@@ -179,6 +179,7 @@ const MainLayout = ({ children }) => {
     if (isDirigente || isFinanze) {
       sistemItems.push({ to: '/ai-assistant', icon: Bot, label: 'Asistenti IA' });
       sistemItems.push({ to: '/ai-advanced', icon: Zap, label: 'AI Avancuar' });
+      sistemItems.push({ to: '/preventivi-smart', icon: Zap, label: 'Preventiva Inteligjente' });
     }
     
     if (isDirigente || isSupervisor) {

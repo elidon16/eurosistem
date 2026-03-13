@@ -50,6 +50,7 @@ import AttendanceDashboardPage from "./pages/AttendanceDashboardPage";
 import LeaveManagementPage from "./pages/LeaveManagementPage";
 import AIReportsPage from "./pages/AIReportsPage";
 import AIAdvancedPage from "./pages/AIAdvancedPage";
+import PreventiviSmartPage from "./pages/PreventiviSmartPage";
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
   const { isAuthenticated, user, loading } = useAuth();
@@ -214,6 +215,12 @@ function AppRoutes() {
       <Route path="/ai-advanced" element={
         <ProtectedRoute allowedRoles={['dirigente', 'finanze', 'supervisor']}>
           <AIAdvancedPage />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/preventivi-smart" element={
+        <ProtectedRoute allowedRoles={['dirigente', 'finanze']}>
+          <PreventiviSmartPage />
         </ProtectedRoute>
       } />
       

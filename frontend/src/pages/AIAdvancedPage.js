@@ -11,7 +11,7 @@ import { Badge } from '../components/ui/badge';
 import { 
   Mic, MicOff, Image, FileText, Sparkles, Loader2, Upload,
   Camera, Eye, Calculator, AlertTriangle, CheckCircle, 
-  Volume2, StopCircle, Trash2, Download, RefreshCw
+  Volume2, StopCircle, Trash2, Download, RefreshCw, Brain, History
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTheme } from '../contexts/ThemeContext';
@@ -49,6 +49,7 @@ const AIAdvancedPage = () => {
   });
   const [preventivoLoading, setPreventivoLoading] = useState(false);
   const [preventivoResult, setPreventivoResult] = useState(null);
+  const [useSmartMode, setUseSmartMode] = useState(true); // NEW: Smart mode toggle
 
   // ========== VOICE COMMANDS ==========
   
@@ -204,12 +205,15 @@ const AIAdvancedPage = () => {
           : null
       };
       
-      const res = await axios.post(`${API}/ai/auto-preventivo`, payload, {
+      // Use smart endpoint if enabled
+      const endpoint = useSmartMode ? `${API}/ai/auto-preventivo-smart` : `${API}/ai/auto-preventivo`;
+      
+      const res = await axios.post(endpoint, payload, {
         headers: { Authorization: `Bearer ${token}` }
       });
       
       setPreventivoResult(res.data);
-      toast.success('Preventivi u gjenerua!');
+      toast.success(useSmartMode ? 'Preventivi inteligjent u gjenerua!' : 'Preventivi u gjenerua!');
     } catch (err) {
       console.error('Preventivo error:', err);
       toast.error('Gabim në gjenerimin e preventivit');
@@ -678,6 +682,33 @@ const AIAdvancedPage = () => {
                   />
                 </div>
 
+                {/* Smart Mode Toggle */}
+                <div 
+                  className={`p-3 rounded-lg cursor-pointer transition-all ${
+                    useSmartMode 
+                      ? 'bg-purple-100 dark:bg-purple-900/30 border-2 border-purple-400' 
+                      : 'bg-slate-50 dark:bg-slate-800 border-2 border-transparent'
+                  }`}
+                  onClick={() => setUseSmartMode(!useSmartMode)}
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Brain className={`w-5 h-5 ${useSmartMode ? 'text-purple-600' : 'text-slate-400'}`} />
+                      <div>
+                        <p className={`font-medium text-sm ${useSmartMode ? 'text-purple-700 dark:text-purple-400' : 'text-slate-600'}`}>
+                          Modaliteti Inteligjent
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          Përdor çmimet historike nga projektet e konfirmuara
+                        </p>
+                      </div>
+                    </div>
+                    <div className={`w-10 h-6 rounded-full transition-colors ${useSmartMode ? 'bg-purple-500' : 'bg-slate-300'}`}>
+                      <div className={`w-5 h-5 bg-white rounded-full shadow transition-transform mt-0.5 ${useSmartMode ? 'translate-x-4.5 ml-4' : 'ml-0.5'}`} />
+                    </div>
+                  </div>
+                </div>
+
                 {/* Actions */}
                 <div className="flex gap-2 pt-2">
                   <Button 
@@ -805,6 +836,14 @@ const AIAdvancedPage = () => {
                         Ruaj si Preventiv
                       </Button>
                     </div>
+                    <Button 
+                      variant="ghost" 
+                      className="w-full mt-2 text-purple-600"
+                      onClick={() => window.location.href = '/preventivi-smart'}
+                    >
+                      <History className="w-4 h-4 mr-2" />
+                      Shiko Storikun & Konfirmo Preventivat
+                    </Button>
                   </div>
                 ) : (
                   <div className="flex flex-col items-center justify-center h-80 text-slate-400">

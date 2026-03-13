@@ -268,6 +268,32 @@ Applicazione PWA per la gestione di cantieri di un'impresa di installazioni elet
 - ✅ **Menu**: Voce "AI Avancuar" aggiunta in sezione "Sistemi"
 - ✅ **Test**: 100% backend (13/13), 100% frontend UI
 
+### Sistema di Apprendimento Preventivi - COMPLETATO (13/03/2026)
+- ✅ **Sistema di Conferma Preventivi**:
+  - Endpoint `POST /api/ai/preventivo/confirm/{id}` - conferma con costi reali
+  - Calcolo automatico accuracy % tra preventivo e costo reale
+  - Estrazione e memorizzazione prezzi materiali per apprendimento
+  - Memorizzazione tariffe orarie medie per tipo progetto
+- ✅ **Database Prezzi Storici**:
+  - Collection `price_history` per prezzi materiali verificati
+  - Collection `labor_rates_history` per tariffe manodopera
+  - Endpoint `GET /api/ai/price-history` per consultare prezzi
+- ✅ **Statistiche Accuratezza**:
+  - Endpoint `GET /api/ai/preventivi-accuracy` per stats globali
+  - Breakdown per tipo progetto (residential/commercial/industrial)
+  - Trend di miglioramento nel tempo
+- ✅ **Preventivo Intelligente (Smart Mode)**:
+  - Endpoint `POST /api/ai/auto-preventivo-smart`
+  - Usa prezzi storici verificati per stime più accurate
+  - Calcola tariffa oraria media dai progetti precedenti
+  - Toggle "Modaliteti Inteligjent" nella UI
+- ✅ **Frontend**: Nuova pagina `/preventivi-smart`
+  - Tab "Storiku": Lista preventivi con stato (draft/confirmed)
+  - Tab "Saktësia": Grafici accuratezza per tipo progetto
+  - Tab "Çmimet e Mësuara": Tabella prezzi storici
+  - Dialog conferma con calcolo accuracy in tempo reale
+- ✅ **Menu**: Voce "Preventiva Inteligjente" in sezione "Sistemi"
+
 ---
 
 ## Credenziali Test
@@ -305,7 +331,7 @@ Applicazione PWA per la gestione di cantieri di un'impresa di installazioni elet
 ## Note Tecniche
 
 ### Database
-- Collection: users, cantieri, vehicles, equipment, paghe, fattura_blerje, fixed_costs, alerts, spese_amministrative, exchange_rates, ai_chat_history, ai_voice_history, ai_image_analysis, ai_preventivi
+- Collection: users, cantieri, vehicles, equipment, paghe, fattura_blerje, fixed_costs, alerts, spese_amministrative, exchange_rates, ai_chat_history, ai_voice_history, ai_image_analysis, ai_preventivi, price_history, labor_rates_history
 - Password field: `password_hash` (bcrypt)
 - DB_NAME: `test_database`
 

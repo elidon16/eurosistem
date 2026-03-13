@@ -15693,6 +15693,405 @@ async def get_ai_preventivi_history(user: dict = Depends(require_role("dirigente
     return preventivi
 
 
+# ============ AI PREVENTIVI - LEARNING SYSTEM ============
+
+class ConfirmPreventivoRequest(BaseModel):
+    preventivo_id: str
+    actual_items: List[dict]  # Items with actual costs
+    actual_total: float
+    actual_days: int
+    project_completed: bool = False
+    notes: Optional[str] = None
+    cantiere_id: Optional[str] = None
+
+class PriceHistoryEntry(BaseModel):
+    material_name: str
+    unit: str
+    price: float
+    project_type: str
+    date: str
+    source: str  # "confirmed_preventivo" or "manual"
+
+@api_router.post("/ai/preventivo/confirm/{preventivo_id}")
+async def confirm_preventivo_with_actuals(
+    preventivo_id: str,
+    request: ConfirmPreventivoRequest,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Confirm a preventivo with actual costs to improve future estimates"""
+    
+    # Find the original preventivo
+    preventivo = await db.ai_preventivi.find_one({"id": preventivo_id}, {"_id": 0})
+    if not preventivo:
+        raise HTTPException(status_code=404, detail="Preventivi nuk u gjet")
+    
+    # Calculate accuracy metrics
+    original_total = preventivo.get("total", 0)
+    accuracy_pct = (1 - abs(request.actual_total - original_total) / original_total * 100) if original_total > 0 else 0
+    
+    # Update preventivo with actuals
+    update_data = {
+        "status": "confirmed",
+        "actual_total": request.actual_total,
+        "actual_days": request.actual_days,
+        "actual_items": request.actual_items,
+        "accuracy_pct": round(accuracy_pct, 1),
+        "project_completed": request.project_completed,
+        "confirmed_at": datetime.now(timezone.utc).isoformat(),
+        "confirmed_by": user["id"],
+        "cantiere_id": request.cantiere_id,
+        "confirmation_notes": request.notes
+    }
+    
+    await db.ai_preventivi.update_one(
+        {"id": preventivo_id},
+        {"$set": update_data}
+    )
+    
+    # Extract and store price history for learning
+    project_type = preventivo.get("project_type", "residential")
+    for item in request.actual_items:
+        if item.get("category") == "materiale" and item.get("unit_price", 0) > 0:
+            price_record = {
+                "id": str(uuid.uuid4()),
+                "material_name": item.get("description", "").lower().strip(),
+                "unit": item.get("unit", "copë"),
+                "price": item.get("unit_price", 0),
+                "quantity_used": item.get("quantity", 0),
+                "project_type": project_type,
+                "date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+                "source": "confirmed_preventivo",
+                "preventivo_id": preventivo_id,
+                "created_at": datetime.now(timezone.utc).isoformat()
+            }
+            await db.price_history.insert_one(price_record)
+    
+    # Store labor rates if available
+    labor_items = [i for i in request.actual_items if i.get("category") == "punë"]
+    if labor_items:
+        total_labor_cost = sum(i.get("total_price", 0) for i in labor_items)
+        total_labor_hours = sum(i.get("quantity", 0) for i in labor_items if "orë" in i.get("unit", ""))
+        if total_labor_hours > 0:
+            avg_labor_rate = total_labor_cost / total_labor_hours
+            labor_record = {
+                "id": str(uuid.uuid4()),
+                "type": "labor_rate",
+                "avg_rate": avg_labor_rate,
+                "project_type": project_type,
+                "area_sqm": preventivo.get("data", {}).get("area_sqm"),
+                "date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+                "preventivo_id": preventivo_id,
+                "created_at": datetime.now(timezone.utc).isoformat()
+            }
+            await db.labor_rates_history.insert_one(labor_record)
+    
+    return {
+        "message": "Preventivi u konfirmua me sukses",
+        "preventivo_id": preventivo_id,
+        "accuracy_pct": round(accuracy_pct, 1),
+        "price_records_created": len([i for i in request.actual_items if i.get("category") == "materiale"])
+    }
+
+
+@api_router.get("/ai/price-history")
+async def get_price_history(
+    material_name: Optional[str] = None,
+    project_type: Optional[str] = None,
+    user: dict = Depends(require_role("dirigente", "finanze"))
+):
+    """Get historical prices for materials"""
+    query = {}
+    if material_name:
+        query["material_name"] = {"$regex": material_name.lower(), "$options": "i"}
+    if project_type:
+        query["project_type"] = project_type
+    
+    prices = await db.price_history.find(query, {"_id": 0}).sort("date", -1).limit(100).to_list(100)
+    
+    # Calculate averages by material
+    material_avgs = {}
+    for p in prices:
+        name = p.get("material_name", "")
+        if name not in material_avgs:
+            material_avgs[name] = {"prices": [], "unit": p.get("unit", "")}
+        material_avgs[name]["prices"].append(p.get("price", 0))
+    
+    averages = [
+        {
+            "material_name": name,
+            "unit": data["unit"],
+            "avg_price": round(sum(data["prices"]) / len(data["prices"]), 2),
+            "min_price": min(data["prices"]),
+            "max_price": max(data["prices"]),
+            "sample_count": len(data["prices"])
+        }
+        for name, data in material_avgs.items()
+    ]
+    
+    return {
+        "history": prices,
+        "averages": sorted(averages, key=lambda x: -x["sample_count"])
+    }
+
+
+@api_router.get("/ai/preventivi-accuracy")
+async def get_preventivi_accuracy_stats(user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Get accuracy statistics for AI preventivi"""
+    
+    confirmed = await db.ai_preventivi.find(
+        {"status": "confirmed"},
+        {"_id": 0}
+    ).to_list(500)
+    
+    if not confirmed:
+        return {
+            "total_confirmed": 0,
+            "avg_accuracy": 0,
+            "by_project_type": {},
+            "improvement_trend": []
+        }
+    
+    # Calculate overall stats
+    accuracies = [p.get("accuracy_pct", 0) for p in confirmed if p.get("accuracy_pct")]
+    avg_accuracy = sum(accuracies) / len(accuracies) if accuracies else 0
+    
+    # Group by project type
+    by_type = {}
+    for p in confirmed:
+        ptype = p.get("data", {}).get("project_type", "unknown")
+        if ptype not in by_type:
+            by_type[ptype] = {"count": 0, "accuracies": [], "total_value": 0}
+        by_type[ptype]["count"] += 1
+        if p.get("accuracy_pct"):
+            by_type[ptype]["accuracies"].append(p.get("accuracy_pct"))
+        by_type[ptype]["total_value"] += p.get("actual_total", 0)
+    
+    by_type_stats = {
+        k: {
+            "count": v["count"],
+            "avg_accuracy": round(sum(v["accuracies"]) / len(v["accuracies"]), 1) if v["accuracies"] else 0,
+            "total_value": round(v["total_value"], 2)
+        }
+        for k, v in by_type.items()
+    }
+    
+    # Calculate improvement trend (last 10 confirmed)
+    recent = sorted(confirmed, key=lambda x: x.get("confirmed_at", ""), reverse=True)[:10]
+    trend = [
+        {
+            "date": p.get("confirmed_at", "")[:10],
+            "accuracy": p.get("accuracy_pct", 0),
+            "type": p.get("data", {}).get("project_type", "unknown")
+        }
+        for p in recent if p.get("accuracy_pct")
+    ]
+    
+    return {
+        "total_confirmed": len(confirmed),
+        "avg_accuracy": round(avg_accuracy, 1),
+        "by_project_type": by_type_stats,
+        "improvement_trend": list(reversed(trend)),
+        "total_value_confirmed": round(sum(p.get("actual_total", 0) for p in confirmed), 2)
+    }
+
+
+@api_router.post("/ai/auto-preventivo-smart", response_model=AutoPreventivoResponse)
+async def ai_generate_smart_preventivo(request: AutoPreventivoRequest, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Generate preventivo using historical data for improved accuracy"""
+    
+    try:
+        # Get standard pricing from database
+        products = await db.prodotti.find({}, {"_id": 0}).to_list(500)
+        
+        # Get historical prices for this project type
+        historical_prices = await db.price_history.find(
+            {"project_type": request.project_type},
+            {"_id": 0}
+        ).sort("date", -1).limit(200).to_list(200)
+        
+        # Get historical labor rates
+        labor_rates = await db.labor_rates_history.find(
+            {"project_type": request.project_type},
+            {"_id": 0}
+        ).sort("date", -1).limit(50).to_list(50)
+        
+        # Calculate average prices by material
+        price_avgs = {}
+        for p in historical_prices:
+            name = p.get("material_name", "")
+            if name not in price_avgs:
+                price_avgs[name] = []
+            price_avgs[name].append(p.get("price", 0))
+        
+        historical_pricing_context = "ÇMIMET HISTORIKE TË VERIFIKUARA (nga projekte të mëparshme):\n"
+        for name, prices in sorted(price_avgs.items(), key=lambda x: -len(x[1]))[:30]:
+            avg = sum(prices) / len(prices)
+            historical_pricing_context += f"- {name}: €{avg:.2f} (bazuar në {len(prices)} projekte)\n"
+        
+        # Calculate average labor rate
+        avg_labor_rate = 30  # default
+        if labor_rates:
+            rates = [r.get("avg_rate", 30) for r in labor_rates]
+            avg_labor_rate = sum(rates) / len(rates)
+        
+        # Build pricing context from products
+        pricing_context = "ÇMIMET STANDARDE TË MATERIALEVE:\n"
+        for p in products[:50]:
+            pricing_context += f"- {p.get('name', 'N/A')}: €{p.get('prezzo_vendita', 0):.2f}/{p.get('unita', 'copë')}\n"
+        
+        # Get accuracy stats
+        accuracy_stats = await db.ai_preventivi.find(
+            {"status": "confirmed", "data.project_type": request.project_type},
+            {"_id": 0, "accuracy_pct": 1}
+        ).to_list(100)
+        
+        avg_accuracy = 0
+        if accuracy_stats:
+            accs = [a.get("accuracy_pct", 0) for a in accuracy_stats if a.get("accuracy_pct")]
+            avg_accuracy = sum(accs) / len(accs) if accs else 0
+        
+        # Build enhanced estimate prompt
+        estimate_prompt = f"""
+KËRKO PREVENTIV INTELIGJENT PËR INSTALIM ELEKTRIK
+(Përdor të dhënat historike për saktësi më të lartë)
+
+DETAJET E PROJEKTIT:
+- Përshkrim: {request.project_description}
+- Tip: {request.project_type}
+- Sipërfaqe: {request.area_sqm or 'E panjohur'} m²
+- Dhoma: {request.rooms_count or 'E panjohur'}
+- Kërkesa speciale: {', '.join(request.special_requirements) if request.special_requirements else 'Asnjë'}
+- Buxhet limit: €{request.budget_limit or 'Pa limit'}
+
+{historical_pricing_context if historical_prices else ''}
+
+{pricing_context}
+
+ÇMIMET E PUNËS (bazuar në {len(labor_rates)} projekte të mëparshme):
+- Tarifa mesatare e verifikuar: €{avg_labor_rate:.2f}/orë
+- Elektricist i kualifikuar: €{avg_labor_rate:.0f}-{avg_labor_rate*1.2:.0f}/orë
+- Ndihmës elektricisti: €{avg_labor_rate*0.6:.0f}-{avg_labor_rate*0.8:.0f}/orë
+
+STATISTIKAT E SAKTËSISË:
+- Saktësia mesatare e preventivave për këtë tip projekti: {avg_accuracy:.1f}%
+- Numri i projekteve të referuara: {len(historical_prices)}
+
+UDHËZIME TË RËNDËSISHME:
+1. Përdor çmimet historike të verifikuara kur janë të disponueshme
+2. Jep vlerësime realiste bazuar në projektet e mëparshme
+3. Shto 10% rezervë për të papriturat
+
+Gjenero një preventiv të detajuar me:
+1. Lista e materialeve me sasi dhe çmime
+2. Orët e punës së nevojshme  
+3. Kohëzgjatja e parashikuar
+4. Rekomandime teknike
+
+Formatoni rezultatin si JSON me strukturën:
+{{
+  "project_summary": "Përmbledhje e shkurtër",
+  "items": [
+    {{"category": "materiale/punë", "description": "...", "quantity": X, "unit": "copë/m/orë", "unit_price": X.XX, "total_price": X.XX}}
+  ],
+  "subtotal_materials": X.XX,
+  "subtotal_labor": X.XX,
+  "total": X.XX,
+  "estimated_days": X,
+  "notes": "Shënime...",
+  "ai_recommendations": "Rekomandime..."
+}}
+"""
+        
+        chat = LlmChat(
+            api_key=os.environ.get("EMERGENT_LLM_KEY"),
+            session_id=f"smart_preventivo_{user['id']}_{datetime.now().strftime('%Y%m%d%H%M%S')}",
+            system_message="""Je ekspert i instalimeve elektrike me 20+ vjet përvojë. 
+Gjenero preventiva të sakta bazuar në të dhënat historike të verifikuara.
+Përdor çmime të tregut shqiptar/italian.
+Përgjigju VETËM me JSON valid, pa tekst shtesë."""
+        ).with_model("openai", "gpt-5.2")
+        
+        ai_response = await chat.send_message(UserMessage(text=estimate_prompt))
+        
+        # Parse JSON response
+        try:
+            json_str = ai_response.strip()
+            if json_str.startswith("```json"):
+                json_str = json_str[7:]
+            if json_str.startswith("```"):
+                json_str = json_str[3:]
+            if json_str.endswith("```"):
+                json_str = json_str[:-3]
+            
+            preventivo_data = json.loads(json_str.strip())
+        except json.JSONDecodeError as e:
+            logger.warning(f"Failed to parse AI JSON: {e}. Using fallback.")
+            base_cost = 50
+            area = request.area_sqm or 100
+            
+            preventivo_data = {
+                "project_summary": f"Preventiv inteligjent për {request.project_description}",
+                "items": [
+                    {"category": "materiale", "description": "Kabllo elektrik 3x2.5mm", "quantity": int(area * 3), "unit": "m", "unit_price": 1.5, "total_price": area * 3 * 1.5},
+                    {"category": "materiale", "description": "Prize dhe çelësa", "quantity": max(10, int(area / 5)), "unit": "copë", "unit_price": 8.0, "total_price": max(10, int(area / 5)) * 8},
+                    {"category": "materiale", "description": "Skeda elektrik", "quantity": 1, "unit": "copë", "unit_price": 150.0, "total_price": 150.0},
+                    {"category": "punë", "description": "Instalim elektrik", "quantity": int(area / 10), "unit": "orë", "unit_price": avg_labor_rate, "total_price": (area / 10) * avg_labor_rate},
+                ],
+                "subtotal_materials": area * 3 * 1.5 + max(10, int(area / 5)) * 8 + 150,
+                "subtotal_labor": (area / 10) * avg_labor_rate,
+                "total": area * base_cost,
+                "estimated_days": max(3, int(area / 30)),
+                "notes": "Preventiv i gjeneruar me të dhëna historike.",
+                "ai_recommendations": "Bazuar në projekte të ngjashme të konfirmuara."
+            }
+        
+        # Validate and structure response
+        items = []
+        for item in preventivo_data.get("items", []):
+            items.append(PreventivoItem(
+                category=item.get("category", "materiale"),
+                description=item.get("description", ""),
+                quantity=int(item.get("quantity", 1)),
+                unit=item.get("unit", "copë"),
+                unit_price=float(item.get("unit_price", 0)),
+                total_price=float(item.get("total_price", 0))
+            ))
+        
+        # Store smart preventivo
+        preventivo_record = {
+            "id": str(uuid.uuid4()),
+            "user_id": user["id"],
+            "project_description": request.project_description,
+            "project_type": request.project_type,
+            "data": preventivo_data,
+            "total": preventivo_data.get("total", 0),
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "status": "draft",
+            "smart_generated": True,
+            "historical_data_used": {
+                "price_records": len(historical_prices),
+                "labor_rate_records": len(labor_rates),
+                "avg_labor_rate": round(avg_labor_rate, 2)
+            }
+        }
+        await db.ai_preventivi.insert_one(preventivo_record)
+        
+        return AutoPreventivoResponse(
+            project_summary=preventivo_data.get("project_summary", "") + f" (Bazuar në {len(historical_prices)} çmime historike)",
+            items=items,
+            subtotal_materials=float(preventivo_data.get("subtotal_materials", 0)),
+            subtotal_labor=float(preventivo_data.get("subtotal_labor", 0)),
+            total=float(preventivo_data.get("total", 0)),
+            estimated_days=int(preventivo_data.get("estimated_days", 5)),
+            notes=preventivo_data.get("notes"),
+            ai_recommendations=preventivo_data.get("ai_recommendations")
+        )
+        
+    except Exception as e:
+        logger.error(f"Smart preventivo error: {e}")
+        raise HTTPException(status_code=500, detail=f"Gabim në gjenerimin e preventivit inteligjent: {str(e)}")
+
+
 # ============ MAIN ============
 
 app.include_router(api_router)
