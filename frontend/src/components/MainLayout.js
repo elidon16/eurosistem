@@ -8,6 +8,7 @@ import { NotificationButton } from '../hooks/usePushNotifications';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import EuroSistemLogo from './EuroSistemLogo';
+import AIChatbot from './AIChatbot';
 import { 
   LayoutDashboard, Building2, Users, Package, Clock,
   FileText, Settings, LogOut, Menu, X, Bell, Zap,
@@ -128,6 +129,7 @@ const MainLayout = ({ children }) => {
           { to: '/payroll', icon: Wallet, label: 'Pagat e Kantierëve' },
           { to: '/cost-report', icon: TrendingUp, label: 'Raporti i Kostove' },
           { to: '/exchange-rate', icon: RefreshCcw, label: 'Kursi i Këmbimit' },
+          { to: '/ai-reports', icon: Bot, label: 'Raporte AI' },
         ]
       });
     }
@@ -431,6 +433,9 @@ const MainLayout = ({ children }) => {
           {children}
         </div>
       </main>
+      
+      {/* AI Chatbot */}
+      <AIChatbot />
     </div>
   );
 };

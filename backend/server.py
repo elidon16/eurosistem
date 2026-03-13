@@ -14868,6 +14868,401 @@ async def delete_cloudinary_media(
     
     return {"success": True, "message": "Media deleted"}
 
+# ============ AI CHATBOT - EUROSISTEM ASSISTANT ============
+
+import asyncio
+import resend
+from emergentintegrations.llm.chat import LlmChat, UserMessage
+
+# Configure Resend
+resend.api_key = os.environ.get("RESEND_API_KEY", "")
+SENDER_EMAIL = os.environ.get("SENDER_EMAIL", "onboarding@resend.dev")
+DIRECTOR_EMAIL = os.environ.get("DIRECTOR_EMAIL", "admin@eurosistem.al")
+
+# System prompt for the AI assistant
+AI_SYSTEM_PROMPT = """Ti je asistenti AI i EUROSISTEM - Impresa Elektrike. Përgjigju gjithmonë në shqip.
+Ti ke akses në të gjitha të dhënat e kompanisë dhe mund të ndihmosh me:
+- Kantiere: avancimi, kostot, punëtorët, materialet
+- Financa: të ardhura, shpenzime, fitime, faturat
+- Punëtorë: prezenca, pagat, mungesat, certifikatat
+- Materiale: stoku, konsumet, porositë
+- Automjete: pozicionet, karburanti, servisi
+
+Jep përgjigje të shkurtra dhe të qarta. Përdor numra konkretë kur ke të dhëna.
+Nëse nuk ke informacion të mjaftueshëm, thuaj që nuk ke të dhëna për atë pyetje."""
+
+class ChatMessage(BaseModel):
+    message: str
+    session_id: Optional[str] = None
+
+async def get_app_context_for_ai():
+    """Gather all relevant app data for AI context"""
+    try:
+        # Get today's date for filtering
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        current_month = datetime.now(timezone.utc).strftime("%Y-%m")
+        
+        # Fetch key data
+        cantieri = await db.cantieri.find({"status": {"$ne": "completato"}}, {"_id": 0}).to_list(50)
+        workers = await db.users.find({"role": "operaio", "active": {"$ne": False}}, {"_id": 0, "id": 1, "full_name": 1}).to_list(100)
+        checkins_today = await db.checkins.find({"date": today}, {"_id": 0}).to_list(100)
+        presenze_month = await db.presenze.find({"date": {"$regex": f"^{current_month}"}}, {"_id": 0}).to_list(500)
+        fatture = await db.fatture.find({}, {"_id": 0}).to_list(100)
+        fatture_blerje = await db.fattura_blerje.find({}, {"_id": 0}).to_list(100)
+        vehicles = await db.vehicles.find({"attivo": True}, {"_id": 0}).to_list(50)
+        spese = await db.spese_amministrative.find({"date": {"$regex": f"^{current_month}"}}, {"_id": 0}).to_list(100)
+        
+        # Calculate summaries
+        total_revenue = sum(f.get("totale", 0) or 0 for f in fatture if f.get("stato") != "annullata")
+        total_expenses = sum(f.get("totale", 0) or 0 for f in fatture_blerje)
+        admin_expenses = sum(s.get("importo", 0) or 0 for s in spese)
+        labor_cost = sum(p.get("total_cost", 0) or 0 for p in presenze_month)
+        
+        # Workers present today
+        present_ids = {c.get("user_id") for c in checkins_today}
+        absent_workers = [w for w in workers if w["id"] not in present_ids]
+        
+        # Sites with issues (over budget or delayed)
+        sites_summary = []
+        for c in cantieri[:10]:  # Limit to 10 sites
+            sites_summary.append({
+                "name": c.get("name"),
+                "status": c.get("status"),
+                "budget": c.get("budget", 0),
+                "labor_budget": c.get("labor_budget", 0),
+                "total_labor_cost": c.get("total_labor_cost", 0),
+                "progress": c.get("progress_percentage", 0)
+            })
+        
+        context = f"""
+PËRMBLEDHJE E TË DHËNAVE - {today}
+
+KANTIERE AKTIVE: {len(cantieri)}
+{chr(10).join([f"- {s['name']}: {s['status']}, avancim {s.get('progress', 0)}%, buxhet €{s.get('budget', 0):,.0f}" for s in sites_summary])}
+
+PUNËTORË SOT:
+- Prezent: {len(checkins_today)}
+- Mungojnë: {len(absent_workers)} ({', '.join([w['full_name'] for w in absent_workers[:5]])}{'...' if len(absent_workers) > 5 else ''})
+
+FINANCAT KËTË MUAJ ({current_month}):
+- Të ardhura: €{total_revenue:,.2f}
+- Blerje: €{total_expenses:,.2f}
+- Shpenzime administrative: €{admin_expenses:,.2f}
+- Kosto pune: €{labor_cost:,.2f}
+- Fitim neto: €{total_revenue - total_expenses - admin_expenses - labor_cost:,.2f}
+
+AUTOMJETE AKTIVE: {len(vehicles)}
+
+ORË PUNE MUAJI: {sum(p.get('hours_worked', 0) for p in presenze_month):.1f}h
+"""
+        return context
+    except Exception as e:
+        return f"Gabim në marrjen e të dhënave: {str(e)}"
+
+@api_router.post("/ai/chat")
+async def ai_chat(data: ChatMessage, user: dict = Depends(get_current_user)):
+    """AI Chatbot endpoint"""
+    session_id = data.session_id or f"chat_{user['id']}_{datetime.now().strftime('%Y%m%d')}"
+    
+    try:
+        # Get app context
+        context = await get_app_context_for_ai()
+        
+        # Initialize chat with GPT-5.2
+        chat = LlmChat(
+            api_key=os.environ.get("EMERGENT_LLM_KEY"),
+            session_id=session_id,
+            system_message=AI_SYSTEM_PROMPT + "\n\n" + context
+        ).with_model("openai", "gpt-5.2")
+        
+        # Send message
+        user_message = UserMessage(text=data.message)
+        response = await chat.send_message(user_message)
+        
+        # Store chat history
+        chat_record = {
+            "id": str(uuid.uuid4()),
+            "session_id": session_id,
+            "user_id": user["id"],
+            "user_name": user["full_name"],
+            "message": data.message,
+            "response": response,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.ai_chat_history.insert_one(chat_record)
+        chat_record.pop("_id", None)
+        
+        return {
+            "response": response,
+            "session_id": session_id
+        }
+    except Exception as e:
+        logger.error(f"AI Chat error: {e}")
+        raise HTTPException(status_code=500, detail=f"Gabim në AI: {str(e)}")
+
+@api_router.get("/ai/chat/history")
+async def get_chat_history(session_id: Optional[str] = None, user: dict = Depends(get_current_user)):
+    """Get chat history"""
+    query = {"user_id": user["id"]}
+    if session_id:
+        query["session_id"] = session_id
+    
+    history = await db.ai_chat_history.find(query, {"_id": 0}).sort("created_at", -1).limit(50).to_list(50)
+    return history
+
+# ============ AI REPORTS ============
+
+@api_router.get("/ai/report/financial")
+async def generate_ai_financial_report(month: Optional[str] = None, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Generate AI financial report"""
+    if not month:
+        month = datetime.now(timezone.utc).strftime("%Y-%m")
+    
+    # Get financial data
+    fatture = await db.fatture.find({"data": {"$regex": f"^{month}"}}, {"_id": 0}).to_list(500)
+    fatture_blerje = await db.fattura_blerje.find({"data": {"$regex": f"^{month}"}}, {"_id": 0}).to_list(500)
+    spese = await db.spese_amministrative.find({"date": {"$regex": f"^{month}"}}, {"_id": 0}).to_list(500)
+    presenze = await db.presenze.find({"date": {"$regex": f"^{month}"}}, {"_id": 0}).to_list(1000)
+    
+    revenue = sum(f.get("totale", 0) or 0 for f in fatture if f.get("stato") != "annullata")
+    purchases = sum(f.get("totale", 0) or 0 for f in fatture_blerje)
+    admin_costs = sum(s.get("importo", 0) or 0 for s in spese)
+    labor_costs = sum(p.get("total_cost", 0) or 0 for p in presenze)
+    
+    # Group by category
+    revenue_by_client = {}
+    for f in fatture:
+        client = f.get("cliente_nome", "N/A")
+        revenue_by_client[client] = revenue_by_client.get(client, 0) + (f.get("totale", 0) or 0)
+    
+    expenses_by_category = {}
+    for s in spese:
+        cat = s.get("category", "Tjera")
+        expenses_by_category[cat] = expenses_by_category.get(cat, 0) + (s.get("importo", 0) or 0)
+    
+    # Generate AI summary
+    context = f"""
+RAPORT FINANCIAR - {month}
+
+TË ARDHURAT: €{revenue:,.2f}
+Top 5 klientë:
+{chr(10).join([f"- {k}: €{v:,.2f}" for k, v in sorted(revenue_by_client.items(), key=lambda x: -x[1])[:5]])}
+
+SHPENZIMET:
+- Blerje materiale: €{purchases:,.2f}
+- Kosto pune: €{labor_costs:,.2f}
+- Administrative: €{admin_costs:,.2f}
+  {chr(10).join([f"  - {k}: €{v:,.2f}" for k, v in expenses_by_category.items()])}
+
+FITIMI NETO: €{revenue - purchases - admin_costs - labor_costs:,.2f}
+MARZHI: {((revenue - purchases - admin_costs - labor_costs) / revenue * 100) if revenue > 0 else 0:.1f}%
+"""
+    
+    try:
+        chat = LlmChat(
+            api_key=os.environ.get("EMERGENT_LLM_KEY"),
+            session_id=f"report_financial_{month}",
+            system_message="Je një analist financiar. Gjenero një përmbledhje të shkurtër në shqip me pikat kryesore dhe rekomandimet."
+        ).with_model("openai", "gpt-5.2")
+        
+        ai_summary = await chat.send_message(UserMessage(text=context))
+    except Exception as e:
+        ai_summary = f"Nuk u arrit të gjenerohet analiza AI: {str(e)}"
+    
+    return {
+        "month": month,
+        "revenue": round(revenue, 2),
+        "purchases": round(purchases, 2),
+        "admin_costs": round(admin_costs, 2),
+        "labor_costs": round(labor_costs, 2),
+        "net_profit": round(revenue - purchases - admin_costs - labor_costs, 2),
+        "margin_pct": round(((revenue - purchases - admin_costs - labor_costs) / revenue * 100) if revenue > 0 else 0, 1),
+        "revenue_by_client": dict(sorted(revenue_by_client.items(), key=lambda x: -x[1])[:10]),
+        "expenses_by_category": expenses_by_category,
+        "ai_summary": ai_summary
+    }
+
+@api_router.get("/ai/report/cantiere/{cantiere_id}")
+async def generate_ai_cantiere_report(cantiere_id: str, user: dict = Depends(require_role("dirigente", "supervisor"))):
+    """Generate AI report for a specific site"""
+    cantiere = await db.cantieri.find_one({"id": cantiere_id}, {"_id": 0})
+    if not cantiere:
+        raise HTTPException(status_code=404, detail="Kantieri nuk u gjet")
+    
+    # Get related data
+    presenze = await db.presenze.find({"cantiere_id": cantiere_id}, {"_id": 0}).to_list(500)
+    avanzamenti = await db.avanzamenti.find({"cantiere_id": cantiere_id}, {"_id": 0}).to_list(100)
+    materiali = await db.materiali.find({"cantiere_id": cantiere_id}, {"_id": 0}).to_list(200)
+    
+    total_hours = sum(p.get("hours_worked", 0) for p in presenze)
+    total_labor_cost = sum(p.get("total_cost", 0) for p in presenze)
+    budget = cantiere.get("budget", 0) or 0
+    labor_budget = cantiere.get("labor_budget", 0) or 0
+    
+    context = f"""
+RAPORT KANTIERI: {cantiere.get('name')}
+
+STATUSI: {cantiere.get('status')}
+AVANCIMI: {cantiere.get('progress_percentage', 0)}%
+
+BUXHETI:
+- Total: €{budget:,.2f}
+- Kosto pune planifikuar: €{labor_budget:,.2f}
+
+KOSTOT REALE:
+- Kosto pune: €{total_labor_cost:,.2f} ({(total_labor_cost/labor_budget*100) if labor_budget > 0 else 0:.1f}% e buxhetit)
+- Orë pune totale: {total_hours:.1f}h
+
+PUNËTORË:
+- Numri i avancimeve: {len(avanzamenti)}
+- Materialë të përdorura: {len(materiali)}
+"""
+    
+    try:
+        chat = LlmChat(
+            api_key=os.environ.get("EMERGENT_LLM_KEY"),
+            session_id=f"report_cantiere_{cantiere_id}",
+            system_message="Je një menaxher kantieri. Gjenero një përmbledhje të shkurtër në shqip me statusin, problemet potenciale dhe rekomandimet."
+        ).with_model("openai", "gpt-5.2")
+        
+        ai_summary = await chat.send_message(UserMessage(text=context))
+    except Exception as e:
+        ai_summary = f"Nuk u arrit të gjenerohet analiza AI: {str(e)}"
+    
+    return {
+        "cantiere": cantiere,
+        "summary": {
+            "total_hours": round(total_hours, 2),
+            "total_labor_cost": round(total_labor_cost, 2),
+            "budget": budget,
+            "labor_budget": labor_budget,
+            "budget_used_pct": round((total_labor_cost/labor_budget*100) if labor_budget > 0 else 0, 1)
+        },
+        "presenze_count": len(presenze),
+        "avanzamenti_count": len(avanzamenti),
+        "ai_summary": ai_summary
+    }
+
+@api_router.get("/ai/insights")
+async def get_ai_insights(user: dict = Depends(require_role("dirigente"))):
+    """Get AI-generated daily insights for director"""
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    # Gather key data
+    context = await get_app_context_for_ai()
+    
+    # Get expiring certificates
+    from datetime import timedelta
+    deadline = (datetime.now(timezone.utc) + timedelta(days=30)).strftime("%Y-%m-%d")
+    expiring_certs = await db.users.find(
+        {"certificate_expiry": {"$lte": deadline, "$gte": today}},
+        {"_id": 0, "full_name": 1, "certificate_expiry": 1}
+    ).to_list(10)
+    
+    # Get sites over budget
+    cantieri = await db.cantieri.find({"status": {"$ne": "completato"}}, {"_id": 0}).to_list(50)
+    over_budget = [c for c in cantieri if (c.get("total_labor_cost", 0) or 0) > (c.get("labor_budget", 0) or 1)]
+    
+    insights_context = f"""
+{context}
+
+CERTIFIKATA QË SKADOJNË (30 DITË):
+{chr(10).join([f"- {c['full_name']}: {c['certificate_expiry']}" for c in expiring_certs]) if expiring_certs else "Asnjë"}
+
+KANTIERE MBI BUXHET:
+{chr(10).join([f"- {c['name']}: €{c.get('total_labor_cost', 0):,.0f} / €{c.get('labor_budget', 0):,.0f}" for c in over_budget]) if over_budget else "Asnjë"}
+
+Bazuar në këto të dhëna, gjenero 3 pikat më të rëndësishme që drejtori duhet të dijë sot.
+"""
+    
+    try:
+        chat = LlmChat(
+            api_key=os.environ.get("EMERGENT_LLM_KEY"),
+            session_id=f"insights_{today}",
+            system_message="Je këshilltar strategjik i kompanisë. Gjenero 3 pika të shkurtra dhe konkrete në shqip."
+        ).with_model("openai", "gpt-5.2")
+        
+        insights = await chat.send_message(UserMessage(text=insights_context))
+    except Exception as e:
+        insights = f"Gabim: {str(e)}"
+    
+    return {
+        "date": today,
+        "insights": insights,
+        "alerts": {
+            "expiring_certificates": len(expiring_certs),
+            "sites_over_budget": len(over_budget),
+            "expiring_list": expiring_certs,
+            "over_budget_list": [{"name": c["name"], "cost": c.get("total_labor_cost", 0), "budget": c.get("labor_budget", 0)} for c in over_budget]
+        }
+    }
+
+# ============ EMAIL REPORTS ============
+
+async def send_email_report(recipient: str, subject: str, html_content: str):
+    """Send email via Resend"""
+    try:
+        params = {
+            "from": SENDER_EMAIL,
+            "to": [recipient],
+            "subject": subject,
+            "html": html_content
+        }
+        result = await asyncio.to_thread(resend.Emails.send, params)
+        return {"success": True, "email_id": result.get("id")}
+    except Exception as e:
+        logger.error(f"Email send error: {e}")
+        return {"success": False, "error": str(e)}
+
+@api_router.post("/ai/send-monthly-report")
+async def send_monthly_report_email(user: dict = Depends(require_role("dirigente"))):
+    """Send monthly report to director via email"""
+    month = datetime.now(timezone.utc).strftime("%Y-%m")
+    
+    # Generate report
+    report = await generate_ai_financial_report(month, user)
+    
+    # Create HTML email
+    html = f"""
+    <html>
+    <body style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h1 style="color: #f97316;">EUROSISTEM - Raport Mujor</h1>
+        <h2>{month}</h2>
+        
+        <div style="background: #f8fafc; padding: 20px; border-radius: 8px; margin: 20px 0;">
+            <h3>Përmbledhje Financiare</h3>
+            <table style="width: 100%; border-collapse: collapse;">
+                <tr><td>Të ardhura:</td><td style="text-align: right; font-weight: bold;">€{report['revenue']:,.2f}</td></tr>
+                <tr><td>Blerje:</td><td style="text-align: right;">€{report['purchases']:,.2f}</td></tr>
+                <tr><td>Kosto pune:</td><td style="text-align: right;">€{report['labor_costs']:,.2f}</td></tr>
+                <tr><td>Administrative:</td><td style="text-align: right;">€{report['admin_costs']:,.2f}</td></tr>
+                <tr style="border-top: 2px solid #e5e7eb;"><td><strong>Fitimi Neto:</strong></td><td style="text-align: right; font-weight: bold; color: {'#10b981' if report['net_profit'] >= 0 else '#ef4444'};">€{report['net_profit']:,.2f}</td></tr>
+            </table>
+        </div>
+        
+        <div style="background: #f0fdf4; padding: 20px; border-radius: 8px;">
+            <h3>Analiza AI</h3>
+            <p>{report['ai_summary']}</p>
+        </div>
+        
+        <p style="color: #64748b; font-size: 12px; margin-top: 30px;">
+            Ky raport u gjenerua automatikisht nga sistemi EUROSISTEM.
+        </p>
+    </body>
+    </html>
+    """
+    
+    result = await send_email_report(
+        DIRECTOR_EMAIL,
+        f"EUROSISTEM - Raport Mujor {month}",
+        html
+    )
+    
+    return {
+        "report": report,
+        "email_sent": result
+    }
+
 # ============ MAIN ============
 
 app.include_router(api_router)
