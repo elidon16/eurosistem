@@ -324,6 +324,31 @@ Applicazione PWA per la gestione di cantieri di un'impresa di installazioni elet
 - ✅ **Menu**: "AI Dashboard" in Sistemi, "Certifikatat" in Operativ
 - ✅ **Test**: 100% backend (11/11), 100% frontend UI
 
+### GPS Tracking & Smart Notifications - COMPLETATO (13/03/2026)
+- ✅ **GPS Tracking Veicoli** (`/vehicle-gps`):
+  - Endpoint `POST /api/vehicles/{id}/gps` - aggiornamento posizione
+  - Endpoint `GET /api/vehicles/gps/all` - tutte le posizioni attuali
+  - Endpoint `GET /api/vehicles/{id}/gps/history` - storico GPS con statistiche
+  - Endpoint `GET /api/vehicles/gps/trips/today` - riepilogo viaggi giornalieri
+  - Status automatico: moving (>5km/h), idle (motore acceso), stopped, offline (>10min senza update)
+  - Collection `vehicle_gps_history` per storico posizioni
+  - UI: status cards, lista veicoli, dettagli con mappa Google Maps, statistiche 24h
+- ✅ **Smart Notifications** (`/smart-notifications`):
+  - Sistema notifiche intelligenti con priorità (critical/high/medium/low)
+  - Endpoint `GET /api/smart-notifications` - lista con filtri
+  - Endpoint `PUT /api/smart-notifications/{id}/read` - segna come letta
+  - Endpoint `GET /api/smart-notifications/summary` - conteggi per priorità/tipo
+  - Endpoint `POST /api/smart-alerts/check` - trigger controllo alert
+  - Collection `smart_notifications` per memorizzazione
+- ✅ **Alert Automatici**:
+  - Certificati in scadenza (7 giorni)
+  - Manutenzione veicoli (14 giorni)
+  - Budget overrun cantieri (>90%)
+  - Movimenti veicoli fuori orario (notturni)
+  - De-duplicazione alert per data
+- ✅ **Menu**: "GPS Automjetesh" in Operativ, "Njoftimet Inteligjente" in Sistemi
+- ✅ **Test**: 100% backend (13/13), 100% frontend UI
+
 ---
 
 ## Credenziali Test
@@ -334,15 +359,15 @@ Applicazione PWA per la gestione di cantieri di un'impresa di installazioni elet
 
 ## Backlog / Future Tasks
 
-### P0 - Completato
+### P0 - Completato ✅
 - ✅ **AI MEGA Parte 1**: Chatbot AI, Report finanziari e cantieri
 - ✅ **AI MEGA Parte 2**: Computer Vision, Comandi Vocali, Preventivi automatici
 - ✅ **AI MEGA Parte 3**: Sistema di apprendimento preventivi (Smart Mode)
 - ✅ **AI MEGA Parte 4**: Dashboard AI, Gestione Certificati/Scadenze
+- ✅ **GPS + Notifiche**: GPS Tracking Veicoli + Notifiche Intelligenti Push
 
 ### P1 - Priorità Alta
-- **AI MEGA Parte 3 (originale)**: Sistema GPS tracking per veicoli + Notifiche intelligenti push
-- Refactoring backend monolite (server.py > 16.700 righe) - CRITICO per stabilità
+- Refactoring backend monolite (server.py > 17.200 righe) - CRITICO per stabilità
 - Verifica integrazione costi tra tutti i moduli
 
 ### P2 - Priorità Media
@@ -364,7 +389,7 @@ Applicazione PWA per la gestione di cantieri di un'impresa di installazioni elet
 ## Note Tecniche
 
 ### Database
-- Collection: users, cantieri, vehicles, equipment, paghe, fattura_blerje, fixed_costs, alerts, spese_amministrative, exchange_rates, ai_chat_history, ai_voice_history, ai_image_analysis, ai_preventivi, price_history, labor_rates_history, certificates, ai_reports
+- Collection: users, cantieri, vehicles, equipment, paghe, fattura_blerje, fixed_costs, alerts, spese_amministrative, exchange_rates, ai_chat_history, ai_voice_history, ai_image_analysis, ai_preventivi, price_history, labor_rates_history, certificates, ai_reports, vehicle_gps_history, smart_notifications
 - Password field: `password_hash` (bcrypt)
 - DB_NAME: `test_database`
 
