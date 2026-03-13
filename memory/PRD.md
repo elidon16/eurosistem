@@ -86,6 +86,29 @@ Applicazione PWA per la gestione di cantieri di un'impresa di installazioni elet
 
 ## Completato Questa Sessione (12-13/03/2026)
 
+### Integrazione Cloudinary per Foto e Documenti - COMPLETATO
+- ✅ **Backend**: Endpoint `/api/cloudinary/signature` - genera firma sicura per upload
+- ✅ **Backend**: Endpoint `/api/cloudinary/upload-complete` - registra upload nel DB
+- ✅ **Backend**: Endpoint `/api/cloudinary/media/{entity_type}/{entity_id}` - ottiene media per entità
+- ✅ **Backend**: Endpoint DELETE `/api/cloudinary/media/{upload_id}` - elimina media
+- ✅ **Frontend Componenti**: `CloudinaryUpload.js` con:
+  - `PhotoUploader` - upload multiplo foto con progress
+  - `DocumentUploader` - upload documento con descrizione
+  - `ProfilePhotoUploader` - upload foto profilo (cerchio cliccabile)
+  - `PhotoGallery` - galleria foto con lightbox e delete
+  - `DocumentList` - lista documenti scaricabili
+- ✅ **CantiereDetailPage**: Nuova tab "FOTO" con:
+  - Sezione "Galeria e Fotove" per foto avanzamento lavori
+  - Sezione "Dokumentet e Kantierit" per contratti/permessi
+- ✅ **VehicleDetailPage**: Nuova tab "Foto/Dok" con:
+  - Foto veicolo nell'header (cliccabile per upload)
+  - Sezione "Foto të Makinës"
+  - Sezione "Dokumentet (Sigurimi, Regjistrimi, etj.)"
+- ✅ **UserDetailPage**: `ProfilePhotoUploader` per foto profilo lavoratori
+- ✅ **VehiclesPage**: Mostra foto veicolo nella card se presente
+- ✅ **Organizzazione Cloudinary**: Cartelle /cantieri/{id}, /lavoratori/{id}, /veicoli/{id}, /documenti/
+- ✅ **Test**: 100% backend (14/14), 100% frontend
+
 ### Sistema Cambio Valuta EUR/LEK (Kursi i Këmbimit) - COMPLETATO
 - ✅ **Backend**: Endpoint `/api/exchange-rate/current` - tasso corrente da exchangerate-api.com
 - ✅ **Backend**: Endpoint `/api/exchange-rate/history` - storico ultimi 30 giorni
