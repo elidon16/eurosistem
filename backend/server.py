@@ -16092,6 +16092,543 @@ Përgjigju VETËM me JSON valid, pa tekst shtesë."""
         raise HTTPException(status_code=500, detail=f"Gabim në gjenerimin e preventivit inteligjent: {str(e)}")
 
 
+# ============ AI MEGA PART 4: DASHBOARD AI & CERTIFICATES ============
+
+# --- Certificate Types Configuration ---
+CERTIFICATE_TYPES = {
+    "workers": [
+        {"id": "visita_medica", "name": "Vizita Mjekësore", "validity_months": 12, "required": True, "warning_days": 30},
+        {"id": "sicurezza_lavoro", "name": "Kursi i Sigurisë në Punë", "validity_months": 60, "required": True, "warning_days": 60},
+        {"id": "primo_soccorso", "name": "Ndihma e Parë", "validity_months": 36, "required": False, "warning_days": 45},
+        {"id": "antincendio", "name": "Kursi Kundër Zjarrit", "validity_months": 36, "required": False, "warning_days": 45},
+        {"id": "patente_guida", "name": "Patenta e Makinës", "validity_months": 120, "required": False, "warning_days": 60},
+        {"id": "patente_escavatore", "name": "Patenta Eskavator", "validity_months": 60, "required": False, "warning_days": 45},
+        {"id": "permesso_soggiorno", "name": "Leje Qëndrimi", "validity_months": 24, "required": True, "warning_days": 90},
+        {"id": "documento_identita", "name": "Dokumenti i Identitetit", "validity_months": 120, "required": True, "warning_days": 60},
+    ],
+    "vehicles": [
+        {"id": "assicurazione", "name": "Sigurimi", "validity_months": 12, "required": True, "warning_days": 30},
+        {"id": "revisione", "name": "Kolaudimi", "validity_months": 12, "required": True, "warning_days": 30},
+        {"id": "bollo", "name": "Taksa e Qarkullimit", "validity_months": 12, "required": True, "warning_days": 30},
+        {"id": "tagliando", "name": "Mirëmbajtja", "validity_months": 12, "required": False, "warning_days": 15},
+    ]
+}
+
+class CertificateCreate(BaseModel):
+    entity_type: str  # "worker" or "vehicle"
+    entity_id: str
+    certificate_type: str
+    issue_date: str
+    expiry_date: str
+    document_url: Optional[str] = None
+    notes: Optional[str] = None
+
+class CertificateUpdate(BaseModel):
+    expiry_date: Optional[str] = None
+    document_url: Optional[str] = None
+    notes: Optional[str] = None
+    status: Optional[str] = None  # "active", "expired", "renewed"
+
+@api_router.get("/certificates/types")
+async def get_certificate_types():
+    """Get all certificate types configuration"""
+    return CERTIFICATE_TYPES
+
+@api_router.post("/certificates")
+async def create_certificate(cert: CertificateCreate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Create or update a certificate for a worker or vehicle"""
+    
+    # Validate entity exists
+    if cert.entity_type == "worker":
+        entity = await db.users.find_one({"id": cert.entity_id}, {"_id": 0})
+    elif cert.entity_type == "vehicle":
+        entity = await db.vehicles.find_one({"id": cert.entity_id}, {"_id": 0})
+    else:
+        raise HTTPException(status_code=400, detail="Tipi i entitetit nuk është valid")
+    
+    if not entity:
+        raise HTTPException(status_code=404, detail="Entiteti nuk u gjet")
+    
+    # Check if certificate already exists
+    existing = await db.certificates.find_one({
+        "entity_type": cert.entity_type,
+        "entity_id": cert.entity_id,
+        "certificate_type": cert.certificate_type,
+        "status": "active"
+    })
+    
+    if existing:
+        # Update existing - mark old as renewed
+        await db.certificates.update_one(
+            {"id": existing["id"]},
+            {"$set": {"status": "renewed", "renewed_at": datetime.now(timezone.utc).isoformat()}}
+        )
+    
+    # Create new certificate record
+    cert_record = {
+        "id": str(uuid.uuid4()),
+        "entity_type": cert.entity_type,
+        "entity_id": cert.entity_id,
+        "entity_name": entity.get("full_name") or entity.get("targa") or entity.get("name", "N/A"),
+        "certificate_type": cert.certificate_type,
+        "issue_date": cert.issue_date,
+        "expiry_date": cert.expiry_date,
+        "document_url": cert.document_url,
+        "notes": cert.notes,
+        "status": "active",
+        "created_by": user["id"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.certificates.insert_one(cert_record)
+    cert_record.pop("_id", None)
+    
+    return cert_record
+
+@api_router.get("/certificates/all")
+async def get_all_certificates(
+    entity_type: Optional[str] = None,
+    entity_id: Optional[str] = None,
+    status: Optional[str] = "active",
+    user: dict = Depends(require_role("dirigente", "finanze", "supervisor"))
+):
+    """Get all certificates with optional filters"""
+    query = {}
+    if entity_type:
+        query["entity_type"] = entity_type
+    if entity_id:
+        query["entity_id"] = entity_id
+    if status:
+        query["status"] = status
+    
+    certs = await db.certificates.find(query, {"_id": 0}).sort("expiry_date", 1).to_list(500)
+    
+    # Add days until expiry
+    today = datetime.now(timezone.utc).date()
+    for c in certs:
+        if c.get("expiry_date"):
+            try:
+                expiry = datetime.fromisoformat(c["expiry_date"].replace("Z", "+00:00")).date()
+                c["days_until_expiry"] = (expiry - today).days
+                c["is_expired"] = c["days_until_expiry"] < 0
+                c["is_warning"] = 0 <= c["days_until_expiry"] <= 30
+            except:
+                c["days_until_expiry"] = None
+    
+    return certs
+
+@api_router.get("/certificates/expiring-dashboard")
+async def get_certificates_expiring_dashboard(
+    days: int = 60,
+    user: dict = Depends(require_role("dirigente", "finanze", "supervisor"))
+):
+    """Get comprehensive dashboard of expiring certificates"""
+    today = datetime.now(timezone.utc)
+    today_str = today.strftime("%Y-%m-%d")
+    deadline = today + timedelta(days=days)
+    deadline_str = deadline.strftime("%Y-%m-%d")
+    
+    # Get all active certificates
+    certs = await db.certificates.find(
+        {"status": "active", "expiry_date": {"$lte": deadline_str}},
+        {"_id": 0}
+    ).sort("expiry_date", 1).to_list(500)
+    
+    # Categorize
+    expired = []
+    critical = []  # <= 7 days
+    warning = []   # 8-30 days
+    upcoming = []  # 31-60 days
+    
+    for c in certs:
+        try:
+            expiry = datetime.fromisoformat(c["expiry_date"].replace("Z", "+00:00")).date()
+            days_left = (expiry - today.date()).days
+            c["days_until_expiry"] = days_left
+            
+            if days_left < 0:
+                expired.append(c)
+            elif days_left <= 7:
+                critical.append(c)
+            elif days_left <= 30:
+                warning.append(c)
+            else:
+                upcoming.append(c)
+        except:
+            pass
+    
+    # Summary by type
+    by_type = {}
+    for c in certs:
+        ctype = c.get("certificate_type", "other")
+        if ctype not in by_type:
+            by_type[ctype] = {"count": 0, "expired": 0, "critical": 0}
+        by_type[ctype]["count"] += 1
+        if c.get("days_until_expiry", 0) < 0:
+            by_type[ctype]["expired"] += 1
+        elif c.get("days_until_expiry", 30) <= 7:
+            by_type[ctype]["critical"] += 1
+    
+    # Summary by entity type
+    workers_count = len([c for c in certs if c.get("entity_type") == "worker"])
+    vehicles_count = len([c for c in certs if c.get("entity_type") == "vehicle"])
+    
+    return {
+        "summary": {
+            "total": len(certs),
+            "expired": len(expired),
+            "critical": len(critical),
+            "warning": len(warning),
+            "upcoming": len(upcoming),
+            "workers_affected": workers_count,
+            "vehicles_affected": vehicles_count
+        },
+        "by_type": by_type,
+        "expired": expired,
+        "critical": critical,
+        "warning": warning,
+        "upcoming": upcoming
+    }
+
+@api_router.put("/certificates/{cert_id}")
+async def update_certificate(cert_id: str, update: CertificateUpdate, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Update a certificate"""
+    cert = await db.certificates.find_one({"id": cert_id})
+    if not cert:
+        raise HTTPException(status_code=404, detail="Certifikata nuk u gjet")
+    
+    update_data = {k: v for k, v in update.dict().items() if v is not None}
+    update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
+    update_data["updated_by"] = user["id"]
+    
+    await db.certificates.update_one({"id": cert_id}, {"$set": update_data})
+    
+    updated = await db.certificates.find_one({"id": cert_id}, {"_id": 0})
+    return updated
+
+@api_router.delete("/certificates/{cert_id}")
+async def delete_certificate(cert_id: str, user: dict = Depends(require_role("dirigente"))):
+    """Delete a certificate"""
+    result = await db.certificates.delete_one({"id": cert_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Certifikata nuk u gjet")
+    return {"message": "Certifikata u fshi"}
+
+
+# --- AI Dashboard with Predictive Insights ---
+
+@api_router.get("/ai/dashboard")
+async def get_ai_dashboard(user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Get comprehensive AI-powered dashboard with predictions and insights"""
+    
+    today = datetime.now(timezone.utc)
+    today_str = today.strftime("%Y-%m-%d")
+    month_start = today.replace(day=1).strftime("%Y-%m-%d")
+    month_str = today.strftime("%Y-%m")
+    
+    # Gather all data
+    cantieri = await db.cantieri.find({"status": {"$ne": "chiuso"}}, {"_id": 0}).to_list(100)
+    fatture = await db.fatture.find({"data": {"$regex": f"^{month_str}"}}, {"_id": 0}).to_list(500)
+    fatture_blerje = await db.fattura_blerje.find({"data": {"$regex": f"^{month_str}"}}, {"_id": 0}).to_list(500)
+    presenze_today = await db.presenze.find({"date": today_str}, {"_id": 0}).to_list(200)
+    spese = await db.spese_amministrative.find({"date": {"$regex": f"^{month_str}"}}, {"_id": 0}).to_list(200)
+    users = await db.users.find({"active": True}, {"_id": 0}).to_list(200)
+    vehicles = await db.vehicles.find({}, {"_id": 0}).to_list(50)
+    
+    # Get expiring certificates
+    deadline_30 = (today + timedelta(days=30)).strftime("%Y-%m-%d")
+    expiring_certs = await db.certificates.find(
+        {"status": "active", "expiry_date": {"$lte": deadline_30}},
+        {"_id": 0}
+    ).to_list(100)
+    
+    # Calculate KPIs
+    revenue_month = sum(f.get("totale", 0) or 0 for f in fatture if f.get("stato") != "annullata")
+    expenses_month = sum(f.get("totale", 0) or 0 for f in fatture_blerje)
+    admin_costs = sum(s.get("importo", 0) or 0 for s in spese)
+    labor_costs = sum(p.get("total_cost", 0) or 0 for p in presenze_today) * 22  # Estimate monthly
+    
+    active_workers_today = len(set(p.get("operaio_id") for p in presenze_today if p.get("check_out")))
+    total_workers = len([u for u in users if u.get("tipo_dipendente") == "Teknik"])
+    
+    sites_over_budget = [c for c in cantieri if (c.get("actual_cost") or 0) > (c.get("budget") or float('inf'))]
+    sites_delayed = [c for c in cantieri if (c.get("progress_percentage") or 0) < 50 and c.get("status") == "in_corso"]
+    
+    # Get historical data for predictions
+    prev_month = (today.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
+    fatture_prev = await db.fatture.find({"data": {"$regex": f"^{prev_month}"}}, {"_id": 0}).to_list(500)
+    revenue_prev = sum(f.get("totale", 0) or 0 for f in fatture_prev if f.get("stato") != "annullata")
+    
+    # Calculate trends
+    revenue_trend = ((revenue_month - revenue_prev) / revenue_prev * 100) if revenue_prev > 0 else 0
+    
+    # Build AI context for insights
+    ai_context = f"""
+DASHBOARD MENAXHERIAL - {today.strftime('%d/%m/%Y')}
+
+FINANCAT MUJORE:
+- Të ardhura: €{revenue_month:,.2f} ({'+' if revenue_trend >= 0 else ''}{revenue_trend:.1f}% vs muaji kaluar)
+- Blerje: €{expenses_month:,.2f}
+- Shpenzime admin: €{admin_costs:,.2f}
+- Kosto pune (vlerësim): €{labor_costs:,.2f}
+- Fitim bruto: €{revenue_month - expenses_month - admin_costs:,.2f}
+
+KANTIERET:
+- Aktive: {len([c for c in cantieri if c.get('status') == 'in_corso'])}
+- Mbi buxhet: {len(sites_over_budget)}
+- Me vonesë: {len(sites_delayed)}
+
+PERSONELI SOT:
+- Punëtorë aktiv: {active_workers_today}/{total_workers}
+- Prezenca: {len(presenze_today)}
+
+CERTIFIKATAT:
+- Skadojnë brenda 30 ditëve: {len(expiring_certs)}
+- Kritike (skaduar/7 ditë): {len([c for c in expiring_certs if (datetime.fromisoformat(c['expiry_date'].replace('Z', '+00:00')).date() - today.date()).days <= 7])}
+
+AUTOMJETET:
+- Totali: {len(vehicles)}
+- Aktive: {len([v for v in vehicles if v.get('stato') == 'attivo'])}
+
+Bazuar në këto të dhëna, gjenero:
+1. 3 pikat kryesore të ditës (pozitive ose negative)
+2. 2 paralajmërime të rëndësishme
+3. 2 rekomandime strategjike për javën
+4. 1 parashikim financiar për muajin
+
+Përgjigju shkurt dhe qartë në shqip.
+"""
+    
+    try:
+        chat = LlmChat(
+            api_key=os.environ.get("EMERGENT_LLM_KEY"),
+            session_id=f"dashboard_{today_str}",
+            system_message="Je këshilltar biznesi me përvojë në sektorin e ndërtimit. Jep analiza të shkurtra dhe praktike."
+        ).with_model("openai", "gpt-5.2")
+        
+        ai_insights = await chat.send_message(UserMessage(text=ai_context))
+    except Exception as e:
+        ai_insights = f"Gabim në gjenerimin e analizës: {str(e)}"
+    
+    # Build predictions
+    predictions = {
+        "monthly_revenue_forecast": round(revenue_month * 1.1 if revenue_trend > 0 else revenue_month * 0.95, 2),
+        "completion_estimate": f"{len([c for c in cantieri if c.get('progress_percentage', 0) > 80])} kantiere afër përfundimit",
+        "cash_flow_warning": revenue_month < (expenses_month + admin_costs + labor_costs),
+        "staffing_adequate": active_workers_today >= total_workers * 0.7
+    }
+    
+    return {
+        "date": today_str,
+        "kpis": {
+            "revenue_month": round(revenue_month, 2),
+            "revenue_trend": round(revenue_trend, 1),
+            "expenses_month": round(expenses_month, 2),
+            "admin_costs": round(admin_costs, 2),
+            "labor_costs_estimate": round(labor_costs, 2),
+            "gross_profit": round(revenue_month - expenses_month - admin_costs, 2),
+            "margin_pct": round((revenue_month - expenses_month - admin_costs) / revenue_month * 100, 1) if revenue_month > 0 else 0
+        },
+        "operations": {
+            "active_sites": len([c for c in cantieri if c.get('status') == 'in_corso']),
+            "sites_over_budget": len(sites_over_budget),
+            "sites_delayed": len(sites_delayed),
+            "workers_today": active_workers_today,
+            "total_workers": total_workers,
+            "attendance_rate": round(active_workers_today / total_workers * 100, 1) if total_workers > 0 else 0
+        },
+        "certificates": {
+            "expiring_30_days": len(expiring_certs),
+            "critical": len([c for c in expiring_certs if (datetime.fromisoformat(c['expiry_date'].replace('Z', '+00:00')).date() - today.date()).days <= 7]),
+            "expired": len([c for c in expiring_certs if (datetime.fromisoformat(c['expiry_date'].replace('Z', '+00:00')).date() - today.date()).days < 0])
+        },
+        "predictions": predictions,
+        "ai_insights": ai_insights,
+        "alerts": {
+            "sites_over_budget": [{"id": c["id"], "name": c["name"], "budget": c.get("budget", 0), "actual": c.get("actual_cost", 0)} for c in sites_over_budget[:5]],
+            "expiring_certificates": [{"entity": c.get("entity_name"), "type": c.get("certificate_type"), "expiry": c.get("expiry_date")} for c in expiring_certs[:5]]
+        }
+    }
+
+
+@api_router.get("/ai/weekly-report")
+async def generate_weekly_ai_report(user: dict = Depends(require_role("dirigente"))):
+    """Generate comprehensive weekly AI report"""
+    
+    today = datetime.now(timezone.utc)
+    week_start = (today - timedelta(days=7)).strftime("%Y-%m-%d")
+    week_end = today.strftime("%Y-%m-%d")
+    
+    # Get week data
+    fatture = await db.fatture.find({"data": {"$gte": week_start, "$lte": week_end}}, {"_id": 0}).to_list(500)
+    fatture_blerje = await db.fattura_blerje.find({"data": {"$gte": week_start, "$lte": week_end}}, {"_id": 0}).to_list(500)
+    presenze = await db.presenze.find({"date": {"$gte": week_start, "$lte": week_end}}, {"_id": 0}).to_list(1000)
+    avanzamenti = await db.avanzamenti.find({"data": {"$gte": week_start, "$lte": week_end}}, {"_id": 0}).to_list(200)
+    
+    revenue = sum(f.get("totale", 0) or 0 for f in fatture)
+    expenses = sum(f.get("totale", 0) or 0 for f in fatture_blerje)
+    labor_hours = sum(p.get("hours_worked", 0) or 0 for p in presenze)
+    labor_cost = sum(p.get("total_cost", 0) or 0 for p in presenze)
+    
+    ai_context = f"""
+RAPORT JAVOR: {week_start} - {week_end}
+
+FINANCA:
+- Të ardhura: €{revenue:,.2f}
+- Shpenzime: €{expenses:,.2f}
+- Fitim bruto: €{revenue - expenses:,.2f}
+
+PUNË:
+- Orë totale: {labor_hours:.1f}h
+- Kosto pune: €{labor_cost:,.2f}
+- Prezenca: {len(presenze)}
+- Avancime regjistruar: {len(avanzamenti)}
+
+Gjenero një raport javor të shkurtër me:
+1. Përmbledhje ekzekutive (3 fjali)
+2. Arritjet kryesore
+3. Sfidat e javës
+4. Prioritetet për javën e ardhshme
+5. KPI kryesore
+
+Formatoje si raport profesional në shqip.
+"""
+    
+    try:
+        chat = LlmChat(
+            api_key=os.environ.get("EMERGENT_LLM_KEY"),
+            session_id=f"weekly_report_{week_end}",
+            system_message="Je analist biznesi. Gjenero raporte profesionale dhe të qarta."
+        ).with_model("openai", "gpt-5.2")
+        
+        report = await chat.send_message(UserMessage(text=ai_context))
+    except Exception as e:
+        report = f"Gabim: {str(e)}"
+    
+    # Store report
+    report_record = {
+        "id": str(uuid.uuid4()),
+        "type": "weekly",
+        "period_start": week_start,
+        "period_end": week_end,
+        "data": {
+            "revenue": revenue,
+            "expenses": expenses,
+            "labor_hours": labor_hours,
+            "labor_cost": labor_cost,
+            "presenze_count": len(presenze),
+            "avanzamenti_count": len(avanzamenti)
+        },
+        "ai_report": report,
+        "generated_by": user["id"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.ai_reports.insert_one(report_record)
+    
+    return {
+        "period": {"start": week_start, "end": week_end},
+        "metrics": report_record["data"],
+        "report": report
+    }
+
+
+@api_router.get("/ai/predictive-alerts")
+async def get_predictive_alerts(user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Get AI-generated predictive alerts and recommendations"""
+    
+    today = datetime.now(timezone.utc)
+    
+    # Get data for predictions
+    cantieri = await db.cantieri.find({"status": "in_corso"}, {"_id": 0}).to_list(100)
+    presenze_30d = await db.presenze.find(
+        {"date": {"$gte": (today - timedelta(days=30)).strftime("%Y-%m-%d")}},
+        {"_id": 0}
+    ).to_list(2000)
+    
+    # Analyze patterns
+    alerts = []
+    
+    # Budget overrun predictions
+    for c in cantieri:
+        budget = c.get("budget", 0)
+        actual = c.get("actual_cost", 0)
+        progress = c.get("progress_percentage", 0)
+        
+        if progress > 0 and budget > 0:
+            projected_cost = (actual / progress * 100) if progress > 0 else actual
+            if projected_cost > budget * 1.1:
+                alerts.append({
+                    "type": "budget_overrun_risk",
+                    "severity": "high" if projected_cost > budget * 1.3 else "medium",
+                    "entity": c.get("name"),
+                    "entity_id": c.get("id"),
+                    "message": f"Kantieri '{c.get('name')}' rrezikon të shkojë {((projected_cost/budget)-1)*100:.0f}% mbi buxhet",
+                    "projected_cost": round(projected_cost, 2),
+                    "budget": budget,
+                    "recommendation": "Rishiko kostot dhe optimizo burimet"
+                })
+    
+    # Certificate expiry alerts
+    deadline_14 = (today + timedelta(days=14)).strftime("%Y-%m-%d")
+    expiring_soon = await db.certificates.find(
+        {"status": "active", "expiry_date": {"$lte": deadline_14}},
+        {"_id": 0}
+    ).to_list(50)
+    
+    for cert in expiring_soon:
+        try:
+            days_left = (datetime.fromisoformat(cert["expiry_date"].replace("Z", "+00:00")).date() - today.date()).days
+            alerts.append({
+                "type": "certificate_expiring",
+                "severity": "critical" if days_left <= 0 else "high" if days_left <= 7 else "medium",
+                "entity": cert.get("entity_name"),
+                "entity_id": cert.get("entity_id"),
+                "message": f"Certifikata '{cert.get('certificate_type')}' për {cert.get('entity_name')} skadon në {days_left} ditë" if days_left > 0 else f"Certifikata '{cert.get('certificate_type')}' për {cert.get('entity_name')} ka skaduar!",
+                "expiry_date": cert.get("expiry_date"),
+                "recommendation": "Rinovoni certifikatën menjëherë"
+            })
+        except:
+            pass
+    
+    # Labor cost trend analysis
+    labor_costs_weekly = {}
+    for p in presenze_30d:
+        week = p.get("date", "")[:10]
+        week_num = datetime.fromisoformat(week).isocalendar()[1] if week else 0
+        if week_num not in labor_costs_weekly:
+            labor_costs_weekly[week_num] = 0
+        labor_costs_weekly[week_num] += p.get("total_cost", 0)
+    
+    if len(labor_costs_weekly) >= 3:
+        weeks = sorted(labor_costs_weekly.keys())
+        recent_avg = sum(labor_costs_weekly[w] for w in weeks[-2:]) / 2
+        older_avg = sum(labor_costs_weekly[w] for w in weeks[:-2]) / max(1, len(weeks) - 2)
+        
+        if recent_avg > older_avg * 1.2:
+            alerts.append({
+                "type": "labor_cost_increase",
+                "severity": "medium",
+                "message": f"Kostot e punës janë rritur me {((recent_avg/older_avg)-1)*100:.0f}% në 2 javët e fundit",
+                "trend": "increasing",
+                "recommendation": "Analizoni orët shtesë dhe optimizoni oraret"
+            })
+    
+    # Sort by severity
+    severity_order = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+    alerts.sort(key=lambda x: severity_order.get(x.get("severity"), 4))
+    
+    return {
+        "generated_at": today.isoformat(),
+        "total_alerts": len(alerts),
+        "by_severity": {
+            "critical": len([a for a in alerts if a.get("severity") == "critical"]),
+            "high": len([a for a in alerts if a.get("severity") == "high"]),
+            "medium": len([a for a in alerts if a.get("severity") == "medium"])
+        },
+        "alerts": alerts
+    }
+
+
 # ============ MAIN ============
 
 app.include_router(api_router)

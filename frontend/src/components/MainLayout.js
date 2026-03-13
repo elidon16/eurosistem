@@ -15,7 +15,8 @@ import {
   MessageSquare, ChevronDown, ChevronRight, AlertTriangle, CalendarDays,
   Euro, DollarSign, TrendingUp, Wallet, ClipboardList,
   Truck, Warehouse, ShoppingCart, Bot, Banknote, Calendar, MapPin, Shield,
-  Home, Briefcase, CreditCard, Boxes, Cog, Sun, Moon, RefreshCcw, Umbrella
+  Home, Briefcase, CreditCard, Boxes, Cog, Sun, Moon, RefreshCcw, Umbrella,
+  FileCheck, Brain
 } from 'lucide-react';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -147,6 +148,7 @@ const MainLayout = ({ children }) => {
     
     if (isDirigente || isFinanze || isSupervisor) {
       operativItems.push({ to: '/warehouses', icon: Warehouse, label: 'Magazinat' });
+      operativItems.push({ to: '/certificates', icon: FileCheck, label: 'Certifikatat' });
     }
     
     if (isDirigente || isFinanze) {
@@ -178,6 +180,7 @@ const MainLayout = ({ children }) => {
     
     if (isDirigente || isFinanze) {
       sistemItems.push({ to: '/ai-assistant', icon: Bot, label: 'Asistenti IA' });
+      sistemItems.push({ to: '/ai-dashboard', icon: Brain, label: 'AI Dashboard' });
       sistemItems.push({ to: '/ai-advanced', icon: Zap, label: 'AI Avancuar' });
       sistemItems.push({ to: '/preventivi-smart', icon: Zap, label: 'Preventiva Inteligjente' });
     }
