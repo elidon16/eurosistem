@@ -49,6 +49,7 @@ import ExchangeRatePage from "./pages/ExchangeRatePage";
 import AttendanceDashboardPage from "./pages/AttendanceDashboardPage";
 import LeaveManagementPage from "./pages/LeaveManagementPage";
 import AIReportsPage from "./pages/AIReportsPage";
+import AIAdvancedPage from "./pages/AIAdvancedPage";
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
   const { isAuthenticated, user, loading } = useAuth();
@@ -207,6 +208,12 @@ function AppRoutes() {
       <Route path="/ai-reports" element={
         <ProtectedRoute allowedRoles={['dirigente', 'finanze']}>
           <AIReportsPage />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/ai-advanced" element={
+        <ProtectedRoute allowedRoles={['dirigente', 'finanze', 'supervisor']}>
+          <AIAdvancedPage />
         </ProtectedRoute>
       } />
       

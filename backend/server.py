@@ -15263,6 +15263,436 @@ async def send_monthly_report_email(user: dict = Depends(require_role("dirigente
         "email_sent": result
     }
 
+# ============ AI VOICE COMMANDS (WHISPER) ============
+
+from emergentintegrations.llm.openai import OpenAISpeechToText
+
+class VoiceCommandResponse(BaseModel):
+    transcript: str
+    detected_intent: Optional[str] = None
+    ai_response: str
+    session_id: str
+
+@api_router.post("/ai/voice-command", response_model=VoiceCommandResponse)
+async def ai_voice_command(
+    audio: UploadFile = File(...),
+    session_id: Optional[str] = Form(None),
+    user: dict = Depends(get_current_user)
+):
+    """Process voice command via Whisper STT + AI"""
+    
+    # Validate file type
+    allowed_types = ["audio/mpeg", "audio/mp3", "audio/wav", "audio/webm", "audio/m4a", "audio/mp4"]
+    if audio.content_type not in allowed_types and not audio.filename.endswith(('.mp3', '.wav', '.webm', '.m4a', '.mp4')):
+        raise HTTPException(status_code=400, detail="Formati i skedarit nuk pranohet. Përdorni mp3, wav, webm, m4a ose mp4.")
+    
+    # Check file size (max 25MB)
+    audio_content = await audio.read()
+    if len(audio_content) > 25 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Skedari është shumë i madh (max 25MB)")
+    
+    try:
+        # Transcribe with Whisper
+        stt = OpenAISpeechToText(api_key=os.environ.get("EMERGENT_LLM_KEY"))
+        
+        # Create file-like object
+        audio_file = io.BytesIO(audio_content)
+        audio_file.name = audio.filename
+        
+        response = await stt.transcribe(
+            file=audio_file,
+            model="whisper-1",
+            response_format="json",
+            language="sq"  # Albanian
+        )
+        
+        transcript = response.text
+        
+        if not transcript.strip():
+            return VoiceCommandResponse(
+                transcript="",
+                detected_intent=None,
+                ai_response="Nuk u dëgjua asnjë komandë. Ju lutem provoni përsëri.",
+                session_id=session_id or f"voice_{user['id']}_{datetime.now().strftime('%Y%m%d%H%M%S')}"
+            )
+        
+        # Detect intent and process with AI
+        session_id = session_id or f"voice_{user['id']}_{datetime.now().strftime('%Y%m%d%H%M%S')}"
+        context = await get_app_context_for_ai()
+        
+        intent_prompt = f"""
+Përdoruesi tha me zë: "{transcript}"
+
+Identifiko qëllimin dhe përgjigju:
+1. QUERY - Pyet për informacione (kantiere, punëtorë, financa, etj.)
+2. ACTION - Kërkon të bëjë diçka (krijo, modifiko, shto)
+3. NAVIGATE - Do të shkojë diku në app
+4. OTHER - Tjetër
+
+Përgjigju shkurtimisht në shqip.
+"""
+        
+        chat = LlmChat(
+            api_key=os.environ.get("EMERGENT_LLM_KEY"),
+            session_id=session_id,
+            system_message=AI_SYSTEM_PROMPT + "\n\n" + context
+        ).with_model("openai", "gpt-5.2")
+        
+        ai_response = await chat.send_message(UserMessage(text=intent_prompt))
+        
+        # Store voice command history
+        voice_record = {
+            "id": str(uuid.uuid4()),
+            "session_id": session_id,
+            "user_id": user["id"],
+            "user_name": user["full_name"],
+            "transcript": transcript,
+            "ai_response": ai_response,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.ai_voice_history.insert_one(voice_record)
+        
+        # Detect intent from AI response
+        detected_intent = "QUERY"
+        if any(word in ai_response.lower() for word in ["shko", "hap", "navigim"]):
+            detected_intent = "NAVIGATE"
+        elif any(word in ai_response.lower() for word in ["krijo", "shto", "modifiko", "ruaj"]):
+            detected_intent = "ACTION"
+        
+        return VoiceCommandResponse(
+            transcript=transcript,
+            detected_intent=detected_intent,
+            ai_response=ai_response,
+            session_id=session_id
+        )
+        
+    except Exception as e:
+        logger.error(f"Voice command error: {e}")
+        raise HTTPException(status_code=500, detail=f"Gabim në procesimin e komandës me zë: {str(e)}")
+
+
+# ============ AI COMPUTER VISION ============
+
+class ImageAnalysisRequest(BaseModel):
+    image_url: Optional[str] = None
+    image_base64: Optional[str] = None
+    analysis_type: str = "general"  # general, safety, materials, progress, damage
+    context: Optional[str] = None
+
+class ImageAnalysisResponse(BaseModel):
+    analysis: str
+    detected_objects: Optional[List[str]] = None
+    recommendations: Optional[List[str]] = None
+    safety_issues: Optional[List[str]] = None
+
+@api_router.post("/ai/analyze-image", response_model=ImageAnalysisResponse)
+async def ai_analyze_image(request: ImageAnalysisRequest, user: dict = Depends(require_role("dirigente", "supervisor"))):
+    """Analyze construction site image with AI vision"""
+    
+    if not request.image_url and not request.image_base64:
+        raise HTTPException(status_code=400, detail="Duhet të jepni URL të imazhit ose imazh base64")
+    
+    try:
+        # Prepare image for GPT-5.2 Vision
+        if request.image_base64:
+            image_content = f"data:image/jpeg;base64,{request.image_base64}"
+        else:
+            image_content = request.image_url
+        
+        # Analysis prompts based on type
+        analysis_prompts = {
+            "general": "Përshkruaj çfarë sheh në këtë foto kantieri. Identifiko materialet, punëtorët, pajisjet dhe gjendjen e përgjithshme.",
+            "safety": "Analizo këtë foto kantieri për çështje sigurie. Identifiko probleme potenciale si: pajisje mbrojtëse që mungojnë, zona të rrezikshme, probleme elektrike, etj.",
+            "materials": "Identifiko materialet elektrike në këtë foto: kabllo, tuba, skeda, prize, çelësa, ndriçues, etj. Vlerëso sasitë nëse e mundur.",
+            "progress": "Analizo përparimin e punës në këtë foto. Vlerëso fazën e ndërtimit dhe çfarë mbetet për t'u bërë.",
+            "damage": "Inspekto këtë foto për dëme ose defekte. Identifiko probleme me instalimet elektrike, materialet e dëmtuara, ose punë me cilësi të ulët."
+        }
+        
+        prompt = analysis_prompts.get(request.analysis_type, analysis_prompts["general"])
+        if request.context:
+            prompt += f"\n\nKontekst shtesë: {request.context}"
+        
+        # Use GPT-5.2 with vision
+        chat = LlmChat(
+            api_key=os.environ.get("EMERGENT_LLM_KEY"),
+            session_id=f"vision_{user['id']}_{datetime.now().strftime('%Y%m%d%H%M%S')}",
+            system_message="""Je ekspert në instalime elektrike dhe sigurinë në kantier. 
+Analizo foton dhe jep informacione të detajuara në shqip.
+Për çdo analizë, jep:
+1. Përshkrim i përgjithshëm
+2. Objektet/materialet e identifikuara
+3. Probleme ose shqetësime
+4. Rekomandime"""
+        ).with_model("openai", "gpt-5.2")
+        
+        # Send image to AI
+        from emergentintegrations.llm.chat import ImageContent
+        user_message = UserMessage(
+            text=prompt,
+            images=[ImageContent(url=image_content)]
+        )
+        
+        analysis = await chat.send_message(user_message)
+        
+        # Parse analysis for structured response
+        detected_objects = []
+        recommendations = []
+        safety_issues = []
+        
+        lines = analysis.split('\n')
+        current_section = None
+        for line in lines:
+            line = line.strip()
+            if not line:
+                continue
+            if "objekt" in line.lower() or "material" in line.lower() or "identifiku" in line.lower():
+                current_section = "objects"
+            elif "rekoman" in line.lower() or "sugjer" in line.lower():
+                current_section = "recommendations"
+            elif "problem" in line.lower() or "siguri" in line.lower() or "rrezik" in line.lower():
+                current_section = "safety"
+            elif line.startswith("- ") or line.startswith("• "):
+                item = line[2:].strip()
+                if current_section == "objects":
+                    detected_objects.append(item)
+                elif current_section == "recommendations":
+                    recommendations.append(item)
+                elif current_section == "safety":
+                    safety_issues.append(item)
+        
+        # Store analysis record
+        analysis_record = {
+            "id": str(uuid.uuid4()),
+            "user_id": user["id"],
+            "analysis_type": request.analysis_type,
+            "image_url": request.image_url,
+            "analysis": analysis,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.ai_image_analysis.insert_one(analysis_record)
+        
+        return ImageAnalysisResponse(
+            analysis=analysis,
+            detected_objects=detected_objects if detected_objects else None,
+            recommendations=recommendations if recommendations else None,
+            safety_issues=safety_issues if safety_issues else None
+        )
+        
+    except Exception as e:
+        logger.error(f"Image analysis error: {e}")
+        raise HTTPException(status_code=500, detail=f"Gabim në analizën e imazhit: {str(e)}")
+
+@api_router.post("/ai/analyze-image-upload")
+async def ai_analyze_image_upload(
+    image: UploadFile = File(...),
+    analysis_type: str = Form("general"),
+    context: Optional[str] = Form(None),
+    user: dict = Depends(require_role("dirigente", "supervisor"))
+):
+    """Analyze uploaded image with AI vision"""
+    
+    # Validate file type
+    allowed_types = ["image/jpeg", "image/png", "image/webp", "image/jpg"]
+    if image.content_type not in allowed_types:
+        raise HTTPException(status_code=400, detail="Formati i imazhit nuk pranohet. Përdorni JPEG, PNG ose WebP.")
+    
+    # Check file size (max 10MB)
+    image_content = await image.read()
+    if len(image_content) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Imazhi është shumë i madh (max 10MB)")
+    
+    # Convert to base64
+    image_base64 = base64.b64encode(image_content).decode('utf-8')
+    
+    # Call the analyze endpoint
+    request = ImageAnalysisRequest(
+        image_base64=image_base64,
+        analysis_type=analysis_type,
+        context=context
+    )
+    
+    return await ai_analyze_image(request, user)
+
+
+# ============ AI AUTO PREVENTIVI ELETTRICI ============
+
+class AutoPreventivoRequest(BaseModel):
+    project_description: str
+    project_type: str = "residential"  # residential, commercial, industrial
+    area_sqm: Optional[float] = None
+    rooms_count: Optional[int] = None
+    special_requirements: Optional[List[str]] = None
+    budget_limit: Optional[float] = None
+    include_materials: bool = True
+
+class PreventivoItem(BaseModel):
+    category: str
+    description: str
+    quantity: int
+    unit: str
+    unit_price: float
+    total_price: float
+
+class AutoPreventivoResponse(BaseModel):
+    project_summary: str
+    items: List[PreventivoItem]
+    subtotal_materials: float
+    subtotal_labor: float
+    total: float
+    estimated_days: int
+    notes: Optional[str] = None
+    ai_recommendations: Optional[str] = None
+
+@api_router.post("/ai/auto-preventivo", response_model=AutoPreventivoResponse)
+async def ai_generate_auto_preventivo(request: AutoPreventivoRequest, user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Generate automatic electrical estimate using AI"""
+    
+    try:
+        # Get standard pricing from database
+        products = await db.prodotti.find({}, {"_id": 0}).to_list(500)
+        
+        # Build pricing context
+        pricing_context = "ÇMIMET STANDARDE TË MATERIALEVE:\n"
+        for p in products[:50]:  # Limit to prevent too long context
+            pricing_context += f"- {p.get('name', 'N/A')}: €{p.get('prezzo_vendita', 0):.2f}/{p.get('unita', 'copë')}\n"
+        
+        # Build estimate prompt
+        estimate_prompt = f"""
+KËRKO PREVENTIV AUTOMATIK PËR INSTALIM ELEKTRIK
+
+DETAJET E PROJEKTIT:
+- Përshkrim: {request.project_description}
+- Tip: {request.project_type}
+- Sipërfaqe: {request.area_sqm or 'E panjohur'} m²
+- Dhoma: {request.rooms_count or 'E panjohur'}
+- Kërkesa speciale: {', '.join(request.special_requirements) if request.special_requirements else 'Asnjë'}
+- Buxhet limit: €{request.budget_limit or 'Pa limit'}
+
+{pricing_context}
+
+ÇMIMET STANDARDE TË PUNËS:
+- Elektricist i kualifikuar: €25-35/orë
+- Ndihmës elektricisti: €15-20/orë
+- Punë në lartësi: +20%
+- Punë jashtë orarit: +25%
+
+Gjenero një preventiv të detajuar me:
+1. Lista e materialeve me sasi dhe çmime
+2. Orët e punës së nevojshme
+3. Kohëzgjatja e parashikuar
+4. Rekomandime teknike
+
+Formatoni rezultatin si JSON me strukturën:
+{{
+  "project_summary": "Përmbledhje e shkurtër",
+  "items": [
+    {{"category": "materiale/punë", "description": "...", "quantity": X, "unit": "copë/m/orë", "unit_price": X.XX, "total_price": X.XX}}
+  ],
+  "subtotal_materials": X.XX,
+  "subtotal_labor": X.XX,
+  "total": X.XX,
+  "estimated_days": X,
+  "notes": "Shënime...",
+  "ai_recommendations": "Rekomandime..."
+}}
+"""
+        
+        chat = LlmChat(
+            api_key=os.environ.get("EMERGENT_LLM_KEY"),
+            session_id=f"preventivo_{user['id']}_{datetime.now().strftime('%Y%m%d%H%M%S')}",
+            system_message="""Je ekspert i instalimeve elektrike me 20+ vjet përvojë. 
+Gjenero preventiva të detajuara dhe realiste për projekte elektrike.
+Përdor çmime të tregut shqiptar/italian.
+Përgjigju VETËM me JSON valid, pa tekst shtesë."""
+        ).with_model("openai", "gpt-5.2")
+        
+        ai_response = await chat.send_message(UserMessage(text=estimate_prompt))
+        
+        # Parse JSON response
+        try:
+            # Clean response - remove markdown if present
+            json_str = ai_response.strip()
+            if json_str.startswith("```json"):
+                json_str = json_str[7:]
+            if json_str.startswith("```"):
+                json_str = json_str[3:]
+            if json_str.endswith("```"):
+                json_str = json_str[:-3]
+            
+            preventivo_data = json.loads(json_str.strip())
+        except json.JSONDecodeError as e:
+            logger.warning(f"Failed to parse AI JSON: {e}. Using fallback.")
+            # Fallback - create basic estimate based on area
+            base_cost = 50  # €/m² for basic installation
+            area = request.area_sqm or 100
+            
+            preventivo_data = {
+                "project_summary": f"Preventiv për {request.project_description}",
+                "items": [
+                    {"category": "materiale", "description": "Kabllo elektrik 3x2.5mm", "quantity": int(area * 3), "unit": "m", "unit_price": 1.5, "total_price": area * 3 * 1.5},
+                    {"category": "materiale", "description": "Prize dhe çelësa", "quantity": max(10, int(area / 5)), "unit": "copë", "unit_price": 8.0, "total_price": max(10, int(area / 5)) * 8},
+                    {"category": "materiale", "description": "Skeda elektrik", "quantity": 1, "unit": "copë", "unit_price": 150.0, "total_price": 150.0},
+                    {"category": "punë", "description": "Instalim elektrik", "quantity": int(area / 10), "unit": "orë", "unit_price": 30.0, "total_price": (area / 10) * 30},
+                ],
+                "subtotal_materials": area * 3 * 1.5 + max(10, int(area / 5)) * 8 + 150,
+                "subtotal_labor": (area / 10) * 30,
+                "total": area * base_cost,
+                "estimated_days": max(3, int(area / 30)),
+                "notes": "Preventiv i gjeneruar automatikisht. Kërkohet verifikim.",
+                "ai_recommendations": "Rekomandohet inspektim në terren për vlerësim më të saktë."
+            }
+        
+        # Validate and structure response
+        items = []
+        for item in preventivo_data.get("items", []):
+            items.append(PreventivoItem(
+                category=item.get("category", "materiale"),
+                description=item.get("description", ""),
+                quantity=int(item.get("quantity", 1)),
+                unit=item.get("unit", "copë"),
+                unit_price=float(item.get("unit_price", 0)),
+                total_price=float(item.get("total_price", 0))
+            ))
+        
+        # Store preventivo in database
+        preventivo_record = {
+            "id": str(uuid.uuid4()),
+            "user_id": user["id"],
+            "project_description": request.project_description,
+            "project_type": request.project_type,
+            "data": preventivo_data,
+            "total": preventivo_data.get("total", 0),
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "status": "draft"
+        }
+        await db.ai_preventivi.insert_one(preventivo_record)
+        
+        return AutoPreventivoResponse(
+            project_summary=preventivo_data.get("project_summary", ""),
+            items=items,
+            subtotal_materials=float(preventivo_data.get("subtotal_materials", 0)),
+            subtotal_labor=float(preventivo_data.get("subtotal_labor", 0)),
+            total=float(preventivo_data.get("total", 0)),
+            estimated_days=int(preventivo_data.get("estimated_days", 5)),
+            notes=preventivo_data.get("notes"),
+            ai_recommendations=preventivo_data.get("ai_recommendations")
+        )
+        
+    except Exception as e:
+        logger.error(f"Auto preventivo error: {e}")
+        raise HTTPException(status_code=500, detail=f"Gabim në gjenerimin e preventivit: {str(e)}")
+
+
+@api_router.get("/ai/preventivi-history")
+async def get_ai_preventivi_history(user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Get history of AI-generated estimates"""
+    preventivi = await db.ai_preventivi.find(
+        {"user_id": user["id"]},
+        {"_id": 0}
+    ).sort("created_at", -1).limit(50).to_list(50)
+    return preventivi
+
+
 # ============ MAIN ============
 
 app.include_router(api_router)
