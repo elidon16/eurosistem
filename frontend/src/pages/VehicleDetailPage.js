@@ -15,9 +15,10 @@ import { toast } from 'sonner';
 import { 
   ArrowLeft, Car, Truck, Edit, Trash2, User, Calendar, Plus,
   AlertTriangle, CheckCircle, Euro, Wrench, Shield, FileText,
-  Fuel, Receipt, Clock, TrendingUp, Save
+  Fuel, Receipt, Clock, TrendingUp, Save, Camera, Image
 } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
+import { PhotoUploader, DocumentUploader, PhotoGallery, DocumentList, uploadToCloudinary, registerUpload } from '../components/CloudinaryUpload';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -272,6 +273,48 @@ const VehicleDetailPage = () => {
             <ArrowLeft className="w-4 h-4 mr-2" />
             Kthehu
           </Button>
+          
+          {/* Vehicle Photo */}
+          <div className="relative group">
+            <input
+              type="file"
+              id="vehicle-photo-upload"
+              accept="image/*"
+              className="hidden"
+              onChange={async (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                try {
+                  toast.loading('Duke ngarkuar foton...');
+                  const result = await uploadToCloudinary(file, `veicoli/${id}`, 'image');
+                  if (result.secure_url) {
+                    await registerUpload(result, 'vehicle', id, 'vehicle_photo', 'Foto e makinës');
+                    setVehicle(prev => ({ ...prev, photo: result.secure_url }));
+                    toast.dismiss();
+                    toast.success('Foto u ngarkua me sukses');
+                  }
+                } catch (err) {
+                  toast.dismiss();
+                  toast.error('Gabim gjatë ngarkimit');
+                }
+              }}
+            />
+            <label htmlFor="vehicle-photo-upload" className="cursor-pointer">
+              {vehicle.photo ? (
+                <div className="w-20 h-20 rounded-lg overflow-hidden">
+                  <img src={vehicle.photo} alt={vehicle.targa} className="w-full h-full object-cover" />
+                </div>
+              ) : (
+                <div className="w-20 h-20 rounded-lg bg-brand-blue/10 flex items-center justify-center">
+                  <Truck className="w-10 h-10 text-brand-blue" />
+                </div>
+              )}
+              <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity rounded-lg flex items-center justify-center">
+                <Camera className="w-6 h-6 text-white" />
+              </div>
+            </label>
+          </div>
+          
           <div>
             <h1 className="text-2xl font-barlow font-bold text-slate-800 dark:text-white">
               {vehicle.marka} {vehicle.modello}
@@ -326,6 +369,10 @@ const VehicleDetailPage = () => {
           <TabsTrigger value="karburanti" className="flex-1 min-w-[100px]">
             <Fuel className="w-4 h-4 mr-2" />
             <span className="hidden sm:inline">Karburanti</span>
+          </TabsTrigger>
+          <TabsTrigger value="dokumentet" className="flex-1 min-w-[100px]">
+            <Image className="w-4 h-4 mr-2" />
+            <span className="hidden sm:inline">Foto/Dok</span>
           </TabsTrigger>
         </TabsList>
 
@@ -885,6 +932,84 @@ const VehicleDetailPage = () => {
               )}
             </CardContent>
           </Card>
+        </TabsContent>
+
+        {/* Tab: Dokumentet (Foto e Dokumente) */}
+        <TabsContent value="dokumentet">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Foto del Veicolo */}
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle className="flex items-center gap-2">
+                  <Camera className="w-5 h-5" />
+                  Foto të Makinës
+                </CardTitle>
+                <PhotoUploader
+                  entityType="vehicle"
+                  entityId={id}
+                  folder={`veicoli/${id}`}
+                  onUploadComplete={() => fetchVehicle()}
+                  buttonText="Shto Foto"
+                />
+              </CardHeader>
+              <CardContent>
+                <PhotoGallery 
+                  photos={vehicle.documents?.filter(d => d.type === 'photo') || []}
+                  onDelete={async (photo) => {
+                    if (!window.confirm('Fshi këtë foto?')) return;
+                    try {
+                      const uploadsRes = await axios.get(`${API}/cloudinary/media/vehicle/${id}`);
+                      const upload = uploadsRes.data.find(u => u.public_id === photo.public_id);
+                      if (upload) {
+                        await axios.delete(`${API}/cloudinary/media/${upload.id}`);
+                        toast.success('Foto u fshi');
+                        fetchVehicle();
+                      }
+                    } catch (err) {
+                      toast.error('Gabim gjatë fshirjes');
+                    }
+                  }}
+                />
+              </CardContent>
+            </Card>
+
+            {/* Documenti del Veicolo */}
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle className="flex items-center gap-2">
+                  <FileText className="w-5 h-5" />
+                  Dokumentet (Sigurimi, Regjistrimi, etj.)
+                </CardTitle>
+                <DocumentUploader
+                  entityType="vehicle"
+                  entityId={id}
+                  folder={`documenti/veicoli/${id}`}
+                  fileType="document"
+                  onUploadComplete={() => fetchVehicle()}
+                  buttonText="Shto Dokument"
+                />
+              </CardHeader>
+              <CardContent>
+                <DocumentList 
+                  documents={vehicle.documents?.filter(d => d.type === 'document') || []}
+                  onDelete={async (doc) => {
+                    if (!window.confirm('Fshi këtë dokument?')) return;
+                    try {
+                      const uploadsRes = await axios.get(`${API}/cloudinary/media/vehicle/${id}`);
+                      const upload = uploadsRes.data.find(u => u.public_id === doc.public_id);
+                      if (upload) {
+                        await axios.delete(`${API}/cloudinary/media/${upload.id}`);
+                        toast.success('Dokumenti u fshi');
+                        fetchVehicle();
+                      }
+                    } catch (err) {
+                      toast.error('Gabim gjatë fshirjes');
+                    }
+                  }}
+                />
+              </CardContent>
+            </Card>
+          </div>
         </TabsContent>
       </Tabs>
     </div>

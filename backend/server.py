@@ -10,6 +10,7 @@ import os
 import io
 import logging
 import base64
+import time
 from pathlib import Path
 from pydantic import BaseModel, Field
 from typing import List, Optional, Dict
@@ -14152,6 +14153,165 @@ async def refresh_exchange_rate(user: dict = Depends(require_role("dirigente", "
         raise HTTPException(status_code=500, detail=f"Gabim në përditësimin e kursit: {str(e)}")
     
     raise HTTPException(status_code=500, detail="Nuk u arrit të merret kursi nga API")
+
+# ============ CLOUDINARY MEDIA UPLOAD API ============
+
+import cloudinary
+import cloudinary.utils
+import cloudinary.uploader
+
+# Configure Cloudinary
+cloudinary.config(
+    cloud_name=os.environ.get("CLOUDINARY_CLOUD_NAME"),
+    api_key=os.environ.get("CLOUDINARY_API_KEY"),
+    api_secret=os.environ.get("CLOUDINARY_API_SECRET"),
+    secure=True
+)
+
+# Allowed folder prefixes for uploads
+ALLOWED_CLOUDINARY_FOLDERS = ("cantieri/", "lavoratori/", "veicoli/", "documenti/")
+
+@api_router.get("/cloudinary/signature")
+async def generate_cloudinary_signature(
+    folder: str = "uploads",
+    resource_type: str = "image",
+    user: dict = Depends(get_current_user)
+):
+    """Generate signed upload parameters for Cloudinary"""
+    # Validate folder
+    if not any(folder.startswith(prefix) for prefix in ALLOWED_CLOUDINARY_FOLDERS):
+        raise HTTPException(status_code=400, detail="Invalid folder path")
+    
+    timestamp = int(time.time())
+    params = {
+        "timestamp": timestamp,
+        "folder": folder,
+    }
+    
+    signature = cloudinary.utils.api_sign_request(
+        params,
+        os.environ.get("CLOUDINARY_API_SECRET")
+    )
+    
+    return {
+        "signature": signature,
+        "timestamp": timestamp,
+        "cloud_name": os.environ.get("CLOUDINARY_CLOUD_NAME"),
+        "api_key": os.environ.get("CLOUDINARY_API_KEY"),
+        "folder": folder,
+        "resource_type": resource_type
+    }
+
+@api_router.post("/cloudinary/upload-complete")
+async def register_cloudinary_upload(
+    public_id: str,
+    secure_url: str,
+    resource_type: str = "image",
+    entity_type: str = "cantiere",
+    entity_id: str = "",
+    file_type: str = "photo",
+    description: str = "",
+    user: dict = Depends(get_current_user)
+):
+    """Register a completed Cloudinary upload in the database"""
+    upload_record = {
+        "id": str(uuid.uuid4()),
+        "public_id": public_id,
+        "secure_url": secure_url,
+        "resource_type": resource_type,
+        "entity_type": entity_type,
+        "entity_id": entity_id,
+        "file_type": file_type,
+        "description": description,
+        "uploaded_by": user["id"],
+        "uploaded_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.media_uploads.insert_one(upload_record)
+    
+    # Update entity with media reference
+    if entity_type == "cantiere" and entity_id:
+        await db.cantieri.update_one(
+            {"id": entity_id},
+            {"$push": {"media": {"public_id": public_id, "url": secure_url, "type": file_type, "description": description, "date": upload_record["uploaded_at"]}}}
+        )
+    elif entity_type == "user" and entity_id:
+        if file_type == "profile_photo":
+            await db.users.update_one({"id": entity_id}, {"$set": {"profile_photo": secure_url}})
+        else:
+            await db.users.update_one(
+                {"id": entity_id},
+                {"$push": {"documents": {"public_id": public_id, "url": secure_url, "type": file_type, "description": description, "date": upload_record["uploaded_at"]}}}
+            )
+    elif entity_type == "vehicle" and entity_id:
+        if file_type == "vehicle_photo":
+            await db.vehicles.update_one({"id": entity_id}, {"$set": {"photo": secure_url}})
+        else:
+            await db.vehicles.update_one(
+                {"id": entity_id},
+                {"$push": {"documents": {"public_id": public_id, "url": secure_url, "type": file_type, "description": description, "date": upload_record["uploaded_at"]}}}
+            )
+    
+    # Remove MongoDB _id before returning (it's an ObjectId that can't be serialized)
+    upload_record.pop("_id", None)
+    return {"success": True, "upload": upload_record}
+
+@api_router.get("/cloudinary/media/{entity_type}/{entity_id}")
+async def get_entity_media(
+    entity_type: str,
+    entity_id: str,
+    user: dict = Depends(get_current_user)
+):
+    """Get all media files for an entity"""
+    media = await db.media_uploads.find(
+        {"entity_type": entity_type, "entity_id": entity_id},
+        {"_id": 0}
+    ).sort("uploaded_at", -1).to_list(100)
+    
+    return media
+
+@api_router.delete("/cloudinary/media/{upload_id}")
+async def delete_cloudinary_media(
+    upload_id: str,
+    user: dict = Depends(require_role("dirigente", "supervisor"))
+):
+    """Delete a media file from Cloudinary and database"""
+    # Find the upload record
+    upload = await db.media_uploads.find_one({"id": upload_id})
+    if not upload:
+        raise HTTPException(status_code=404, detail="Media not found")
+    
+    # Delete from Cloudinary
+    try:
+        cloudinary.uploader.destroy(upload["public_id"], invalidate=True)
+    except Exception as e:
+        print(f"Cloudinary delete error: {e}")
+    
+    # Remove from entity
+    entity_type = upload.get("entity_type")
+    entity_id = upload.get("entity_id")
+    public_id = upload.get("public_id")
+    
+    if entity_type == "cantiere":
+        await db.cantieri.update_one(
+            {"id": entity_id},
+            {"$pull": {"media": {"public_id": public_id}}}
+        )
+    elif entity_type == "user":
+        await db.users.update_one(
+            {"id": entity_id},
+            {"$pull": {"documents": {"public_id": public_id}}}
+        )
+    elif entity_type == "vehicle":
+        await db.vehicles.update_one(
+            {"id": entity_id},
+            {"$pull": {"documents": {"public_id": public_id}}}
+        )
+    
+    # Delete from database
+    await db.media_uploads.delete_one({"id": upload_id})
+    
+    return {"success": True, "message": "Media deleted"}
 
 # ============ MAIN ============
 

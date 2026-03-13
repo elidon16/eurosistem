@@ -25,6 +25,7 @@ import { format } from 'date-fns';
 import { it } from 'date-fns/locale';
 import DDASectionComponent from '../components/DDASectionComponent';
 import VariantiSectionComponent from '../components/VariantiSectionComponent';
+import { PhotoUploader, DocumentUploader, PhotoGallery, DocumentList } from '../components/CloudinaryUpload';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -41,6 +42,7 @@ const CantiereDetailPage = () => {
   const [presenze, setPresenze] = useState([]);
   const [operai, setOperai] = useState([]);
   const [documenti, setDocumenti] = useState([]);
+  const [cantiereMedia, setCantiereMedia] = useState([]);
   const [loading, setLoading] = useState(true);
   
   // Dialog states
@@ -144,6 +146,11 @@ const CantiereDetailPage = () => {
       setPresenze(presenzeRes.data);
       setOperai(usersRes.data);
       setDocumenti(documentiRes.data || []);
+      
+      // Load media from cantiere
+      if (cantiereRes.data.media) {
+        setCantiereMedia(cantiereRes.data.media || []);
+      }
       
       // Load preventivo items
       if (cantiereRes.data.preventivo_items) {
@@ -1305,7 +1312,7 @@ const CantiereDetailPage = () => {
       {/* Tabs */}
       <Tabs defaultValue={isOperaio ? "presenze" : "avanzamenti"} className="w-full">
         <div className="overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0">
-          <TabsList className={`inline-flex w-max md:grid md:w-full ${isOperaio ? 'md:grid-cols-3' : 'md:grid-cols-7'} gap-1`}>
+          <TabsList className={`inline-flex w-max md:grid md:w-full ${isOperaio ? 'md:grid-cols-4' : 'md:grid-cols-8'} gap-1`}>
             {!isOperaio && (
               <>
                 <TabsTrigger value="avanzamenti" className="font-barlow uppercase text-xs whitespace-nowrap px-3">{t('avanzamenti_tab')}</TabsTrigger>
@@ -1322,6 +1329,10 @@ const CantiereDetailPage = () => {
             )}
             <TabsTrigger value="presenze" className="font-barlow uppercase text-xs whitespace-nowrap px-3">{t('presenze_tab')}</TabsTrigger>
             <TabsTrigger value="materiali" className="font-barlow uppercase text-xs whitespace-nowrap px-3">{t('missing_materials')}</TabsTrigger>
+            <TabsTrigger value="foto" className="font-barlow uppercase text-xs whitespace-nowrap px-3">
+              <Camera className="w-3 h-3 mr-1" />
+              FOTO
+            </TabsTrigger>
             <TabsTrigger value="documenti" className="font-barlow uppercase text-xs whitespace-nowrap px-3">{t('documents')}</TabsTrigger>
           </TabsList>
         </div>
@@ -1633,6 +1644,88 @@ const CantiereDetailPage = () => {
               </Card>
             )}
           </div>
+        </TabsContent>
+
+        {/* FOTO Tab - Gallery */}
+        <TabsContent value="foto" className="mt-4">
+          <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+            <CardHeader className="flex flex-row items-center justify-between py-3">
+              <CardTitle className="font-barlow uppercase text-base flex items-center gap-2">
+                <Camera className="w-4 h-4" />
+                Galeria e Fotove
+              </CardTitle>
+              {canUploadDocuments && (
+                <PhotoUploader
+                  entityType="cantiere"
+                  entityId={id}
+                  folder={`cantieri/${id}`}
+                  onUploadComplete={fetchData}
+                  buttonText="Ngarko Foto"
+                />
+              )}
+            </CardHeader>
+            <CardContent>
+              <PhotoGallery 
+                photos={cantiereMedia.filter(m => m.type === 'photo' || !m.type)} 
+                onDelete={async (photo) => {
+                  if (!window.confirm('A jeni i sigurtë që doni të fshini këtë foto?')) return;
+                  try {
+                    // Find the upload record
+                    const uploadsRes = await axios.get(`${API}/cloudinary/media/cantiere/${id}`);
+                    const upload = uploadsRes.data.find(u => u.public_id === photo.public_id);
+                    if (upload) {
+                      await axios.delete(`${API}/cloudinary/media/${upload.id}`);
+                      toast.success('Foto u fshi me sukses');
+                      fetchData();
+                    }
+                  } catch (err) {
+                    toast.error('Gabim gjatë fshirjes së fotos');
+                  }
+                }}
+                canDelete={isDirigente || isSupervisor}
+              />
+            </CardContent>
+          </Card>
+          
+          {/* Document Upload Section */}
+          <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 mt-4">
+            <CardHeader className="flex flex-row items-center justify-between py-3">
+              <CardTitle className="font-barlow uppercase text-base flex items-center gap-2">
+                <FileText className="w-4 h-4" />
+                Dokumentet e Kantierit
+              </CardTitle>
+              {canUploadDocuments && (
+                <DocumentUploader
+                  entityType="cantiere"
+                  entityId={id}
+                  folder={`documenti/cantieri/${id}`}
+                  fileType="document"
+                  onUploadComplete={fetchData}
+                  buttonText="Ngarko Dokument"
+                />
+              )}
+            </CardHeader>
+            <CardContent>
+              <DocumentList 
+                documents={cantiereMedia.filter(m => m.type === 'document')} 
+                onDelete={async (doc) => {
+                  if (!window.confirm('A jeni i sigurtë që doni të fshini këtë dokument?')) return;
+                  try {
+                    const uploadsRes = await axios.get(`${API}/cloudinary/media/cantiere/${id}`);
+                    const upload = uploadsRes.data.find(u => u.public_id === doc.public_id);
+                    if (upload) {
+                      await axios.delete(`${API}/cloudinary/media/${upload.id}`);
+                      toast.success('Dokumenti u fshi me sukses');
+                      fetchData();
+                    }
+                  } catch (err) {
+                    toast.error('Gabim gjatë fshirjes së dokumentit');
+                  }
+                }}
+                canDelete={isDirigente || isSupervisor}
+              />
+            </CardContent>
+          </Card>
         </TabsContent>
 
         {/* Documenti Tab */}

@@ -15,9 +15,10 @@ import {
   ArrowLeft, Users, Mail, Phone, Shield, FileText, Gift, 
   Banknote, Calendar, Plus, Trash2, AlertTriangle, Clock,
   CheckCircle, XCircle, Upload, Download, Euro, AlertCircle,
-  Edit, Key, User
+  Edit, Key, User, Camera
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { ProfilePhotoUploader, DocumentUploader, DocumentList } from '../components/CloudinaryUpload';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -376,17 +377,14 @@ const UserDetailPage = () => {
       <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-sm">
         <CardContent className="p-6">
           <div className="flex flex-col md:flex-row md:items-center gap-6">
-            <div className={`w-20 h-20 rounded-sm flex items-center justify-center ${
-              user.role === 'supervisor' ? 'bg-purple-500/10' : 
-              user.role === 'dirigente' ? 'bg-amber-500/10' :
-              user.role === 'capo_cantiere' ? 'bg-brand-blue/10' : 'bg-emerald-500/10'
-            }`}>
-              {user.role === 'supervisor' || user.role === 'dirigente' ? (
-                <Shield className={`w-10 h-10 ${user.role === 'supervisor' ? 'text-purple-500' : 'text-amber-600'}`} />
-              ) : (
-                <Users className={`w-10 h-10 ${user.role === 'capo_cantiere' ? 'text-brand-blue' : 'text-emerald-500'}`} />
-              )}
-            </div>
+            {/* Profile Photo */}
+            <ProfilePhotoUploader
+              currentPhoto={user.profile_photo}
+              entityType="user"
+              entityId={id}
+              folder={`lavoratori/${id}`}
+              onUploadComplete={(url) => setUser(prev => ({ ...prev, profile_photo: url }))}
+            />
             <div className="flex-1">
               <h1 className="text-2xl font-barlow font-bold text-slate-800 dark:text-white uppercase">
                 {user.full_name}

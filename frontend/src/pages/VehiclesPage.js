@@ -12,8 +12,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { toast } from 'sonner';
 import { 
   Plus, Search, Car, Truck, Edit, Trash2, User, Calendar,
-  AlertTriangle, CheckCircle, Euro
+  AlertTriangle, CheckCircle, Euro, Camera, FileText
 } from 'lucide-react';
+import { PhotoUploader, DocumentUploader, PhotoGallery, DocumentList } from '../components/CloudinaryUpload';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -327,11 +328,18 @@ const VehiclesPage = () => {
               <CardContent className="p-4">
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">
-                    <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${
-                      vehicle.attivo ? 'bg-brand-blue/10' : 'bg-slate-200'
-                    }`}>
-                      <Truck className={`w-6 h-6 ${vehicle.attivo ? 'text-brand-blue' : 'text-slate-400'}`} />
-                    </div>
+                    {/* Vehicle Photo */}
+                    {vehicle.photo ? (
+                      <div className="w-14 h-14 rounded-lg overflow-hidden">
+                        <img src={vehicle.photo} alt={vehicle.targa} className="w-full h-full object-cover" />
+                      </div>
+                    ) : (
+                      <div className={`w-14 h-14 rounded-lg flex items-center justify-center ${
+                        vehicle.attivo ? 'bg-brand-blue/10' : 'bg-slate-200'
+                      }`}>
+                        <Truck className={`w-7 h-7 ${vehicle.attivo ? 'text-brand-blue' : 'text-slate-400'}`} />
+                      </div>
+                    )}
                     <div>
                       <h3 className="font-semibold text-slate-800 dark:text-white">
                         {vehicle.marka} {vehicle.modello}
