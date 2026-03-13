@@ -163,6 +163,33 @@ async def scheduled_monthly_report():
     except Exception as e:
         logger.error(f"❌ Scheduled monthly report error: {e}")
 
+async def update_exchange_rate_job():
+    """Update EUR/ALL exchange rate daily"""
+    try:
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        EXCHANGE_RATE_API_KEY = os.environ.get('EXCHANGE_RATE_API_KEY', '')
+        
+        import httpx
+        async with httpx.AsyncClient() as client:
+            response = await client.get(
+                f"https://v6.exchangerate-api.com/v6/{EXCHANGE_RATE_API_KEY}/latest/EUR",
+                timeout=30
+            )
+            if response.status_code == 200:
+                data = response.json()
+                rate = data.get("conversion_rates", {}).get("ALL", 100)
+                
+                await db.exchange_rates.update_one(
+                    {"date": today},
+                    {"$set": {"rate": rate, "date": today, "fetched_at": datetime.now(timezone.utc).isoformat()}},
+                    upsert=True
+                )
+                logger.info(f"✅ Exchange rate updated: 1 EUR = {rate} ALL")
+            else:
+                logger.error(f"❌ Exchange rate API returned status {response.status_code}")
+    except Exception as e:
+        logger.error(f"❌ Exchange rate update error: {e}")
+
 
 @app.on_event("startup")
 async def start_scheduler():
@@ -199,8 +226,16 @@ async def start_scheduler():
         replace_existing=True
     )
     
+    # Exchange rate update: 06:00 daily (before workday starts)
+    scheduler.add_job(
+        update_exchange_rate_job,
+        CronTrigger(hour=6, minute=0),
+        id="daily_exchange_rate",
+        replace_existing=True
+    )
+    
     scheduler.start()
-    logger.info("✅ Scheduler started with jobs: daily_alerts_morning, daily_alerts_afternoon, monthly_report, deadline_push_notifications")
+    logger.info("✅ Scheduler started with jobs: daily_alerts_morning, daily_alerts_afternoon, monthly_report, deadline_push_notifications, daily_exchange_rate")
 
 
 @api_router.websocket("/ws/{token}")
@@ -13980,6 +14015,143 @@ async def check_and_send_deadline_notifications():
     
     logger.info(f"Deadline notifications sent: {notifications_sent}")
     return notifications_sent
+
+# ============ EXCHANGE RATE (KURSI I KËMBIMIT) API ============
+
+EXCHANGE_RATE_API_KEY = os.environ.get('EXCHANGE_RATE_API_KEY', '')
+EXCHANGE_RATE_BASE_URL = f"https://v6.exchangerate-api.com/v6/{EXCHANGE_RATE_API_KEY}"
+
+class ExchangeRateResponse(BaseModel):
+    rate: float
+    date: str
+    base: str = "EUR"
+    target: str = "ALL"
+
+@api_router.get("/exchange-rate/current")
+async def get_current_exchange_rate():
+    """Get current EUR to ALL exchange rate"""
+    # First try to get from database (cached today's rate)
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    cached = await db.exchange_rates.find_one({"date": today}, {"_id": 0})
+    
+    if cached:
+        return {
+            "rate": cached["rate"],
+            "date": cached["date"],
+            "base": "EUR",
+            "target": "ALL",
+            "source": "cached"
+        }
+    
+    # Fetch from API
+    try:
+        import httpx
+        async with httpx.AsyncClient() as client:
+            response = await client.get(f"{EXCHANGE_RATE_BASE_URL}/latest/EUR", timeout=10)
+            if response.status_code == 200:
+                data = response.json()
+                rate = data.get("conversion_rates", {}).get("ALL", 100)
+                
+                # Cache the rate
+                await db.exchange_rates.update_one(
+                    {"date": today},
+                    {"$set": {"rate": rate, "date": today, "fetched_at": datetime.now(timezone.utc).isoformat()}},
+                    upsert=True
+                )
+                
+                return {
+                    "rate": rate,
+                    "date": today,
+                    "base": "EUR",
+                    "target": "ALL",
+                    "source": "api"
+                }
+    except Exception as e:
+        print(f"Exchange rate API error: {e}")
+    
+    # Fallback to last known rate or default
+    last_rate = await db.exchange_rates.find_one({}, {"_id": 0}, sort=[("date", -1)])
+    if last_rate:
+        return {
+            "rate": last_rate["rate"],
+            "date": last_rate["date"],
+            "base": "EUR",
+            "target": "ALL",
+            "source": "fallback"
+        }
+    
+    # Ultimate fallback
+    return {"rate": 100, "date": today, "base": "EUR", "target": "ALL", "source": "default"}
+
+@api_router.get("/exchange-rate/history")
+async def get_exchange_rate_history(days: int = 30):
+    """Get exchange rate history for the last N days"""
+    rates = await db.exchange_rates.find(
+        {}, {"_id": 0}
+    ).sort("date", -1).limit(days).to_list(days)
+    
+    return {
+        "rates": list(reversed(rates)),
+        "count": len(rates)
+    }
+
+@api_router.post("/exchange-rate/convert")
+async def convert_currency(
+    amount: float,
+    from_currency: str = "EUR",
+    to_currency: str = "ALL"
+):
+    """Convert amount between EUR and ALL"""
+    # Get current rate
+    rate_data = await get_current_exchange_rate()
+    rate = rate_data["rate"]
+    
+    if from_currency == "EUR" and to_currency == "ALL":
+        converted = amount * rate
+    elif from_currency == "ALL" and to_currency == "EUR":
+        converted = amount / rate
+    else:
+        raise HTTPException(status_code=400, detail="Only EUR/ALL conversion supported")
+    
+    return {
+        "original_amount": amount,
+        "original_currency": from_currency,
+        "converted_amount": round(converted, 2),
+        "converted_currency": to_currency,
+        "rate": rate,
+        "date": rate_data["date"]
+    }
+
+@api_router.post("/exchange-rate/refresh")
+async def refresh_exchange_rate(user: dict = Depends(require_role("dirigente", "finanze"))):
+    """Force refresh exchange rate from API"""
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    try:
+        import httpx
+        async with httpx.AsyncClient() as client:
+            response = await client.get(f"{EXCHANGE_RATE_BASE_URL}/latest/EUR", timeout=10)
+            if response.status_code == 200:
+                data = response.json()
+                rate = data.get("conversion_rates", {}).get("ALL", 100)
+                
+                # Update cache
+                await db.exchange_rates.update_one(
+                    {"date": today},
+                    {"$set": {"rate": rate, "date": today, "fetched_at": datetime.now(timezone.utc).isoformat()}},
+                    upsert=True
+                )
+                
+                return {
+                    "success": True,
+                    "rate": rate,
+                    "date": today,
+                    "message": "Kursi u përditësua me sukses"
+                }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gabim në përditësimin e kursit: {str(e)}")
+    
+    raise HTTPException(status_code=500, detail="Nuk u arrit të merret kursi nga API")
 
 # ============ MAIN ============
 

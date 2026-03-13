@@ -45,6 +45,7 @@ import VehicleDetailPage from "./pages/VehicleDetailPage";
 import EquipmentPage from "./pages/EquipmentPage";
 import EquipmentDetailPage from "./pages/EquipmentDetailPage";
 import PagatAdministrativePage from "./pages/PagatAdministrativePage";
+import ExchangeRatePage from "./pages/ExchangeRatePage";
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
   const { isAuthenticated, user, loading } = useAuth();
@@ -161,6 +162,12 @@ function AppRoutes() {
       <Route path="/fixed-costs" element={
         <ProtectedRoute allowedRoles={['dirigente', 'finanze']}>
           <SpeseAmministrativePage />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/exchange-rate" element={
+        <ProtectedRoute allowedRoles={['dirigente', 'finanze']}>
+          <ExchangeRatePage />
         </ProtectedRoute>
       } />
       

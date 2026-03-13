@@ -14,7 +14,7 @@ import {
   MessageSquare, ChevronDown, ChevronRight, AlertTriangle, CalendarDays,
   Euro, DollarSign, TrendingUp, Wallet, ClipboardList,
   Truck, Warehouse, ShoppingCart, Bot, Banknote, Calendar, MapPin, Shield,
-  Home, Briefcase, CreditCard, Boxes, Cog, Sun, Moon
+  Home, Briefcase, CreditCard, Boxes, Cog, Sun, Moon, RefreshCcw
 } from 'lucide-react';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -127,6 +127,7 @@ const MainLayout = ({ children }) => {
           { to: '/pagat-administrative', icon: Users, label: 'Pagat Administrative' },
           { to: '/payroll', icon: Wallet, label: 'Pagat e Kantierëve' },
           { to: '/cost-report', icon: TrendingUp, label: 'Raporti i Kostove' },
+          { to: '/exchange-rate', icon: RefreshCcw, label: 'Kursi i Këmbimit' },
         ]
       });
     }
