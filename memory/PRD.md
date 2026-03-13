@@ -294,6 +294,36 @@ Applicazione PWA per la gestione di cantieri di un'impresa di installazioni elet
   - Dialog conferma con calcolo accuracy in tempo reale
 - ✅ **Menu**: Voce "Preventiva Inteligjente" in sezione "Sistemi"
 
+### Sistema AI MEGA - Parte 4 - COMPLETATO (13/03/2026)
+- ✅ **Dashboard AI con KPI Predittivi** (`/ai-dashboard`):
+  - Endpoint `GET /api/ai/dashboard` con metriche finanziarie, operative e certificati
+  - KPI Cards: Të Ardhura Mujore, Fitim Bruto, Kantiere Aktive, Punëtorë Sot
+  - Analiza AI e Ditës: insights giornalieri generati da GPT-5.2
+  - Parashikimet AI: previsioni revenue, completion, cash flow, staffing
+  - Integrazione con scadenze certificati
+- ✅ **Alert Predittivi**:
+  - Endpoint `GET /api/ai/predictive-alerts`
+  - Rileva rischi budget overrun nei cantieri
+  - Alert scadenza certificati con priorità (critical/high/medium)
+  - Analisi trend costi manodopera
+- ✅ **Report Settimanali AI**:
+  - Endpoint `GET /api/ai/weekly-report`
+  - Genera report completo con metriche e analisi AI
+  - Salvataggio automatico in collection `ai_reports`
+- ✅ **Sistema Gestione Certificati** (`/certificates`):
+  - Endpoint CRUD completo per certificati lavoratori e veicoli
+  - 8 tipi certificati lavoratori: Vizita Mjekësore, Kursi Sigurisë, Ndihma e Parë, etc.
+  - 4 tipi certificati veicoli: Sigurimi, Kolaudimi, Taksa, Mirëmbajtja
+  - Dashboard scadenze con categorizzazione: Skaduar, Kritike, Warning, Upcoming
+  - Filtri per entità, status, ricerca
+  - Dialog aggiunta con selezione entità e tipo certificato
+- ✅ **Database Certificati**:
+  - Collection `certificates` con tracking completo
+  - Supporto per status: active, expired, renewed
+  - Collegamento automatico a workers e vehicles
+- ✅ **Menu**: "AI Dashboard" in Sistemi, "Certifikatat" in Operativ
+- ✅ **Test**: 100% backend (11/11), 100% frontend UI
+
 ---
 
 ## Credenziali Test
@@ -304,12 +334,15 @@ Applicazione PWA per la gestione di cantieri di un'impresa di installazioni elet
 
 ## Backlog / Future Tasks
 
-### P0 - In Corso
-- **AI MEGA Parte 3**: Sistema GPS per veicoli + Notifiche intelligenti
-- **AI MEGA Parte 4**: Dashboard AI con insights + Gestione Certificati/Scadenze
+### P0 - Completato
+- ✅ **AI MEGA Parte 1**: Chatbot AI, Report finanziari e cantieri
+- ✅ **AI MEGA Parte 2**: Computer Vision, Comandi Vocali, Preventivi automatici
+- ✅ **AI MEGA Parte 3**: Sistema di apprendimento preventivi (Smart Mode)
+- ✅ **AI MEGA Parte 4**: Dashboard AI, Gestione Certificati/Scadenze
 
 ### P1 - Priorità Alta
-- Refactoring backend monolite (server.py > 15.500 righe) - CRITICO per stabilità
+- **AI MEGA Parte 3 (originale)**: Sistema GPS tracking per veicoli + Notifiche intelligenti push
+- Refactoring backend monolite (server.py > 16.700 righe) - CRITICO per stabilità
 - Verifica integrazione costi tra tutti i moduli
 
 ### P2 - Priorità Media
@@ -331,7 +364,7 @@ Applicazione PWA per la gestione di cantieri di un'impresa di installazioni elet
 ## Note Tecniche
 
 ### Database
-- Collection: users, cantieri, vehicles, equipment, paghe, fattura_blerje, fixed_costs, alerts, spese_amministrative, exchange_rates, ai_chat_history, ai_voice_history, ai_image_analysis, ai_preventivi, price_history, labor_rates_history
+- Collection: users, cantieri, vehicles, equipment, paghe, fattura_blerje, fixed_costs, alerts, spese_amministrative, exchange_rates, ai_chat_history, ai_voice_history, ai_image_analysis, ai_preventivi, price_history, labor_rates_history, certificates, ai_reports
 - Password field: `password_hash` (bcrypt)
 - DB_NAME: `test_database`
 
