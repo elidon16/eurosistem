@@ -86,6 +86,32 @@ Applicazione PWA per la gestione di cantieri di un'impresa di installazioni elet
 
 ## Completato Questa Sessione (12-13/03/2026)
 
+### Sistema Paghe e Presenze Ridisegnato - COMPLETATO
+- ✅ **Configurazione Orario**: 08:00-12:00 + 13:00-16:00 = 7h standard, straordinari +25%
+- ✅ **Backend**: `/api/work-schedule` - configurazione orario
+- ✅ **Backend**: `/api/attendance/dashboard` - dashboard real-time (oggi/mese/per cantiere)
+- ✅ **Backend**: `/api/attendance/worker/{id}` - dettagli presenze singolo lavoratore
+- ✅ **Backend**: `/api/report/labor-budget` - confronto budget vs costo reale per cantiere
+- ✅ **Backend**: `/api/report/monthly-payroll` - report mensile diviso cantieri/amministrativo
+- ✅ **Backend**: `/api/leave-requests` CRUD - gestione richieste ferie/permessi
+- ✅ **Backend**: `/api/leave-calendar` - calendario ferie approvate
+- ✅ **Backend**: `/api/certificates/expiring` - certificati in scadenza 30 giorni
+- ✅ **Frontend**: `AttendanceDashboardPage.js` - Dashboard con:
+  - 5 card statistiche (attivi, completati, assenti, avvisi, costo oggi)
+  - Statistiche mensili (ore totali, straordinari, costo, giorni)
+  - Tab "Përmbledhje" con grafico budget vs actual
+  - Tab "Budget vs Aktual" con tabella dettagliata
+  - Tab "Per Kantier" con card per cantiere
+  - Tab "Paralajmërime" con avvisi e assenti
+- ✅ **Frontend**: `LeaveManagementPage.js` - Gestione ferie con:
+  - Lista richieste con filtri (mese, stato)
+  - Dialog nuova richiesta (tipo, date, note)
+  - Approvazione/rifiuto per admin
+  - Calendario visivo delle ferie
+- ✅ **Menu**: Voci "Dashboard Presenze" e "Pushimet" in Operativ
+- ✅ **Checkout GPS**: Calcola automaticamente straordinari e costi nel cantiere
+- ✅ **Test**: 100% backend (13/13), 100% frontend
+
 ### Integrazione Cloudinary per Foto e Documenti - COMPLETATO
 - ✅ **Backend**: Endpoint `/api/cloudinary/signature` - genera firma sicura per upload
 - ✅ **Backend**: Endpoint `/api/cloudinary/upload-complete` - registra upload nel DB
