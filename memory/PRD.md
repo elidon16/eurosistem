@@ -84,7 +84,7 @@ Applicazione PWA per la gestione di cantieri di un'impresa di installazioni elet
 
 ---
 
-## Completato Questa Sessione (12/03/2026)
+## Completato Questa Sessione (12-13/03/2026)
 
 ### Sistema Cambio Valuta EUR/LEK (Kursi i Këmbimit) - COMPLETATO
 - ✅ **Backend**: Endpoint `/api/exchange-rate/current` - tasso corrente da exchangerate-api.com
@@ -97,7 +97,16 @@ Applicazione PWA per la gestione di cantieri di un'impresa di installazioni elet
   - Grafico storico 30 giorni (LineChart)
   - Calcolatore di conversione bidirezionale
 - ✅ **Menu**: Voce "Kursi i Këmbimit" aggiunta sotto Financiar
-- ✅ **Integrazione**: SpeseAmministrativePage ora usa il tasso API reale invece del valore hardcoded
+- ✅ **Integrazione in tutte le pagine con importi**:
+  - `InvoicesPage.js` - fetchExchangeRate da API
+  - `PurchaseInvoicesPage.js` - fetchExchangeRate + visualizzazione conversione nei totali
+  - `PreventiviPage.js` - fetchExchangeRate da API
+  - `CassaPage.js` - fetchExchangeRate da API
+  - `PayrollPage.js` - fetchExchangeRate da API
+  - `SubappaltiPage.js` - fetchExchangeRate da API
+  - `SpeseAmministrativePage.js` - usa tasso API reale
+- ✅ **Componente Riutilizzabile**: `CurrencyInput.js` con hook useExchangeRate, convertCurrency, formatCurrency, DualCurrencyDisplay
+- ✅ **Test**: 100% backend, 100% frontend
 
 ### Modulo Spese Amministrative Riprogettato - COMPLETATO
 - ✅ **Tab LISTA**: Tabella spese con filtri (mese, anno, categoria), azioni modifica/elimina
